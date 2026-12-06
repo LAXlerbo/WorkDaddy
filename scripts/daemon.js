@@ -1304,7 +1304,7 @@ async function selectCdpPort(logFn = log) {
  * 面板红点提示 → 用户点更新 → daemon 下载 dmg + SHA-256 校验 → 挂载拷贝出新 app →
  * 写 apply-update.sh 由独立脚本接管替换（运行中的 app 无法自删，必须由外部脚本完成）→ relaunch。
  */
-const UPDATE_REPO = process.env.WBSWITCH_UPDATE_REPO || 'miantanjun/WorkDaddy-';
+const UPDATE_REPO = process.env.WBSWITCH_UPDATE_REPO || 'LAXlerbo/WorkDaddy';
 const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
 // 更新源清单（本地 fork 只有一个源：修改版发布在自建仓库的 GitHub Releases）。
 // 刻意不引入上游的 Gitee 镜像 —— 该镜像指向上游仓库，装上去会把界面与更新源退回官方状态。
@@ -20330,7 +20330,7 @@ function handleApiRoute(req, res) {
       upstreamRepo: UPSTREAM_REPO,
       appVersion: appVersion,
       license: 'AGPL-3.0',
-      repository: 'https://github.com/miantanjun/WorkDaddy-',
+      repository: 'https://github.com/LAXlerbo/WorkDaddy',
       principle: '本机回环 CDP 注入 · 不改官方安装包',
       platform: IS_WIN ? 'Windows 10+（x64）' : 'macOS 11+',
       author: WORKDADDY_DISPLAY_NAME,

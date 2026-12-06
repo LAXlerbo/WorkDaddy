@@ -279,7 +279,7 @@ WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只�
 | `WBSWITCH_PORT` | 本地面板端口（显式指定时固定；未指定时从 47832 起尝试） |
 | `WBSWITCH_CDP_PORT` | WorkBuddy CDP 首选端口（被占用时自动切换到 9222-9232 / 9333） |
 | `WBSWITCH_WORKBUDDY_BIN` | VPC / 便携版目标程序路径 |
-| `WBSWITCH_UPDATE_REPO` | 自动更新所指向的仓库（默认 `miantanjun/WorkDaddy-`） |
+| `WBSWITCH_UPDATE_REPO` | 自动更新所指向的仓库（默认 `LAXlerbo/WorkDaddy`） |
 | `WBSWITCH_UPSTREAM_REPO` | 上游仓库标识（默认 `babygoton/WorkDaddy`） |
 
 本地 HTTP API 需要携带当前 profile 的令牌（落盘于数据目录的 `.api-token`），健康检查可用 `GET /api/status` 读取版本与 CDP 连接状态。

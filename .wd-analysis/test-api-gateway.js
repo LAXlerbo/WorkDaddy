@@ -423,14 +423,14 @@ console.log('\n== I. 网关发布源：单一版本号（主 Release 资产）==
   // 2026-11-02 事故：GATEWAY_REPO 指着上游 linguo2625469，面板「更新网关」下载的是**上游原版**，
   // 把本仓 wd1~wd8 的改动全盖掉了；同时 CI 还在发 gateway-v* 孤儿 Release 污染 /releases/latest。
   // 这一组是守门：再有人把源改回上游、或版本号与二进制脱节，立刻红。
-  ok(GW.GATEWAY_REPO === 'miantanjun/WorkDaddy-',
+  ok(GW.GATEWAY_REPO === 'LAXlerbo/WorkDaddy',
     'I1 ⭐ 网关源必须指向自家仓库（不是上游 linguo2625469）', GW.GATEWAY_REPO);
   ok(GW.ASSET_NAME === 'wb2api-windows-amd64.zip',
     'I2 资产名固定不带版本号（版本看 Release tag）', GW.ASSET_NAME);
 
   const cands = GW.gatewayDownloadCandidates('v1.9.9');
   ok(cands.length === 1, 'I3 ⭐ fork 版只有自家一个源（不再带上游兜底）', cands.map((c) => c.repo));
-  ok(cands[0].repo === 'miantanjun/WorkDaddy-' && cands[0].tag === 'v1.9.9' && cands[0].asset === GW.ASSET_NAME && cands[0].legacy === false,
+  ok(cands[0].repo === 'LAXlerbo/WorkDaddy' && cands[0].tag === 'v1.9.9' && cands[0].asset === GW.ASSET_NAME && cands[0].legacy === false,
     'I4 ⭐ 唯一源 = 自家主 Release 的该 tag', cands[0]);
   ok(cands.every((c) => c.legacy === false),
     'I5 ⭐⭐ fork 版绝不返回上游原版（装了会抹掉 tunnelGuard，面板重新暴露公网）', cands.map((c) => c.repo));

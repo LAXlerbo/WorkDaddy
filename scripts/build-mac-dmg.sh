@@ -41,6 +41,14 @@ esac
 echo "==> profile: ${PROFILE}"
 echo "==> 版本: ${VERSION}"
 echo "==> 产物: ${OUT}"
+# 全新 clone 时 release/macos 不存在，hdiutil convert 会直接报「无此文件或目录」。
+mkdir -p "$(dirname "$OUT")"
+
+# 0) 全新 clone / CI 里没有 WorkDaddy.app（被 .gitignore 排除）：从版本化骨架重建。
+if [ ! -x "$APP/Contents/MacOS/launcher" ]; then
+  echo "==> 未发现可用壳，从 scripts/assets/macos-shell 重建"
+  bash "$DIR/scripts/prepare-mac-shell.sh"
+fi
 
 # 1) 壳完整性自检：launcher 必须有可执行位（1.0.3 原版为 -rwxr-xr-x）
 chmod 755 "$APP/Contents/MacOS/launcher"
@@ -365,7 +373,10 @@ if ! /usr/bin/open -a "$TARGET_APP_BUNDLE" --args "--remote-debugging-port=$PORT
   notify "WorkDaddy" "无法启动 WorkBuddy，请重试"
   exit 1
 fi'''
-if old not in s and new not in s:
+# 1.2.11 及之后的壳已改用 OPEN_ARGS 数组形态启动（等价且更完整），
+# 同样视为「已改造」：既不再注入旧代码，也不因锚点缺失误判失败。
+open_args_variant = 'TARGET_APP_BUNDLE="${APP_BIN%/Contents/MacOS/*}"'
+if old not in s and new not in s and open_args_variant not in s:
     raise SystemExit('macOS launcher 缺少应用启动锚点')
 p.write_text(s.replace(old, new))
 PY

@@ -23,7 +23,7 @@
   #error StartDescription must be supplied by build-win-installer.ps1
 #endif
 
-#define AppUrl "https://github.com/miantanjun/WorkDaddy-"
+#define AppUrl "https://github.com/LAXlerbo/WorkDaddy"
 
 [Setup]
 AppId={#AppGuid}
@@ -33,7 +33,7 @@ AppVerName={#ProductName} {#AppVersion}
 AppPublisher={#ProductName} 团队
 AppPublisherURL={#AppUrl}
 AppSupportURL={#AppUrl}
-AppUpdatesURL=https://github.com/miantanjun/WorkDaddy-/releases
+AppUpdatesURL=https://github.com/LAXlerbo/WorkDaddy/releases
 DefaultDirName={localappdata}\Programs\{#ProductName}
 DefaultGroupName={#ProductName}
 DisableProgramGroupPage=yes

@@ -36,7 +36,7 @@ const zlib = require('zlib');
  */
 const GATEWAY_VERSION = '1.13.1-panel-wd9';
 /** 自家仓库：网关跟主程序一起发，对外只有一个版本号。 */
-const GATEWAY_REPO = 'miantanjun/WorkDaddy-';
+const GATEWAY_REPO = 'LAXlerbo/WorkDaddy';
 /** 主 Release 里的固定资产名（不带版本号 —— 版本看 Release tag）。 */
 const ASSET_NAME = 'wb2api-windows-amd64.zip';
 const CHECKSUMS_NAME = 'checksums.txt';

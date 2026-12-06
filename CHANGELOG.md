@@ -1,6 +1,6 @@
 # 更新日志
 
-本分支（[miantanjun/WorkDaddy-](https://github.com/miantanjun/WorkDaddy-)）是上游 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 的个人维护分支。
+本分支（[LAXlerbo/WorkDaddy](https://github.com/LAXlerbo/WorkDaddy)）是上游 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 的个人维护分支。
 本文件按**版本倒序**记录本分支**自有**的全部改动；上游原版历史不在此列。
 
 **读法**
