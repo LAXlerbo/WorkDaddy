@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const INJECT = process.argv[2] || 'D:/WorkDaddy/scripts/inject.js';
+const INJECT = process.argv[2] || path.join(__dirname, '../scripts/inject.js');
 const src = fs.readFileSync(INJECT, 'utf8').split(/\r?\n/);
 
 function indexOfLine(re, from) {

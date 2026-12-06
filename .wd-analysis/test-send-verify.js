@@ -24,9 +24,10 @@
  *   B 段 —— 源码接线断言：两条点击路径、核验必须先于宣布成功、吞掉要打 notSent 而不是 maybeSent。
  */
 const fs = require('fs');
+const path = require('path');
 
-const DAEMON = 'D:/WorkDaddy/scripts/daemon.js';
-const LEDGER = 'D:/WorkDaddy/scripts/schedule-ledger.js';
+const DAEMON = path.join(__dirname, '../scripts/daemon.js');
+const LEDGER = path.join(__dirname, '../scripts/schedule-ledger.js');
 const norm = (s) => String(s).replace(/\r\n/g, '\n');
 const SRC = norm(fs.readFileSync(DAEMON, 'utf8'));
 const LSRC = norm(fs.readFileSync(LEDGER, 'utf8'));
@@ -289,7 +290,7 @@ ok(/function fnv1a32\(input\)/.test(SRC) && /function composerDraftHash\(input\)
 
 console.log('== G 组 session.send 的 busy 闸门（v1.3.16：等会话落定，别一刀切） ==');
 {
-  const RT = norm(fs.readFileSync('D:/WorkDaddy/scripts/automation-runtime.js', 'utf8'));
+  const RT = norm(fs.readFileSync(path.join(__dirname, '../scripts/automation-runtime.js'), 'utf8'));
   ok(/hydrating:!!\(session && session\.isHydrating\)/.test(RT), 'G1 探针单独暴露 hydrating');
   ok(/streaming:!!\(state\.streamingRequestId \|\| state\.streamingMessageId\)/.test(RT), 'G2 探针单独暴露 streaming');
   ok(/turnActive:!!\(session && \(session\.isBusy/.test(RT), 'G3 探针单独暴露 turnActive');

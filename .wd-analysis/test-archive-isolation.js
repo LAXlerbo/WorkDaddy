@@ -22,8 +22,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const DAEMON = 'D:/WorkDaddy/scripts/daemon.js';
-const LIB = 'D:/WorkDaddy/scripts/lib.js';
+const DAEMON = path.join(__dirname, '../scripts/daemon.js');
+const LIB = path.join(__dirname, '../scripts/lib.js');
 const API = 'http://127.0.0.1:47832';
 
 let pass = 0;
@@ -361,7 +361,7 @@ async function groupC() {
 (async () => {
   await groupC();
   console.log('\n[D] HTTP 干跑（真 daemon，只读）');
-  const tokenFile = path.join(process.env.APPDATA, 'WorkDaddy', '.api-token');
+  const tokenFile = path.join(process.env.APPDATA || path.join(process.env.HOME || '', 'Library', 'Application Support'), 'WorkDaddy', '.api-token');
   let token = '';
   try { token = fs.readFileSync(tokenFile, 'utf8').trim(); } catch (_) { token = ''; }
   async function call(method, p, body, withToken = true) {

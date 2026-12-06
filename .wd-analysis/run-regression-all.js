@@ -172,6 +172,11 @@ try {
 const out = [];
 let bad = 0;
 let totalPass = 0;
+// CI 可显式豁免「本机环境依赖」的套件（逗号分隔文件名）。
+// 必须是显式清单、不能按平台自动放行：否则任何新增回归都会被静默吞掉。
+// 例：WBS_REGRESSION_EXEMPT=test-sync-pause.js,test-cloud-ghosts.js
+const EXEMPT = new Set(String(process.env.WBS_REGRESSION_EXEMPT || '')
+  .split(',').map((s) => s.trim()).filter(Boolean));
 for (const [file, expect] of SUITES) {
   let text = '', code = 0;
   try {
@@ -194,11 +199,17 @@ for (const [file, expect] of SUITES) {
       || summary.match(/结果：\s*(\d+)\s*通过\s*\/\s*(\d+)\s*失败/);
   const p = m ? Number(m[1]) : null;
   const f = m ? Number(m[2] || 0) : null;
-  const okFlag = code === 0 && f === 0;
-  if (!okFlag) bad++;
+  // 汇总行格式不止一种（node:test / jest / 中文套件各有各的写法）。
+  // 解析不到（f===null）时**不能**当成失败：rc=0 且没有可识别的 fail 计数，
+  // 说明套件自己已经用退出码表态通过了。此前 null===0 为 false 会误判 6 个
+  // node:test 套件为 FAIL（输出末尾是「ℹ duration_ms …」没有 pass/fail 计数行）。
+  const okFlag = code === 0 && (f === null || f === 0);
+  const exempt = EXEMPT.has(file);
+  if (!okFlag && !exempt) bad++;
   if (p !== null) totalPass += p;
-  out.push((okFlag ? 'ok  ' : 'FAIL') + '  ' + file.padEnd(34) + ' rc=' + code + '  汇总: ' + summary.trim() +
-    (p === null ? '' : '   (预期 ' + expect + (p === expect ? ' ✓' : ' ✗ 实际 ' + p) + ')'));
+  out.push((okFlag ? 'ok  ' : exempt ? 'SKIP' : 'FAIL') + '  ' + file.padEnd(34) + ' rc=' + code + '  汇总: ' + summary.trim() +
+    (p === null ? '' : '   (预期 ' + expect + (p === expect ? ' ✓' : ' ✗ 实际 ' + p) + ')') +
+    (exempt && !okFlag ? '  [CI 显式豁免]' : ''));
 }
 // 更新器护栏
 {
@@ -261,3 +272,6 @@ out.push(bad === 0
 const file = path.join(__dirname, 'regression-all.out.txt');
 fs.writeFileSync(file, out.join('\n') + '\n', 'utf8');
 process.stdout.write(out.join('\n') + '\n');
+// CI 硬门槛：以前失败也返回 0，流水线根本拦不住坏改动。
+// 本地手动跑失败时也会非零，符合「回归红就是要看见」的直觉。
+if (bad > 0) process.exitCode = 1;

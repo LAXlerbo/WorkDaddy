@@ -27,12 +27,12 @@ fi
 UI_PORT="${WBSWITCH_PORT:-$DEFAULT_UI_PORT}"
 CDP_PORT="${WBSWITCH_CDP_PORT:-}"
 
-# 找一个可用的 node（优先 managed，其次 PATH）
+# 找一个可用的 node（优先 PATH，其次本用户 managed runtime）
 NODE=""
 for c in \
-  "/Users/h/.workbuddy/binaries/node/versions/22.22.2/bin/node" \
-  "/Users/h/.nvm/versions/node/v20.20.2/bin/node" \
-  "$(command -v node 2>/dev/null || true)"; do
+  "$(command -v node 2>/dev/null || true)" \
+  "$HOME/.workbuddy/binaries/node/versions/current/bin/node" \
+  "$HOME/.nvm/versions/node/"*/bin/node; do
   if [ -n "$c" ] && [ -x "$c" ]; then NODE="$c"; break; fi
 done
 if [ -z "$NODE" ]; then

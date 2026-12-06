@@ -19,7 +19,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const audit = require('D:/WorkDaddy/scripts/context-audit.js');
+const audit = require('../scripts/context-audit.js');
 
 let pass = 0;
 const failures = [];
@@ -32,7 +32,7 @@ function t(name, cond, extra) {
 function sect(title) { console.log('\n== ' + title + ' =='); }
 
 // ---------------------------------------------------------------- fixture
-const TMP = path.join('D:/WorkDaddy/.wd-analysis/tmp-context-audit');
+const TMP = path.join(__dirname, 'tmp-context-audit');
 function rmrf(dir) {
   try {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -233,7 +233,7 @@ t('F15 同名 skill 的 description 告警不重复刷屏',
 
 // ================================================================ [G] daemon 接线
 sect('[G] daemon.js 接线（源码级）');
-const DAEMON = fs.readFileSync('D:/WorkDaddy/scripts/daemon.js', 'utf8');
+const DAEMON = fs.readFileSync(path.join(__dirname, '../scripts/daemon.js'), 'utf8');
 t('G1 daemon 引入了 context-audit 模块', DAEMON.includes("require('./context-audit.js')"));
 t('G2 有 GET /api/context-audit 路由', DAEMON.includes("p === '/api/context-audit'"));
 

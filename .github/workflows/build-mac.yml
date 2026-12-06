@@ -57,6 +57,21 @@ jobs:
         shell: bash
         run: node tools/updater-guard.js
 
+      # 回归总入口（89 套件 / 5188 断言）。Mac runner 上没有运行中的
+      # Windows daemon，6 个依赖本机客户端/Windows 专属语义的套件显式豁免；
+      # 其余任何回归失败都会非零退出、拦住发版。
+      - name: 全量回归
+        shell: bash
+        env:
+          WBS_REGRESSION_EXEMPT: >-
+            test-sync-pause.js,
+            test-cloud-ghosts.js,
+            test-session-sync-cache-a3.js,
+            test-workbuddy-launch-env.js,
+            test-client-tmp-cleanup.js,
+            test-side-gateway.js
+        run: node .wd-analysis/run-regression-all.js
+
       # 无 GUI 会话无法驱动 Finder 写 .DS_Store：用仓库预置布局。
       # 壳骨架由 scripts/prepare-mac-shell.sh 自动重建（build-mac-dmg.sh 内调用）。
       - name: 构建 CN / AI 两个 DMG

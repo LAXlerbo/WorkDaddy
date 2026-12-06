@@ -18,8 +18,8 @@
 const fs = require('fs');
 const path = require('path');
 
-const fix = require('D:/WorkDaddy/scripts/context-fix.js');
-const audit = require('D:/WorkDaddy/scripts/context-audit.js');
+const fix = require('../scripts/context-fix.js');
+const audit = require('../scripts/context-audit.js');
 
 let pass = 0;
 const failures = [];
@@ -32,16 +32,12 @@ function t(name, cond, extra) {
 function sect(title) { console.log('\n== ' + title + ' =='); }
 
 // ---------------------------------------------------------------- fixture
-const TMP = path.join('D:/WorkDaddy/.wd-analysis/tmp-context-fix');
+const TMP = path.join(__dirname, 'tmp-context-fix');
 function rmrf(dir) {
-  try {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const full = path.join(dir, entry.name);
-      if (entry.isDirectory()) rmrf(full);
-      else fs.unlinkSync(full);
-    }
-    fs.rmdirSync(dir);
-  } catch (_) { /* 不存在就算了 */ }
+  // 用 Node 14+ 的 rmSync 递归删除：手写的 readdir 递归在符号链接 /
+  // 空目录残留等场景下会静默失败，导致上一组 fixture 的 backup 目录
+  // 留到下一组，让 C5「dryRun 不创建备份目录」误红。
+  try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 不存在就算了 */ }
 }
 function mk(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -184,7 +180,7 @@ sect('[F] 边界');
 // ================================================================ G
 sect('[G] 接线（源码级）');
 {
-  const daemonSrc = fs.readFileSync('D:/WorkDaddy/scripts/daemon.js', 'utf8');
+  const daemonSrc = fs.readFileSync(path.join(__dirname, '../scripts/daemon.js'), 'utf8');
   t('G1 daemon 启动期 require 了 context-fix.js', daemonSrc.indexOf("require('./context-fix.js')") >= 0);
   t('G2 有 POST /api/context-audit/fix 路由',
     daemonSrc.indexOf("req.method === 'POST' && p === '/api/context-audit/fix'") >= 0);
@@ -195,14 +191,14 @@ sect('[G] 接线（源码级）');
   t('G4 默认 dryRun（只有显式 dryRun===false 才真做）', routeBody.indexOf('body.dryRun === false') >= 0, routeBody.slice(0, 200));
   t('G5 走 AUTO_FIX_IDS 白名单校验', routeBody.indexOf('AUTO_FIX_IDS') >= 0);
 
-  const macSrc = fs.readFileSync('D:/WorkDaddy/scripts/build-mac-dmg.sh', 'utf8');
+  const macSrc = fs.readFileSync(path.join(__dirname, '../scripts/build-mac-dmg.sh'), 'utf8');
   const listHit = macSrc.split('\n').some((line) => line.indexOf('for f in ') >= 0 && line.indexOf('context-fix.js') >= 0);
   const explicitHit = macSrc.split('\n').some((line) => line.indexOf('Resources/scripts/context-fix.js') >= 0);
   t('G6 mac 白名单 for-f-in 列表含 context-fix.js', listHit);
   t('G7 mac 白名单显式拷贝段含 context-fix.js', explicitHit);
 
   // 面板接线：折叠化（治「卡片挤占账号列表」）+ 体检按钮（治「只看报告不知道干嘛」）
-  const injectSrc = fs.readFileSync('D:/WorkDaddy/scripts/inject.js', 'utf8');
+  const injectSrc = fs.readFileSync(path.join(__dirname, '../scripts/inject.js'), 'utf8');
   t('G8 体检卡片改成折叠结构（默认收起）',
     injectSrc.indexOf("'<div class=\"wbs-pcard wbs-ca-card collapsed\" id=\"wbs-ca-card\">' +") >= 0);
   t('G9 限流卡片也折了（两张常驻卡不再挤占账号列表）',

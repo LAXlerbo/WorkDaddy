@@ -16,7 +16,7 @@ const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 
-const GW = require('D:/WorkDaddy/scripts/api-gateway.js');
+const GW = require('../scripts/api-gateway.js');
 
 let pass = 0;
 let fail = 0;
@@ -445,7 +445,7 @@ console.log('\n== I. 网关发布源：单一版本号（主 Release 资产）==
     'I8 下载前缀 = gh-proxy 镜像 + 标准 release 路径', base);
 
   // 集成层的 GATEWAY_VERSION 必须等于二进制自报的 appVersion，否则面板永久「版本漂移」。
-  const mainGo = fs.readFileSync('D:/WorkDaddy/vendor/wb2api-go/cmd/server/main.go', 'utf8');
+  const mainGo = fs.readFileSync(path.join(__dirname, '../vendor/wb2api-go/cmd/server/main.go'), 'utf8');
   const m = /appVersion\s*=\s*"([^"]+)"/.exec(mainGo);
   ok(!!m && m[1] === GW.GATEWAY_VERSION,
     'I9 ⭐ GATEWAY_VERSION 必须等于 cmd/server/main.go 的 appVersion', { binary: m && m[1], integration: GW.GATEWAY_VERSION });
@@ -459,7 +459,7 @@ console.log('\n== J. 面板收口：公网只当 API 入口（隧道流量看不
   // /panel/* 会跟着 /v1/* 一起暴露到公网（实测 /panel/ 返回 200）。收口方式 = frpc 转发时
   // 覆盖写一个标记头，网关见到它就拒 /panel/*。这一组守三件事：接线没被摘掉、头名与
   // frpc.toml 一致、以及 /v1 千万别被一起包进去（包了就是公网 API 全挂）。
-  const handlerGo = fs.readFileSync('D:/WorkDaddy/vendor/wb2api-go/internal/server/handler.go', 'utf8');
+  const handlerGo = fs.readFileSync(path.join(__dirname, '../vendor/wb2api-go/internal/server/handler.go'), 'utf8');
   const noComment = handlerGo.replace(/\/\/[^\n]*/g, '');
 
   ok(/h\.mux\.Handle\("\/panel\/",\s*tunnelGuard\(cfg\.Panel\)\)/.test(noComment),
@@ -482,7 +482,7 @@ console.log('\n== J. 面板收口：公网只当 API 入口（隧道流量看不
     'J6 ⭐⭐ /v1/* 与 /healthz 一律不挂 tunnelGuard（挂了公网 API 全 403）', apiLines.length);
 
   // 与真实 frpc.toml 对账：文件不在就跳过（换机器时不误红），在就必须真的下发。
-  const tomlPath = 'C:/Users/Lyon/AppData/Roaming/WorkDaddy/tunnel/frpc.toml';
+  const tomlPath = path.join(process.env.APPDATA || '', 'WorkDaddy/tunnel/frpc.toml');
   if (fs.existsSync(tomlPath)) {
     const toml = fs.readFileSync(tomlPath, 'utf8');
     ok(/requestHeaders\.set\.x-workdaddy-tunnel\s*=\s*"1"/i.test(toml),
@@ -502,7 +502,7 @@ console.log('\n== K. 面板 XSS 防线：账号昵称是不可信输入 ==');
   // 凭证外泄）。Go 版本地实测：昵称 4 种 payload 全被 esc 成文本，人为注入未转义 HTML
   // 也全被 CSP 拦死（inline script / inline handler / fetch 外带 / img 外带四条全禁）。
   // 这一组把这两个前提锁进回归：任何一个被上游同步冲掉，都必须立刻红。
-  const P = 'D:/WorkDaddy/vendor/wb2api-go/internal/panel/';
+  const P = path.join(__dirname, '../vendor/wb2api-go/internal/panel') + path.sep;
   const idx = fs.readFileSync(P + 'index.go', 'utf8');
   const app = fs.readFileSync(P + 'app.js', 'utf8');
   // 剥注释后再判：注释里解释了 style-src 为什么允许 unsafe-inline，不能让它污染 script-src 的判定。

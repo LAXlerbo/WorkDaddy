@@ -20,7 +20,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const gov = require('D:/WorkDaddy/scripts/memory-governance.js');
+const gov = require('../scripts/memory-governance.js');
 
 let pass = 0;
 const failures = [];
@@ -33,7 +33,7 @@ function t(name, cond, extra) {
 function sect(title) { console.log('\n== ' + title + ' =='); }
 
 // ---------------------------------------------------------------- fixture
-const TMP = 'D:/WorkDaddy/.wd-analysis/tmp-memory-governance';
+const TMP = path.join(__dirname, 'tmp-memory-governance');
 const HOME = TMP + '/home';
 const WS = TMP + '/ws';
 function rmrf(dir) {
@@ -78,7 +78,8 @@ mk(HOME + '/USER.md', '# USER\n短\n');
 
 // 工作区记忆：超硬限额（3,000 字符）+ 记了别的项目 + 死指针 / 活指针
 const deadPointer = 'D:/WorkDaddy/scripts/not-there-xyz.js';
-const livePointer = 'D:/WorkDaddy/scripts/memory-governance.js';
+// 活指针必须指向本机真实存在的文件，否则 F33「存在的路径不会被误报为失效」会失败。
+const livePointer = path.join(__dirname, '../scripts/memory-governance.js');
 const projectBody = [
   '# 工作区记忆',
   '',
@@ -279,7 +280,7 @@ t('F46 没有任何 fix 带 fixId（auto 动作）', !report.findings.some((item
 t('F47 每条 paste 指令都非空且指向具体文件/动作', report.findings.every((item) =>
   typeof item.fix.prompt === 'string' && item.fix.prompt.length > 20));
 t('F48 报告里不含任何写盘/网络 API', !/writeFileSync|mkdirSync|renameSync|unlinkSync|fetch\(|http\.request/.test(
-  fs.readFileSync('D:/WorkDaddy/scripts/memory-governance.js', 'utf8').split('if (require.main === module)')[0]));
+  fs.readFileSync(path.join(__dirname, '../scripts/memory-governance.js'), 'utf8').split('if (require.main === module)')[0]));
 
 // ================================================================ [G] 格式化
 sect('[G] formatMemoryGovernance');
@@ -295,12 +296,12 @@ t('G8 格式化是纯函数（连跑两次结果一致）', gov.formatMemoryGove
 
 // ================================================================ [H] 接线与纪律
 sect('[H] 接线与纪律');
-const MODULE_SRC = fs.readFileSync('D:/WorkDaddy/scripts/memory-governance.js', 'utf8');
+const MODULE_SRC = fs.readFileSync(path.join(__dirname, '../scripts/memory-governance.js'), 'utf8');
 const crlf = (MODULE_SRC.match(/\r\n/g) || []).length;
 const loneLF = (MODULE_SRC.match(/(?<!\r)\n/g) || []).length;
 t('H1 scripts/*.js 行尾必须是 CRLF', crlf > 400 && loneLF === 0, { crlf, loneLF });
 
-const DAEMON = fs.readFileSync('D:/WorkDaddy/scripts/daemon.js', 'utf8');
+const DAEMON = fs.readFileSync(path.join(__dirname, '../scripts/daemon.js'), 'utf8');
 t('H2 daemon 引入了 memory-governance 模块', DAEMON.includes("require('./memory-governance.js')"));
 t('H3 有 GET /api/memory-audit 路由', DAEMON.includes("p === '/api/memory-audit'"));
 t('H4 **没有** /api/memory-audit/fix 路由（只提醒不自动改写）',
@@ -335,13 +336,13 @@ t('H11 支持 format=md 返回 markdown', route.includes("format") && route.incl
 t('H12 没有覆盖既有标识符（require 只有一次）',
   (DAEMON.match(/const memoryGovernance = require/g) || []).length === 1);
 
-const MAC = fs.readFileSync('D:/WorkDaddy/scripts/build-mac-dmg.sh', 'utf8');
+const MAC = fs.readFileSync(path.join(__dirname, '../scripts/build-mac-dmg.sh'), 'utf8');
 t('H13 mac 白名单 for 循环里含新模块', /for f in [^;]*memory-governance\.js/.test(MAC));
 t('H14 mac 显式白名单里含新模块', MAC.includes('"$APP/Contents/Resources/scripts/memory-governance.js"'));
 t('H15 mac 白名单里新模块出现**两处**（两处缺一都会被打包守卫抓住）',
   (MAC.match(/memory-governance\.js/g) || []).length === 2, (MAC.match(/memory-governance\.js/g) || []).length);
 
-const SUITES = fs.readFileSync('D:/WorkDaddy/.wd-analysis/run-regression-all.js', 'utf8');
+const SUITES = fs.readFileSync(path.join(__dirname, 'run-regression-all.js'), 'utf8');
 t('H16 回归总入口已收录本套件', SUITES.includes('test-memory-governance.js'));
 
 rmrf(TMP);

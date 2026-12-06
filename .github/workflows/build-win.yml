@@ -107,6 +107,12 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "检测到版本: $VER"
 
+      # 回归总入口（89 套件 / 5188 断言）。Windows 是本项目原生的回归环境，
+      # 不做任何豁免：任何套件失败都必须拦住发版。
+      - name: 全量回归
+        shell: bash
+        run: node .wd-analysis/run-regression-all.js
+
       - name: 校验内置资产 builtin（安装包必须包含）
         shell: bash
         run: |

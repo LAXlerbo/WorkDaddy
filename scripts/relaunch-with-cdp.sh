@@ -87,7 +87,7 @@ AUTH_FILE="${WBSWITCH_AUTH_FILE:-$AUTH_DEFAULT}"
 CDP_PORT_FILE="$DATA_DIR/cdp-port.json"
 
 # 统一使用的 node 路径（优先系统 PATH，兜底用 managed runtime）
-NODE_BIN="$(command -v node || echo /Users/h/.workbuddy/binaries/node/versions/22.22.2/bin/node)"
+NODE_BIN="$(command -v node 2>/dev/null || echo "$HOME/.workbuddy/binaries/node/versions/current/bin/node")"
 REPORTER="$DIR/scripts/sentry-report.js"
 report_relaunch_failure() {
   local code="$1"
