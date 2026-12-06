@@ -255,6 +255,18 @@ ok(!/panel\.style\.maxHeight\s*=\s*'650px'/.test(INJECT_SRC),
 ok(/if \(panel\.style\.height\) return;/.test(INJECT_SRC),
   'D20 用户拖拽调过尺寸后 lockPanelHeight 不覆盖');
 
+/* ---- 按钮层级（2026-12-06）---- */
+ok(/\.wbs-root\{--wbs-btn-primary:/.test(INJECT_SRC),
+  'D21 按钮层级 token 挂在 .wbs-root（深浅主题自动跟随）');
+ok(/\.wbs-mini-btn,\.wbs-sess-bbtn,\.wbs-model-action,\.wbs-dshops-btn,\.wbs-modal-btn\{border:1px solid transparent;background:var\(--wbs-btn-secondary\)/.test(INJECT_SRC),
+  'D22 混乱的边框按钮统一为浅底无框次要按钮');
+ok(/\.wbs-root \.wbs-logout-btn\.wbs-login-btn\{/.test(INJECT_SRC) && /class=\"wbs-logout-btn wbs-login-btn\"/.test(INJECT_SRC),
+  'D23 登录新账号有独立语义类，不被危险红色覆盖');
+ok(/\.wbs-root \.wbs-icon-btn,\.wbs-root \.wbs-model-icon-action,\.wbs-root \.wbs-acct-io,\.wbs-root \.wbs-acct-eye\{border-color:transparent;background:transparent/.test(INJECT_SRC),
+  'D24 图标按钮（含账号工具栏 6 枚）透明底、hover 才显形（与文字按钮分层）');
+ok(/\.wbs-root \.wbs-logout-btn\{border-color:transparent;background:color-mix\(in srgb,#f53f3f 10%/.test(INJECT_SRC),
+  'D25 危险按钮统一红字浅底（覆盖旧白色边框定义）');
+
 /* ==================================================================== */
 section('[E] toast 第四参向后兼容 + 跨文件一致性');
 /* ==================================================================== */

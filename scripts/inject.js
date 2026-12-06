@@ -6583,7 +6583,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '</div>' +
         '</div>' +
         '<div class="wbs-acct-list"></div>' +
-        '<button class="wbs-logout-btn" type="button" data-act="logout">' + LOGOUT_SVG + '<span>登录新账号</span></button>' +
+        '<button class="wbs-logout-btn wbs-login-btn" type="button" data-act="logout">' + LOGOUT_SVG + '<span>登录新账号</span></button>' +
         '<input type="file" id="wbs-import-file" accept=".json,application/json" style="display:none">';
     // 通用折叠：卡片头部点击切 collapsed；状态按 PROFILE_ID + 卡片 id 持久化，
     // 各账号互不影响。收起时 summary 行仍在（它就在头里），所以信息不会丢。
@@ -23276,7 +23276,32 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'html[data-wbs-motion="lite"] .wbs-robot-cutout,html[data-wbs-motion="lite"] .wbs-fab .eye{animation:none!important;-webkit-animation:none!important}',
     'html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important;-webkit-animation:none!important}',
     /* turbo：页面内所有 animation 静止（含加载转圈），仅保留 transition 以免交互失去反馈。 */
-    'html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation:none!important;-webkit-animation:none!important}'
+    'html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation:none!important;-webkit-animation:none!important}',
+
+    /* ===== 按钮层级统一（2026-12-06）=====
+       旧状：mini-btn / sess-bbtn / model-action / modal-btn 全是「边框+白底+灰字」，
+       主次难分；wbs-logout-btn 还被定义两次（红危险 → 白边框覆盖）。
+       新层级：primary 实心 / secondary 浅底无框 / ghost 透明 / danger 红 / icon 透明底。
+       统一 token 挂 .wbs-root，所有按钮共用一套变量，深浅主题自动跟随。 */
+    '.wbs-root{--wbs-btn-primary:var(--wb-button-primary-bg,#1f1f1f);--wbs-btn-primary-fg:var(--wb-button-primary-fg,#fff);--wbs-btn-secondary:color-mix(in srgb,var(--wb-bg-secondary,#f2f2f2) 88%,transparent);--wbs-btn-secondary-fg:var(--wb-color-text-primary,#1f1f1f);--wbs-btn-quiet:transparent;--wbs-btn-quiet-fg:var(--wb-color-text-secondary,#666);--wbs-btn-radius:9px;--wbs-btn-h:28px}',
+    /* 次要按钮：浅底无边框 —— 消除满屏描边的根因 */
+    '.wbs-mini-btn,.wbs-sess-bbtn,.wbs-model-action,.wbs-dshops-btn,.wbs-modal-btn{border:1px solid transparent;background:var(--wbs-btn-secondary);color:var(--wbs-btn-secondary-fg);border-radius:var(--wbs-btn-radius);min-height:var(--wbs-btn-h);box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;font-size:12px;font-weight:500;line-height:1;padding:0 11px;cursor:pointer;transition:background .15s,color .15s,transform .1s}',
+    '.wbs-mini-btn:hover,.wbs-sess-bbtn:hover,.wbs-model-action:hover,.wbs-dshops-btn:hover,.wbs-modal-btn:hover{background:color-mix(in srgb,var(--wb-bg-active,#e8e8e8) 92%,transparent)}',
+    '.wbs-mini-btn:active,.wbs-sess-bbtn:active,.wbs-model-action:active,.wbs-dshops-btn:active,.wbs-modal-btn:active{transform:translateY(1px)}',
+    /* 主要按钮：实心深色高对比 —— 面板只有一个，引导视线 */
+    '.wbs-panel .wbs-modal-btn.primary,.wbs-panel .wbs-modal-ok,.wbs-panel .wbs-sess-bbtn.primary,.wbs-panel .wbs-model-action.primary,.wbs-login-btn{border-color:transparent;background:var(--wbs-btn-primary);color:var(--wbs-btn-primary-fg)}',
+    '.wbs-panel .wbs-modal-btn.primary:hover,.wbs-panel .wbs-modal-ok:hover,.wbs-panel .wbs-sess-bbtn.primary:hover,.wbs-panel .wbs-model-action.primary:hover,.wbs-login-btn:hover{background:var(--wb-button-primary-bg-hover,var(--wbs-btn-primary))}',
+    /* 危险按钮：统一红字浅底，覆盖第 22983 行那次白色边框覆盖 */
+    '.wbs-root .wbs-logout-btn{border-color:transparent;background:color-mix(in srgb,#f53f3f 10%,transparent);color:#d92d20}',
+    '.wbs-root .wbs-logout-btn:hover{background:color-mix(in srgb,#f53f3f 18%,transparent)}',
+    // 「登录新账号」复用 wbs-logout-btn 但语义是主要动作：显式覆盖成实心主色。
+    '.wbs-root .wbs-logout-btn.wbs-login-btn{border-color:transparent;background:var(--wbs-btn-secondary);color:var(--wbs-btn-secondary-fg)}',
+    '.wbs-root .wbs-logout-btn.wbs-login-btn:hover{background:color-mix(in srgb,var(--wb-bg-active,#e8e8e8) 92%,transparent)}',
+    /* 图标按钮：透明底、hover 才显形，与文字按钮拉开层次 */
+    '.wbs-root .wbs-icon-btn,.wbs-root .wbs-model-icon-action,.wbs-root .wbs-acct-io,.wbs-root .wbs-acct-eye{border-color:transparent;background:transparent;color:var(--wbs-btn-quiet-fg)}',
+    '.wbs-root .wbs-icon-btn:hover,.wbs-root .wbs-model-icon-action:hover,.wbs-root .wbs-acct-io:hover,.wbs-root .wbs-acct-eye:hover{background:var(--wbs-btn-secondary);color:var(--wbs-btn-secondary-fg)}',
+    /* 分段/标签选中态：保留实心，未选透明 —— 与按钮区分开 */
+    '.wbs-root .wbs-tab.active,.wbs-root .wbs-sess-seg-btn.active,.wbs-root .wbs-model-tab.active{border-color:transparent;background:var(--wbs-btn-primary);color:var(--wbs-btn-primary-fg)}'
   ].join('');
   (document.head || document.documentElement).appendChild(css);
   applyPerfMode(readPerfMode());  // 面板未打开也要生效：页面加载即恢复上次选择

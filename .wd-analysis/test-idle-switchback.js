@@ -401,7 +401,8 @@ const automation = fs.readFileSync(path.join(ROOT, 'scripts', 'automation.js'), 
 
 ok(inject.indexOf('wbs-idle-card') >= 0 && inject.indexOf('id="wbs-idle-primary"') >= 0, 'K1a 账号页有「账号自动切换」卡片 + 主账号下拉');
 ok(inject.indexOf('id="wbs-idle-enabled"') >= 0 && inject.indexOf('id="wbs-idle-minutes"') >= 0, 'K1b 卡片有开关 + 阈值输入框');
-ok(inject.indexOf("'<div class=\"wbs-acct-list\"></div>' +\n        '<button class=\"wbs-logout-btn\"") >= 0,
+// 2026-12-06：按钮加 wbs-login-btn 语义类（主要动作，和危险「退出登录」区分），仍紧跟账号列表。
+ok(inject.indexOf("'<div class=\"wbs-acct-list\"></div>' +\n        '<button class=\"wbs-logout-btn wbs-login-btn\"") >= 0,
   'K1c 账号列表直接接「登录新账号」（三卡不再常驻列表下方抢高度）');
 ok(inject.indexOf('data-act="ops"') >= 0 && inject.indexOf('id="wbs-ops-dot"') >= 0, 'K1d 工具栏有「运维」入口 + 告警红点');
 ok(inject.indexOf('<div class=\"wbs-ops-popover\" id=\"wbs-ops-popover\"') >= 0 &&
