@@ -253,6 +253,15 @@ fi
 if [ -z "${TARGET_BIN:-}" ] && grep -q '<key>WBSWITCH_WORKBUDDY_BIN</key>' "$PLIST" 2>/dev/null; then
   PLIST_STALE=1
 fi
+# 2026-12-07：plist 里 daemon.js 路径必须指向当前 app 内置脚本。
+# 场景：app 从 WorkDaddy 2.app 改名/重装为 WorkDaddy.app，新旧 daemon 版本号相同，
+# 旧条件（只比 version / buildId）判「非旧版」→ 不重启、不重写 plist → 旧 daemon 被
+# KeepAlive 保活，仍以失效的 __dirname 读注入脚本 ⇒ ENOENT ⇒ 页面无 .wbs-root/.wbs-fab，
+# 悬浮图标消失、面板打不开。路径不一致即视为陈旧，强制重启并重建 plist。
+if [ -f "$PLIST" ] && ! grep -qF "<string>${SCRIPTS_DIR}/daemon.js</string>" "$PLIST" 2>/dev/null; then
+  echo "[$(date -u +%FT%TZ)] plist daemon 路径陈旧：期望 ${SCRIPTS_DIR}/daemon.js"
+  PLIST_STALE=1
+fi
 if [ "$STATUS_UP" = "1" ] && { [ -z "$RUNNING_VERSION" ] || [ "$RUNNING_VERSION" != "$APP_VERSION" ] || [ "$RUNNING_BUILD_ID" != "$APP_BUILD_ID" ] || [ "$PLIST_STALE" = "1" ]; }; then
   echo "检测到旧版/未知版本 daemon（version=${RUNNING_VERSION:-无版本字段}, build=${RUNNING_BUILD_ID:-无 build id}），强制重启为 app 内置版本/build"
   # 1) 停掉 launchd 服务（旧 plist 可能指向旧路径）
