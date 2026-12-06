@@ -14411,8 +14411,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // 面板高度固定为主题页高度：防止切 tab 时高度忽高忽低（首次主题页壁纸渲染后锁定一次）
     function lockPanelHeight() {
       if (!panel || panel.dataset.hLocked) return;
+      // 用户拖拽调过尺寸时 setupPanelResize 已写入内联 height —— 不覆盖用户的选择。
+      if (panel.style.height) return;
       panel.style.height = '650px';
-      panel.style.maxHeight = '650px';
+      // maxHeight 不能写死 650px：那会盖掉 CSS 的 calc(100vh - 110px)，
+      // 窗口矮时面板顶出屏幕。留空即沿用响应式上限，height 会被自动压下来。
+      panel.style.maxHeight = '';
       panel.dataset.hLocked = '1';
       var bodyEl = panel.querySelector('.wbs-body');
       if (bodyEl) bodyEl.style.overflowY = 'auto';
@@ -21903,10 +21907,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     /* 面板：毛玻璃主题（半透明 + 模糊，背景图透出） */
     // 毛玻璃让官方按钮底色透明；面板内的选中态、开关和操作按钮仍需深色主题的对比色。
     'html[data-wbs-theme-id="nebula"] .wbs-panel,html[data-wbs-theme-id="nebula"] .wbs-modal,html[data-wbs-theme-id="nebula"] .wbs-account-note-popover,html[data-wbs-theme-id="nebula"] .wbs-status-popover,html[data-wbs-theme-id="nebula"] .wbs-credit-rotation-notice{--wb-button-primary-bg:var(--wb-palette-white-90);--wb-button-primary-fg:var(--wb-bg-primary)}',
-    '.wbs-panel{position:absolute;right:0;bottom:0;width:720px;max-width:94vw;height:650px;max-height:calc(100vh - 110px);background:color-mix(in srgb,var(--wb-bg-popover,#fff) 72%,transparent);border:1px solid var(--wb-border-subtle,#f0f0f0);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.28);display:none;flex-direction:column;overflow:hidden;backdrop-filter:blur(28px) saturate(1.25);-webkit-backdrop-filter:blur(28px) saturate(1.25)}',
+    // 响应式宽度：min() 让默认宽度随视口收缩，小屏/分屏不再溢出；保留 max-width 兜底
+    // （拖拽缩放会写入内联 width，min() 不拦内联值，故两者不冲突）。
+    '.wbs-panel{position:absolute;right:0;bottom:0;width:min(720px,94vw);max-width:94vw;height:650px;max-height:calc(100vh - 110px);background:color-mix(in srgb,var(--wb-bg-popover,#fff) 72%,transparent);border:1px solid var(--wb-border-subtle,#f0f0f0);border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.28);display:none;flex-direction:column;overflow:hidden;backdrop-filter:blur(28px) saturate(1.25);-webkit-backdrop-filter:blur(28px) saturate(1.25)}',
     '.wbs-panel.show{display:flex}',
-    // 英文文案更长：英文面板额外加宽，配合 label 自适应避免挤压
-    'html[data-wbs-language="en"] .wbs-panel{width:880px}',
+    // 英文文案更长：英文面板额外加宽，同样随视口收缩
+    'html[data-wbs-language="en"] .wbs-panel{width:min(880px,94vw)}',
     // EN 下固定宽度 label 容易溢出：phone/credit/token 列的 label 释放为自适应宽度
     'html[data-wbs-language="en"] .wbs-phone-cell .wbs-lbl,html[data-wbs-language="en"] .wbs-credit-left .wbs-lbl{width:auto;max-width:84px}',
     'html[data-wbs-language="en"] .wbs-token-cell .wbs-lbl{width:auto;max-width:96px}',
@@ -21929,7 +21935,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-pick-btn:hover{background:color-mix(in srgb,var(--wb-accent-blue,#4f86ff) 24%,transparent)}',
     '.wbs-btn-close{position:relative;z-index:1;border:none;background:none;color:var(--wb-icon-tertiary,#999);font-size:16px;cursor:pointer;padding:4px 6px;border-radius:6px;line-height:1}',
     '.wbs-btn-close:hover{color:var(--wb-color-text-primary,#1f1f1f);background:var(--wb-bg-hover,#f5f5f5)}',
-    '.wbs-body{overflow-y:auto;padding:10px 10px 6px;flex:1;min-height:0;height:calc(650px - 170px);max-height:none}',
+    // 高度交给 flex：父级 .wbs-panel 已是 flex column，body 占满剩余空间即可。
+    // 旧写法 height:calc(650px - 170px) 把 body 锁死在「面板 650px」这一个尺寸上，
+    // 改面板高度（或用户拖拽调高）时必须同步改这行，否则滚动区错位。
+    '.wbs-body{overflow-y:auto;padding:10px 10px 6px;flex:1;min-height:0}',
     /* 账号卡片：头像 + 信息 + 右侧操作 */
     '.wbs-card{display:block;position:relative;padding:10px 12px;border-radius:12px;margin-bottom:4px;transition:background .12s}',
     '.wbs-card:hover{background:var(--wb-bg-hover,#f7f8fa)}',

@@ -238,6 +238,23 @@ for (const [label, needle] of GONE) {
   ok(n === 0, label + ' 已消失（× ' + n + '，期望 0）');
 }
 
+/* ---- 布局响应式（2026-12-06）---- */
+// 面板宽度随视口收缩，小屏/分屏不溢出；英文 880px 同样处理。
+ok(/'\.wbs-panel\{position:absolute;right:0;bottom:0;width:min\(720px,94vw\);max-width:94vw;/.test(INJECT_SRC),
+  'D15 面板宽度改为 min(720px,94vw)（窄屏自动收缩，不再溢出）');
+ok(/html\[data-wbs-language="en"\] \.wbs-panel\{width:min\(880px,94vw\)\}/.test(INJECT_SRC),
+  'D16 英文面板宽度同样响应式 min(880px,94vw)');
+// body 高度交给 flex，不再硬编码 calc(650px - 170px)——改面板尺寸只动一处。
+ok(!/\.wbs-body\{[^}]*height:calc\(650px - 170px\)/.test(INJECT_SRC),
+  'D17 .wbs-body 不再硬编码 height:calc(650px - 170px)（高度交给 flex:1）');
+ok(/\.wbs-body\{overflow-y:auto;padding:10px 10px 6px;flex:1;min-height:0\}/.test(INJECT_SRC),
+  'D18 .wbs-body 由 flex:1 + min-height:0 占满剩余空间');
+// lockPanelHeight 不写死 maxHeight，否则盖掉 CSS 的 calc(100vh - 110px)，矮窗口顶出屏幕。
+ok(!/panel\.style\.maxHeight\s*=\s*'650px'/.test(INJECT_SRC),
+  'D19 lockPanelHeight 不再写死 maxHeight=650px（保留响应式上限）');
+ok(/if \(panel\.style\.height\) return;/.test(INJECT_SRC),
+  'D20 用户拖拽调过尺寸后 lockPanelHeight 不覆盖');
+
 /* ==================================================================== */
 section('[E] toast 第四参向后兼容 + 跨文件一致性');
 /* ==================================================================== */
