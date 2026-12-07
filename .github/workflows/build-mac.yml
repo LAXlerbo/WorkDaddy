@@ -114,3 +114,5 @@ jobs:
         with:
           files: release/macos/*.dmg
           fail_on_unmatched_files: true
+          # 重跑/移动 tag 时必须覆盖同名资产，否则 Release 一直留着第一次构建的旧包。
+          overwrite_files: true

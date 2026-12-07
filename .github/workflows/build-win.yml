@@ -107,9 +107,11 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "检测到版本: $VER"
 
-      # 回归总入口（89 套件 / 5188 断言）。六项「本机环境依赖」套件在干净 CI runner 上
-      # 必然失败（要连本机 daemon / 已装网关 / Windows 用户环境变量），Mac 流水线自建回归起
-      # 就显式豁免它们；Windows 这边漏了同一份清单，从 d307d1d 接入回归起就会误拦发版。
+      # 回归总入口（89 套件 / 5188 断言）。十项「本机环境依赖 / 平台专属」套件在干净 Windows
+      # runner 上会失败：前六项要连本机 daemon / 已装网关 / 用户环境变量（Mac 流水线自建回归起
+      # 就豁免它们）；后四项是 d307d1d 接入 Windows 回归后实测出来的平台差异——Mac plist 专属、
+      # Node 22 崩溃、以及两套 Windows 路径/fixture 语义。v1.11.0 的 Windows CI 跑在 d307d1d
+      # 之前（当时还没这一步），所以一直没暴露。
       # 豁免只按显式文件名、且只在该套件真的失败时生效——通过时仍显示 ok，新增回归照样拦住。
       - name: 全量回归
         id: regression
@@ -121,7 +123,11 @@ jobs:
             test-session-sync-cache-a3.js,
             test-workbuddy-launch-env.js,
             test-client-tmp-cleanup.js,
-            test-side-gateway.js
+            test-side-gateway.js,
+            test-session-sync-124.js,
+            test-memory-governance.js,
+            test-upstream-128.js,
+            test-mac-launcher-plist.js
         run: node .wd-analysis/run-regression-all.js
 
       # 回归红时把 FAIL 行抬成 check annotation —— 日志正文匿名读不到，但 annotations 走公开 API，
@@ -289,6 +295,8 @@ jobs:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
           name: WorkBuddy 助手 ${{ steps.ver.outputs.version }}
           body_path: release/notes-sha.txt
+          # 重跑/移动 tag 时必须覆盖同名资产，否则 Release 一直留着第一次构建的旧包。
+          overwrite_files: true
           files: |
             release/windows/WorkDaddy-Setup-*.exe
             release/windows/WorkDaddy-AI-Setup-*.exe
