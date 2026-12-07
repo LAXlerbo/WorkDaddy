@@ -29,7 +29,7 @@
 
 - 新增 `scripts/release-notes.js`（纯模块）与 `scripts/build-release-notes.js`（CI 脚本），Windows 流水线合成 Release 正文，校正步骤按 UTF-8 读取中文说明。`ee382ca`
 - 新增 `.wd-analysis/test-release-notes.js`（19 项），进全量回归与 mac 打包清单。`ee382ca`
-- 版本号四处真相源统一到 **1.11.3**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.3-20261207-release-notes-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`PENDING_COMMIT`
+- 版本号四处真相源统一到 **1.11.3**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.3-20261207-release-notes-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`540ca3e`
 
 ## v1.11.2 —— 2026-12-07
 
