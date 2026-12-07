@@ -454,6 +454,10 @@ ok(hasI('if (r && r.health) state.accounts[i].health = r.health;'),
   'F21 积分成功回显的健康视图就地同步（重登后徽标/切号按钮立即刷新，不用重开面板）');
 ok(hasI("if (Object.prototype.hasOwnProperty.call(a, 'health')) state.accounts[j].health = a.health;"),
   'F22 updateCheckinCells 后台刷新也同步 health（否则 daemon 恢复了、徽标仍拿旧值重绘）');
+ok(hasI('data-uid="\' + uid + \'" title="\' + attr + \'"'),
+  'F23 模型限流徽标的 data-uid 与 title 之间有空格（缺空格会让 uid 吞掉 title ⇒ 弹层查不到账号、误报「没有限流记录」）');
+ok(!hasI('data-uid="\' + uid + \'title="'),
+  'F24 旧的错误拼接写法已清除');
 
 ok(hasI('function accountHealthLocked(a) {'), 'F2 「该不该允许切过去」的判据抽成函数（三处共用一份）');
 ok(hasI("'<span class=\"wbs-health-cell\">' + healthBadge + '</span>"),
