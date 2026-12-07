@@ -23,18 +23,18 @@
 
 ### 缺陷修复
 
-- **重登后「需重新登录」徽标不消失**：`needs_reauth` 原本只有「记坏」路径（401 落盘），没有「记好」路径 —— 它是无自动到期时刻的硬状态，所以用户重新登录、积分接口已经能拿到数据后，徽标和切换按钮锁定仍会永久保留。现补正向恢复：`/api/credits`、官方签到成功，以及「档案有效且刷新令牌未过期」的新备份落盘，都会解除自动硬状态位（手动停用 / 额度冷却一律不动）。同时把健康判据里的签到失败缓存按天过滤，并清掉早于新凭证的旧 401，避免下一次体检把刚恢复的号重新标死。`dcb2d6e`
-- **同源审计追加四处（由上条修复反向扫出）**：`dcb2d6e`
+- **重登后「需重新登录」徽标不消失**：`needs_reauth` 原本只有「记坏」路径（401 落盘），没有「记好」路径 —— 它是无自动到期时刻的硬状态，所以用户重新登录、积分接口已经能拿到数据后，徽标和切换按钮锁定仍会永久保留。现补正向恢复：`/api/credits`、官方签到成功，以及「档案有效且刷新令牌未过期」的新备份落盘，都会解除自动硬状态位（手动停用 / 额度冷却一律不动）。同时把健康判据里的签到失败缓存按天过滤，并清掉早于新凭证的旧 401，避免下一次体检把刚恢复的号重新标死。`2671301`
+- **同源审计追加四处（由上条修复反向扫出）**：`2671301`
   - `disabled(account_fault)` 与 `needs_reauth` 同为无到期时刻的硬状态 —— 档案修好后正常观测和体检都解不开（实测：写入 Ok 分类后 `state` 仍是 `disabled`）。现在与 `needs_reauth` 共用同一条正向恢复路径；手动停用位在纯函数入口就挡住，不依赖调用点记得检查。
   - `/api/credit-rotation` 的 401 会记 `needs_reauth`，但当前账号与备选账号两条**成功**路径都不解除 —— 对称补上恢复。
   - 前端 `updateCheckinCells()`（切号后的 `accounts-updated` 刷新）只同步签到 / 用量，不同步 `a.health`，徽标拿 `state` 里的旧值重绘 —— 现在与主 `render()` 同一口径。
   - 手动 `revive` / `clear` 端点原先只清健康表、不清当天的失败签到缓存，用户点完恢复下次打开面板又被 `mergeLiveHealth` 标回 —— 现在同自动恢复路径一起清。
-- **面板就地刷新不同步**：daemon 在积分查询成功时回显最新健康视图，前端接到后同步 `state.accounts[].health`，徽标与切号按钮当场重绘，不必重开面板。`dcb2d6e`
+- **面板就地刷新不同步**：daemon 在积分查询成功时回显最新健康视图，前端接到后同步 `state.accounts[].health`，徽标与切号按钮当场重绘，不必重开面板。`2671301`
 
 ### 工程与文档
 
-- `.wd-analysis/test-account-health.js` 新增 `[C2]` 正向恢复单测与 E26–E33 / F21–F22 接线守卫（139 → 156 项断言）。`dcb2d6e`
-- 版本号四处真相源统一到 **1.11.1**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.1-20261207-health-recovery-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20 不动。`dcb2d6e`
+- `.wd-analysis/test-account-health.js` 新增 `[C2]` 正向恢复单测与 E26–E33 / F21–F22 接线守卫（139 → 156 项断言）。`2671301`
+- 版本号四处真相源统一到 **1.11.1**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.1-20261207-health-recovery-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20 不动。`2671301`
 
 ## v1.11.0 —— 2026-11-11
 
