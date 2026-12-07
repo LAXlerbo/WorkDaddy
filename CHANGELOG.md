@@ -29,7 +29,7 @@
 ### 工程与文档
 
 - 新增 `.wd-analysis/test-update-error.js`（20 项，含真机 Release HTML 解析验证），进全量回归与 mac 打包清单。`eadd98a` / `1841616`
-- 版本号四处真相源统一到 **1.11.2**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.2-20261207-update-check-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`PENDING_COMMIT`
+- 版本号四处真相源统一到 **1.11.2**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.2-20261207-update-check-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`2d4852a`
 
 ## v1.11.1 —— 2026-12-07
 
