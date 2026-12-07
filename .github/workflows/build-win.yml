@@ -231,6 +231,12 @@ jobs:
           $lines | Out-File -FilePath release\notes-sha.txt -Encoding ascii
           Get-Content release\notes-sha.txt
 
+      # 正文 = CHANGELOG 当前版本的可读变更说明 + 上面的 SHA-256 行。
+      # SHA256 保留在末尾供 update-check 的 parseSha256 兜底，面板会过滤掉这些机器行。
+      - name: 合成 Release 正文（变更说明 + SHA-256）
+        shell: bash
+        run: node scripts/build-release-notes.js "${{ steps.ver.outputs.version }}"
+
       # ⭐ 网关 sidecar 跟主程序一起发（2026-11-02 起不再单独发 gateway-v* Release）。
       #    对外只有一个版本号；面板「更新网关」拉的是本 Release 里的 wb2api-windows-amd64.zip。
       #    放在本 job 而不是独立 job：Go 工具链上面已装好，且 Release 只被创建一次，顺序天然确定
@@ -294,7 +300,7 @@ jobs:
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
           name: WorkBuddy 助手 ${{ steps.ver.outputs.version }}
-          body_path: release/notes-sha.txt
+          body_path: release/notes.txt
           # 重跑/移动 tag 时必须覆盖同名资产，否则 Release 一直留着第一次构建的旧包。
           overwrite_files: true
           files: |
@@ -319,7 +325,7 @@ jobs:
           $tag = "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}"
           $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" `
                    -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
-          $body = (Get-Content -Raw -LiteralPath release\notes-sha.txt) + "`n"
+          $body = (Get-Content -Raw -Encoding utf8 -LiteralPath release\notes.txt) + "`n"
           $payload = @{ body = $body } | ConvertTo-Json
           Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/${{ github.repository }}/releases/$($rel.id)" `
             -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' } `

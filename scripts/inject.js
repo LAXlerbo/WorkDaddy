@@ -12861,9 +12861,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var notes = aboutPane.querySelector('#wbs-update-notes');
         if (notes) {
           var noteLines = (d.notes || '').split('\n').map(function (l) {
-            return l.trim().replace(/^[-*+]\s*/, '').replace(/^#+\s*/, '');
+            return l.trim().replace(/^[-*+]\s*/, '').replace(/^#+\s*/, '').replace(/\*\*/g, '').replace(/`/g, '');
           }).filter(function (l) {
-            return l && !/^SHA-?256[:：]/i.test(l) && !/^[a-f0-9]{64}\s/i.test(l) && !/^https?:\/\//i.test(l) && !/full changelog/i.test(l);
+            // 必须匹配 `SHA256 (文件名): hex` —— 只认 `SHA256:` 会让机器校验行漏进更新卡片。
+            return l && !/^SHA-?256\b/i.test(l) && !/^[a-f0-9]{64}\s/i.test(l) && !/^https?:\/\//i.test(l) && !/full changelog/i.test(l);
           });
           notes.textContent = noteLines.join('\n') || '有新版本可用，点击更新。';
         }
