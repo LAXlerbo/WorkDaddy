@@ -981,6 +981,7 @@ const structuredError = require('./structured-error.js');
 const apiGateway = require('./api-gateway.js');
 // F2：账号健康状态机（429 冷却 / 需重新认证分流）。纯模块，判据唯一真相仍在 limit-failover.js。
 const accountHealth = require('./account-health.js');
+const updateError = require('./update-error.js');
 const accountSwitchLog = require('./account-switch-log.js');
 const idleSwitchback = require('./idle-switchback.js');
 const creditRotationCache = new Map();
@@ -1550,25 +1551,8 @@ function deterministicAssetURL(version) {
   return { name: fileName, url: `https://github.com/${UPDATE_REPO}/releases/download/v${version}/${fileName}` };
 }
 
-// API 不可用时的统一提示语（区分限流/超时/不可见，便于判断是网络、代理还是仓库问题）
-function updateApiErrorText(detail, status) {
-  const text = String(detail || '');
-  if (status === 403 || /rate limit/i.test(text)) {
-    return 'GitHub API 被限流（匿名 60 次/小时，按出口 IP 共享），请稍后再试';
-  }
-  if (status === 404) return '仓库不可见或暂无 Release（404）';
-  if (/timeout|ETIMEDOUT|handshake|ECONNRESET|socket/i.test(text)) {
-    return '连接 GitHub 超时（网络或代理不稳定），请稍后再试';
-  }
-  return text ? '检查失败：' + text : '检查失败';
-}
-
-// 是否为「网络本身不通」（而非 GitHub 拒绝/限流）：这类错误下 github.com 同样不可达，
-// 再试网页兜底只是白等一次超时，直接走缓存兜底。
-function isNetworkFailure(err) {
-  const text = String((err && err.message) || err || '');
-  return /timeout|ETIMEDOUT|handshake|ECONNRESET|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|EPIPE|socket hang up|network/i.test(text);
-}
+// 更新失败的判定与文案在 scripts/update-error.js（纯模块，可单测）。
+// daemon 这里只做接线：调用点统一用 updateError.*，不再本地复制一套正则。
 
 // 从 Release body 解析 SHA-256。两种写法都支持：
 //   1) `SHA256: <hex>`                              —— 兼容旧版/单资产
@@ -1701,6 +1685,9 @@ function checkUpdate(force) {
       updateState.status = 'idle';
       updateState.error = e.message;
       updateState.message = '检查更新失败';
+      // API 根因先留住：网页兜底再失败时，不能用它的 timeout 把 403 限流盖成「网络超时」。
+      const apiErrText = updateError.updateApiErrorText(e.message);
+      const apiRateLimited = updateError.isRateLimitError(e.message);
       log(`[update] 检查失败: ${e.message}`);
       updateDebug('check-error', { error: e.message });
       // 二次兜底：读上次成功缓存。只认同一仓库的缓存，避免换源后读到旧数据。
@@ -1724,9 +1711,9 @@ function checkUpdate(force) {
         return updateState;
       };
       // 网络本身不通时 github.com 也不会通，跳过网页兜底（避免白等一次超时）
-      if (isNetworkFailure(e)) {
+      if (updateError.isNetworkFailure(e)) {
         updateDebug('check-skip-html-fallback', { reason: 'network', error: e.message });
-        return Promise.resolve(applyCache(updateApiErrorText(e.message)));
+        return Promise.resolve(applyCache(updateError.updateApiErrorText(e.message)));
       }
       // API 被限流/不可用（代理网络常见）：用不消耗配额的网页跳转检测最新 tag。
       // 该通道拿不到资产名与 SHA-256，只能判断「有没有新版」，安装需走发布页手动下载。
@@ -1744,7 +1731,7 @@ function checkUpdate(force) {
         updateState.checkedVia = 'html';
         updateState.selfReleaseMissing = false;
         updateState.checkedAt = Date.now();
-        updateState.error = updateApiErrorText(e.message);
+        updateState.error = apiErrText;
         updateState.message = hasUpdate ? '发现新版本 v' + latest + '（网页检测，需手动下载）' : '已是最新版本';
         log(`[update] API 不可用，网页兜底检测: latest=${latest} hasUpdate=${hasUpdate}`);
         updateDebug('check-fallback-html', { repo: UPDATE_REPO, apiError: e.message, latest, hasUpdate });
@@ -1755,7 +1742,7 @@ function checkUpdate(force) {
         updateState.selfReleaseMissing = /no release|无 Release|404/.test(htmlMsg);
         return applyCache(updateState.selfReleaseMissing
           ? `修改版仓库暂无 Release（${UPDATE_REPO}），需先完成一次构建发布`
-          : updateApiErrorText(htmlMsg));
+          : (apiRateLimited ? apiErrText : updateError.updateApiErrorText(htmlMsg)));
       });
     });
 }
@@ -1796,6 +1783,9 @@ function checkUpstreamUpdate(force) {
     })
     .catch((e) => {
       updateDebug('upstream-check-error', { repo: UPSTREAM_REPO, error: e.message });
+      // 与自更新同一纪律：网页兜底的次级超时不能盖掉 API 403 这个根因。
+      const apiErrText = updateError.updateApiErrorText(e.message);
+      const apiRateLimited = updateError.isRateLimitError(e.message);
       const readUpstreamCache = (errText) => {
         upstreamUpdateState.error = errText;
         try {
@@ -1810,9 +1800,9 @@ function checkUpstreamUpdate(force) {
         } catch (_) {}
         return upstreamUpdateState;
       };
-      if (isNetworkFailure(e)) {
+      if (updateError.isNetworkFailure(e)) {
         updateDebug('upstream-skip-html-fallback', { reason: 'network', error: e.message });
-        return Promise.resolve(readUpstreamCache(updateApiErrorText(e.message)));
+        return Promise.resolve(readUpstreamCache(updateError.updateApiErrorText(e.message)));
       }
       // API 限流/不可用：用不消耗配额的网页跳转拿最新 tag；再失败才退回上次缓存
       return latestTagViaHtml(UPSTREAM_REPO).then((latest) => {
@@ -1821,7 +1811,7 @@ function checkUpstreamUpdate(force) {
         upstreamUpdateState.releaseUrl = `https://github.com/${UPSTREAM_REPO}/releases/tag/v${latest}`;
         upstreamUpdateState.notes = '';
         upstreamUpdateState.checkedAt = Date.now();
-        upstreamUpdateState.error = updateApiErrorText(e.message);
+        upstreamUpdateState.error = apiErrText;
         try {
           fs.writeFileSync(UPDATE_UPSTREAM_CACHE, JSON.stringify({
             repo: UPSTREAM_REPO,
@@ -1837,7 +1827,7 @@ function checkUpstreamUpdate(force) {
       }).catch((htmlErr) => {
         const htmlMsg = String((htmlErr && htmlErr.message) || htmlErr);
         updateDebug('upstream-fallback-html-error', { error: htmlMsg });
-        return readUpstreamCache(updateApiErrorText(htmlMsg));
+        return readUpstreamCache(apiRateLimited ? apiErrText : updateError.updateApiErrorText(htmlMsg));
       });
     });
 }
