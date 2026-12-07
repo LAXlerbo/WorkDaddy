@@ -28,7 +28,7 @@
 ### 工程与文档
 
 - 新增 F23/F24 静态守卫，禁止旧的错误拼接写法回归。`ede61ce`
-- 版本号四处真相源统一到 **1.11.4**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.4-20261207-ratelimit-popover-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`PENDING_COMMIT`
+- 版本号四处真相源统一到 **1.11.4**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.4-20261207-ratelimit-popover-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`211649d`
 
 ## v1.11.3 —— 2026-12-07
 
