@@ -1546,9 +1546,26 @@ function latestTagViaHtml(repo) {
 // 由版本号推算资产下载地址（GitHub Release 资产 URL 是确定性的），
 // 用于 API 被限流、只剩「网页检测」时的下载兜底；URL 可用不代表有 SHA-256。
 function deterministicAssetURL(version) {
-  if (!IS_WIN) return null;
-  const fileName = (PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-Setup-' : 'WorkDaddy-Setup-') + version + '.exe';
+  // Windows 安装器 / macOS DMG 都由版本号与 profile 唯一确定。
+  // 网页兜底（API 限流）靠它重建下载地址，再从 Release 正文取 SHA-256。
+  let fileName;
+  if (IS_WIN) {
+    fileName = (PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-Setup-' : 'WorkDaddy-Setup-') + version + '.exe';
+  } else if (process.platform === 'darwin') {
+    fileName = (PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-' : 'WorkDaddy-') + version + '.dmg';
+  } else {
+    return null;
+  }
   return { name: fileName, url: `https://github.com/${UPDATE_REPO}/releases/download/v${version}/${fileName}` };
+}
+
+/** 网页兜底专用：从 Release 页面正文取当前 profile 安装包的 SHA-256（不消耗 API 配额）。 */
+function shaFromReleasePage(version, assetName) {
+  if (!assetName) return Promise.resolve(null);
+  const url = `https://github.com/${UPDATE_REPO}/releases/tag/v${version}`;
+  return httpsGet(url, null, { 'user-agent': 'WorkDaddy/' + DAEMON_VERSION })
+    .then(({ status, body }) => (status === 200 ? parseSha256(body, assetName) : null))
+    .catch(() => null);
 }
 
 // 更新失败的判定与文案在 scripts/update-error.js（纯模块，可单测）。
@@ -1717,9 +1734,12 @@ function checkUpdate(force) {
       }
       // API 被限流/不可用（代理网络常见）：用不消耗配额的网页跳转检测最新 tag。
       // 该通道拿不到资产名与 SHA-256，只能判断「有没有新版」，安装需走发布页手动下载。
-      return latestTagViaHtml(UPDATE_REPO).then((latest) => {
+      return latestTagViaHtml(UPDATE_REPO).then(async (latest) => {
         const hasUpdate = semverCompare(latest, DAEMON_VERSION) > 0;
         const asset = hasUpdate ? deterministicAssetURL(latest) : null;
+        // Release 正文带 `SHA256 (文件名): <hex>`，网页通道不消耗 API 配额即可拿到，
+        // 补上后 installable 仍然成立 —— 不必因为限流就退化成「只能手动下载」。
+        const pageSha = hasUpdate ? await shaFromReleasePage(latest, asset && asset.name) : null;
         updateState.latest = latest;
         updateState.hasUpdate = hasUpdate;
         updateState.releaseUrl = `https://github.com/${UPDATE_REPO}/releases/tag/v${latest}`;
@@ -1727,7 +1747,7 @@ function checkUpdate(force) {
         updateState.assetName = asset ? asset.name : null;
         updateState.dmgUrl = asset ? asset.url : null;
         updateState.dmgSize = 0;
-        updateState.dmgSha256 = null;
+        updateState.dmgSha256 = pageSha;
         updateState.checkedVia = 'html';
         updateState.selfReleaseMissing = false;
         updateState.checkedAt = Date.now();

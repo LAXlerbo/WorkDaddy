@@ -64,8 +64,16 @@ console.log('[C] daemon 接线与打包');
   ok((daemon.split('apiRateLimited ? apiErrText : updateError.updateApiErrorText(htmlMsg)').length - 1) === 2,
     'C4 自更新与上游对照两条路径都保留根因（漏一条就半边面板仍误报）');
 
+  // 网页兜底补 SHA：Release 正文的 `SHA256 (文件名): <hex>` 走 github.com，不消耗 API 配额。
+  ok(/function shaFromReleasePage\(version, assetName\) \{/.test(daemon)
+    && /releases\/tag\/v\$\{version\}/.test(daemon), 'C5a daemon 有从 Release 网页取 SHA 的函数');
+  ok(daemon.includes('await shaFromReleasePage(latest, asset && asset.name)')
+    && /updateState\.dmgSha256 = pageSha;/.test(daemon), 'C5b 网页兜底把网页 SHA 落到 dmgSha256（installable 才能成立）');
+  ok(daemon.includes("PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-' : 'WorkDaddy-') + version + '.dmg'"),
+    'C5c 确定性资产 URL 同时支持 Windows exe 与 macOS dmg');
+
   const mac = fs.readFileSync(path.join(ROOT, 'scripts', 'build-mac-dmg.sh'), 'utf8');
-  ok(/\bupdate-error\.js\b/.test(mac), 'C5 update-error.js 已进 mac DMG 打包清单');
+  ok(/\bupdate-error\.js\b/.test(mac), 'C5d update-error.js 已进 mac DMG 打包清单');
   const closure = require(path.join(__dirname, 'packaging-whitelist.js'));
   ok(closure.macWhitelistMissing(ROOT).length === 0, 'C6 传递闭包仍无缺失');
 }
