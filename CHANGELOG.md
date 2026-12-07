@@ -17,6 +17,20 @@
 > ⚠️ **版本断层**：v1.9.2 – v1.9.7 的条目尚未回填（那几版只打了 tag 未补文档）。
 > 需要时用 `git log v1.9.1..v1.9.7 --oneline` 还原。**跨版本的完整清单以 [`docs/DONE-TODO.md`](docs/DONE-TODO.md) 为准**，本文件只管「某一版改了什么」。
 
+## v1.11.3 —— 2026-12-07
+
+**主题**：更新检查发现新版本时，直接告诉你这一版改了什么。
+
+### 缺陷修复
+
+- **更新卡片只有两行 SHA256**：Release 正文原本只写安装包校验值，面板原样展示，看不出版本差异；前端过滤正则也漏了 `SHA256 (文件名): hex` 这种写法。现在从 CHANGELOG 提取当前版本的变更说明放在正文前面，SHA256 仍留在末尾供更新器兜底校验；面板过滤掉机器行并去掉 Markdown 标记。`ee382ca`
+
+### 工程与文档
+
+- 新增 `scripts/release-notes.js`（纯模块）与 `scripts/build-release-notes.js`（CI 脚本），Windows 流水线合成 Release 正文，校正步骤按 UTF-8 读取中文说明。`ee382ca`
+- 新增 `.wd-analysis/test-release-notes.js`（19 项），进全量回归与 mac 打包清单。`ee382ca`
+- 版本号四处真相源统一到 **1.11.3**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.3-20261207-release-notes-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`PENDING_COMMIT`
+
 ## v1.11.2 —— 2026-12-07
 
 **主题**：修复 GitHub API 限流时「检查更新」的文案误报与一键更新失效。
