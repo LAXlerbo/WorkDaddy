@@ -17,6 +17,20 @@
 > ⚠️ **版本断层**：v1.9.2 – v1.9.7 的条目尚未回填（那几版只打了 tag 未补文档）。
 > 需要时用 `git log v1.9.1..v1.9.7 --oneline` 还原。**跨版本的完整清单以 [`docs/DONE-TODO.md`](docs/DONE-TODO.md) 为准**，本文件只管「某一版改了什么」。
 
+## v1.11.2 —— 2026-12-07
+
+**主题**：修复 GitHub API 限流时「检查更新」的文案误报与一键更新失效。
+
+### 缺陷修复
+
+- **403 限流被误报成「连接 GitHub 超时」**：真机日志是 `Releases API 403`（匿名配额耗尽），面板却提示网络/代理不稳定 —— API 403 先走网页兜底，兜底再超时后用**后一个**错误生成文案，把根因盖掉；且 `updateApiErrorText(detail, status)` 的 `status===403` 分支在所有调用点都没传 status，是死代码。错误分类抽到纯模块 `scripts/update-error.js`（403 的文本与 status 双入口识别），自更新与上游对照两条兜底路径都改为「API 根因优先于网页兜底次级错误」。`eadd98a`
+- **API 限流时检测到新版却无法一键更新**：网页兜底只能拿 tag，拿不到资产 SHA-256 ⇒ `installable=false`。Release 正文其实带 `SHA256 (文件名): <hex>`，走 `github.com` 不消耗 API 配额；新增 `shaFromReleasePage()` 在兜底拿到 tag 后补取当前 profile 的哈希，`deterministicAssetURL()` 同时支持 Windows Setup.exe 与 macOS DMG，一键更新恢复。`1841616`
+
+### 工程与文档
+
+- 新增 `.wd-analysis/test-update-error.js`（20 项，含真机 Release HTML 解析验证），进全量回归与 mac 打包清单。`eadd98a` / `1841616`
+- 版本号四处真相源统一到 **1.11.2**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.2-20261207-update-check-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`PENDING_COMMIT`
+
 ## v1.11.1 —— 2026-12-07
 
 **主题**：修复账号健康硬状态「只记坏不记好」导致的**重登后徽标永久卡住**，并同源审计补掉四处同一类缺陷。
