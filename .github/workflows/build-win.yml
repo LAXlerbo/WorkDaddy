@@ -112,6 +112,7 @@ jobs:
       # 就显式豁免它们；Windows 这边漏了同一份清单，从 d307d1d 接入回归起就会误拦发版。
       # 豁免只按显式文件名、且只在该套件真的失败时生效——通过时仍显示 ok，新增回归照样拦住。
       - name: 全量回归
+        id: regression
         shell: bash
         env:
           WBS_REGRESSION_EXEMPT: >-
@@ -122,6 +123,15 @@ jobs:
             test-client-tmp-cleanup.js,
             test-side-gateway.js
         run: node .wd-analysis/run-regression-all.js
+
+      # 回归红时把 FAIL 行抬成 check annotation —— 日志正文匿名读不到，但 annotations 走公开 API，
+      # 这样任何人不用仓库权限就能一眼看出是哪个套件把发版拦下来了。
+      - name: 回归失败摘要（写入 check annotation）
+        if: failure() && steps.regression.outcome == 'failure'
+        shell: bash
+        run: |
+          grep -E '^FAIL|^有 [0-9]+ 个套件' .wd-analysis/regression-all.out.txt \
+            | while IFS= read -r line; do echo "::error::${line}"; done || true
 
       - name: 校验内置资产 builtin（安装包必须包含）
         shell: bash
