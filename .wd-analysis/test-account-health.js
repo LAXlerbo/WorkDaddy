@@ -249,6 +249,43 @@ section('\n[C] A5 分级排除 + A8 双状态位');
 }
 
 /* ==================================================================== */
+section('\n[C2] 重登后的正向恢复（needs_reauth 不会自己到期，必须有「记好」路径）');
+/* ==================================================================== */
+
+{
+  const dead = AH.applyObservation({}, 'r1', cls({ authExpired: true }), T0);
+  const recovered = AH.recoverFromValidSession(dead, 'r1', T0 + 1000);
+  ok(AH.readHealth(recovered, 'r1', T0 + 1000).state === AH.HEALTH_STATES.OK,
+    'C2-1 凭证重新有效 ⇒ needs_reauth 自动位解除（重登/积分成功后徽标才能消失）');
+  ok(!recovered.accounts.r1, 'C2-2 无手动位时恢复后不留空壳记录（沿用 reviveAuto 的 A8 语义）');
+
+  const manualDead = AH.setManualDisabled(dead, 'r2', true, '人工摘除', T0);
+  const stillManual = AH.recoverFromValidSession(manualDead, 'r2', T0 + 1000);
+  ok(AH.readHealth(stillManual, 'r2', T0 + 1000).state === AH.HEALTH_STATES.DISABLED
+    && AH.readHealth(stillManual, 'r2', T0 + 1000).manualDisabled === true,
+    'C2-3 【A8】正向恢复不碰手动停用位（人工意图不能被一次登录成功洗掉）');
+
+  const cooling = AH.applyObservation({}, 'r3', clsAt({ httpStatus: 429 }, T0), T0);
+  const stillCooling = AH.recoverFromValidSession(cooling, 'r3', T0 + 1000);
+  ok(AH.readHealth(stillCooling, 'r3', T0 + 1000).state === AH.HEALTH_STATES.RATE_LIMITED,
+    'C2-4 积分成功不能抹掉额度冷却（只解 needs_reauth，不解 rate_limited）');
+
+  const autoDisabled = AH.applyObservation({}, 'r4', cls({ authValid: false }), T0);
+  ok(AH.readHealth(AH.recoverFromValidSession(autoDisabled, 'r4', T0 + 1000), 'r4', T0 + 1000).state === AH.HEALTH_STATES.OK,
+    'C2-5 档案修好后也能解除 auto disabled（同为无到期时刻的硬状态，不能永久挂着）');
+
+  const manualAutoDisabled = AH.setManualDisabled(autoDisabled, 'r5', true, '人工摘除', T0);
+  const stillManualAuto = AH.recoverFromValidSession(manualAutoDisabled, 'r5', T0 + 1000);
+  ok(AH.readHealth(stillManualAuto, 'r5', T0 + 1000).state === AH.HEALTH_STATES.DISABLED
+    && AH.readHealth(stillManualAuto, 'r5', T0 + 1000).manualDisabled === true,
+    'C2-5b 自动位与手动位并存时，正向恢复只解自动位、不碰手动位（纯函数层也守 A8）');
+
+  const noop = AH.recoverFromValidSession(dead, 'unknown', T0);
+  ok(Object.keys(noop.accounts).length === 1 && noop.accounts.r1.state === AH.HEALTH_STATES.NEEDS_REAUTH,
+    'C2-6 没有记录的账号 ⇒ no-op（幂等）');
+}
+
+/* ==================================================================== */
 section('\n[D] pickFailoverTarget 的可选健康过滤（缺省零行为变化）');
 /* ==================================================================== */
 
@@ -325,10 +362,34 @@ ok(hasD('health: healthBadges[String(a.uid)] || null,'), 'E9 /api/accounts 每�
 ok(/try \{\n\s+status\.health = accountHealthSummary/.test(daemonSrc),
   'E10 status.health 整段吞异常（状态接口是启动器/更新器的就绪探针，不能被健康读盘拖挂）');
 ok(daemonSrc.indexOf("const cache = loadCheckinCache();\n    const today = todayStr();") > 0
-  && daemonSrc.indexOf('const healthRecords = accounts.map((a) => Object.assign({}, a, { checkin: cache[String(a.uid)] || null }));') > 0,
-  'E11 体检用**原始**签到缓存条目，不用 checkinDisplayValue 的投影（后者把签到失败投影成 null，健康判据会断）');
+  && hasD('const healthCache = healthCheckinCache(cache, Date.now());')
+  && daemonSrc.indexOf('const healthRecords = accounts.map((a) => Object.assign({}, a, { checkin: healthCache[String(a.uid)] || null }));') > 0,
+  'E11 体检用**原始**签到缓存条目（只按天过滤，不用 checkinDisplayValue 投影 —— 后者把签到失败投影成 null，健康判据会断）');
 ok(hasD('recordAccountHealth(uid, { source: \'credit-api\', httpStatus: 401, reason: \'登录身份过期\' }, Date.now());'),
   'E12 /api/credits 的 401 会记成 needs_reauth（面板最常触发的健康信号源）');
+
+// 重登恢复（「记好」路径）：没有它 needs_reauth 就是永久标签。
+ok(hasD('function recoverAccountHealthAfterReauth(uid, source, options) {')
+  && hasD('accountHealth.recoverFromValidSession(before, id, at)'),
+  'E26 daemon 有正向恢复函数，而且复用 account-health 的唯一判据（不重写第二遍）');
+ok(hasD("recoverAccountHealthAfterReauth(uid, 'credit-api-success', { clearFailedCheckin: true });")
+  && hasD('payload.health = accountHealthBadges(Date.now())[uid] || null;'),
+  'E27 积分查询成功 ⇒ 解除 needs_reauth 并回显健康视图（这就是「重登后能拿到数据但标签不消」的修复点）');
+ok(hasD("recoverAccountHealthAfterReauth(uid, 'checkin-success', { clearFailedCheckin: true });"),
+  'E28 官方签到成功也是一条正向证据');
+ok(hasD("recoverAccountHealthAfterReauth(uid, 'auth-backup', {")
+  && hasD('Number(record.refreshExpiresAt) > Date.now()'),
+  'E29 新登录档案落盘 ⇒ 只认「档案有效且刷新令牌未过期」的备份，老存档不洗掉 needs_reauth');
+ok(hasD('function healthCheckinRecord(cache, uid, now) {') && hasD('function healthCheckinCache(cache, now) {'),
+  'E30 健康判据按天过滤签到缓存（昨天的 401 不能把刚恢复的号重新标死）');
+ok(hasD('function clearFailedCheckinCache(uid, options) {')
+  && hasD('clearFailedCheckinCache(uid, { clearAll: true });'),
+  'E31 签到失败缓存的清理抽成单一实现，且手动 revive / clear 端点也调用（否则刚恢复又被体检标回）');
+ok((daemonSrc.split("recoverAccountHealthAfterReauth(uid, 'credit-rotation-success', { clearFailedCheckin: true });").length - 1) === 2,
+  'E32 credit-rotation 的当前账号与备选账号两条成功路径都对称「记好」（401 记坏不能没有成功侧）');
+ok(hasD("entry.state === accountHealth.HEALTH_STATES.DISABLED")
+  && hasD('entry.kind === accountHealth.HEALTH_KINDS.AccountFault'),
+  'E33 daemon 侧正向恢复覆盖 auto disabled(account_fault)，与纯函数同一判据');
 
 // 切号路径的三个端口（全部可选 ⇒ 测试沙箱不注入即零行为变化）
 ok(hasD('healthFilter: buildFailoverHealthFilter(),'), 'E13 端口 healthFilter 已接线（A5 谓词）');
@@ -389,6 +450,11 @@ const injectSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'inject.js'), 'utf8
 const hasI = (needle) => injectSrc.includes(needle);
 
 ok(hasI('function healthBadgeHtml(a) {'), 'F1 徽标渲染函数在位');
+ok(hasI('if (r && r.health) state.accounts[i].health = r.health;'),
+  'F21 积分成功回显的健康视图就地同步（重登后徽标/切号按钮立即刷新，不用重开面板）');
+ok(hasI("if (Object.prototype.hasOwnProperty.call(a, 'health')) state.accounts[j].health = a.health;"),
+  'F22 updateCheckinCells 后台刷新也同步 health（否则 daemon 恢复了、徽标仍拿旧值重绘）');
+
 ok(hasI('function accountHealthLocked(a) {'), 'F2 「该不该允许切过去」的判据抽成函数（三处共用一份）');
 ok(hasI("'<span class=\"wbs-health-cell\">' + healthBadge + '</span>"),
   'F3 徽标挂进账号卡片昵称行，且有稳定的容器类名（供就地重绘定位）');

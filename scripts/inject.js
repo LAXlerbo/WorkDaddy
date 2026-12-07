@@ -20124,6 +20124,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         for (var j = 0; j < state.accounts.length; j++) {
           if (state.accounts[j].uid === a.uid) {
             state.accounts[j].checkin = a.checkin;
+            // daemon 解除了 needs_reauth / auto disabled 后，这条刷新路径原先只同步签到与用量，
+            // 徽标却拿 state 里的旧 health 重绘 ⇒ 「后台恢复了、标签还在」。必须与主 render 同一口径。
+            if (Object.prototype.hasOwnProperty.call(a, 'health')) state.accounts[j].health = a.health;
             if (Object.prototype.hasOwnProperty.call(a, 'activityStreak') &&
                 (isKnownActivityStreak(a.activityStreak) || !isKnownActivityStreak(state.accounts[j].activityStreak))) {
               state.accounts[j].activityStreak = a.activityStreak;
@@ -20349,6 +20352,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                 state.accounts[i].creditUnlimited = unlimited;
                 state.accounts[i].creditExpired = false;
                 if (hasTodayUsage) state.accounts[i].todayUsage = r.todayUsage;
+                // daemon 在 credits 成功时已解除 needs_reauth 并回显最新健康视图；
+                // 就地同步，否则徽标与切号按钮要等下次打开面板才刷新。
+                if (r && r.health) state.accounts[i].health = r.health;
                 break;
               }
             }

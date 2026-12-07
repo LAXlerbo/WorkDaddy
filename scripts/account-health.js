@@ -482,6 +482,31 @@ function reviveAuto(health, uid, now) {
   return { version: next.version, updatedAt: at, accounts: accounts };
 }
 
+/**
+ * 正向恢复：拿到了「该账号凭证还活着」的硬证据（服务端请求成功 / 新登录档案覆盖）。
+ *
+ * 与 `applyObservation` 的关系：**不是软观测降级**，而是显式解除自动位。
+ * 只解 `needs_reauth`；`disabled`（含手动停用）与 `rate_limited` 冷却都不动 ——
+ * 成功查一次积分不能让人工摘除或额度冷却凭空消失。
+ */
+function recoverFromValidSession(health, uid, now) {
+  const next = normalizeHealth(health);
+  const id = String(uid || '').trim();
+  const entry = normalizeEntry(next.accounts[id]);
+  // A8：手动停用是运维意图，任何自动恢复都不得碰。`reviveAuto` 自身会清 state，
+  // 所以必须在函数入口挡住 —— 不能只靠 daemon 侧调用点记得先检查。
+  if (!id || !entry || entry.manualDisabled) return next;
+  // 自动硬状态有两类，都已证明「等不来自愈」⇒ 同样只能由正向证据解除：
+  //   · needs_reauth —— 登录身份过期（session_dead）；
+  //   · disabled     —— 认证档案不可解析（account_fault）。档案修好后不能永久挂着。
+  // 其它 disabled（定义上只有手动位那一种）仍然不碰。
+  const autoHard = entry.state === HEALTH_STATES.NEEDS_REAUTH
+    || (entry.state === HEALTH_STATES.DISABLED && entry.kind === HEALTH_KINDS.AccountFault);
+  if (!autoHard) return next;
+  // reviveAuto 保留手动位、清自动位；无手动位时删掉空壳（既有 A8 语义一字不改）。
+  return reviveAuto(next, id, Number(now) || Date.now());
+}
+
 /** 整条删除（面板「清除」用）。 */
 function clearHealth(health, uid) {
   const next = normalizeHealth(health);
@@ -659,6 +684,7 @@ module.exports = {
   applyClassifications,
   setManualDisabled,
   reviveAuto,
+  recoverFromValidSession,
   clearHealth,
   readHealth,
   projectHealth,

@@ -854,7 +854,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 //         CIM 查询加 -Filter 服务端过滤、周期性刷新 5s→15s）与 **1.2.41 失效卷保护**（会话工作目录巡检
 //         跳过卷已不存在的 cwd，同卷根只提示一次）；1.2.42–1.2.46 的「同步个性化」（persona 共享）
 //         **明确不吸纳**（用户判定对自己没用）。
-const DAEMON_VERSION = '1.11.0';
+const DAEMON_VERSION = '1.11.1';
 // 本「修改版」所基于的上游基线版本（原作者仓库 babygoton/WorkDaddy 的发布版本号）。
 // 「关于」页同时展示两个版本号：上游基线 + 本修改版；合并上游新版后由维护者手工更新此常量。
 //
@@ -915,7 +915,7 @@ const UPSTREAM_VERSION = '1.2.20';
 //         .wd-analysis/fixtures/session-sync.deltas.js 的 UPSTREAM_VERSION 已是 1.2.5），只有 daemon 这个常量漏更，
 //         导致「检查更新」把上游基线显示成 1.2.3、与代码事实不符。同步改了 README「与上游的差异」一节。
 //         ⚠️ 行为变化：semverCompare(原作者 latest, UPSTREAM_VERSION) 不再把 1.2.4/1.2.5 报成「上游有新版」。
-const DAEMON_BUILD_ID = 'release-1.11.0-20261111-upstream-1220-ua593-r1';
+const DAEMON_BUILD_ID = 'release-1.11.1-20261207-health-recovery-r1';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
@@ -2658,10 +2658,26 @@ function scheduleBackup(reason) {
   if (backupTimer) clearTimeout(backupTimer);
   backupTimer = setTimeout(() => {
     backupTimer = null;
+    let backedUp = null;
     try {
-      backupCurrent(DATA_DIR, log);
+      backedUp = backupCurrent(DATA_DIR, log);
     } catch (e) {
       log(`[sync] ${reason} 触发备份失败: ${e.message}`);
+    }
+    // 新登录 / 新 token 落盘后，早于这次备份的「签到 401」就是历史事实，不能再压着健康徽标。
+    // 只认本地档案有效且刷新令牌未过期的备份 —— 老存档被扫到时不能把 needs_reauth 洗掉。
+    if (backedUp && backedUp.uid) {
+      try {
+        const uid = String(backedUp.uid);
+        const record = listAccounts(DATA_DIR).find((a) => String(a.uid) === uid);
+        if (record && record.authValid !== false && Number(record.refreshExpiresAt) > Date.now()) {
+          recoverAccountHealthAfterReauth(uid, 'auth-backup', {
+            authUpdatedAt: fs.statSync(accountBackupFile(uid)).mtimeMs,
+          });
+        }
+      } catch (e) {
+        log(`[account-health] 备份后健康自查失败: ${e.message}`);
+      }
     }
     // ⭐ 顺带把网关账号池对齐（2026-10-16）：新登录的账号在这一次备份之后立刻进池。
     //    没装网关时 gatewaySyncAccounts 直接返回「未安装」，零开销。
@@ -7014,6 +7030,8 @@ async function performAccountCheckin(uid) {
   // Merge with the latest cache: different automation tasks may finish different accounts concurrently.
   saveCheckinCache(Object.assign(loadCheckinCache(), { [uid]: rec }));
   if (rec.ok) {
+    // 官方签到接口认了这张凭证 ⇒ 和 credits 成功一样，解除 needs_reauth 自动位。
+    recoverAccountHealthAfterReauth(uid, 'checkin-success', { clearFailedCheckin: true });
     try {
       await CREDIT_USAGE_STORE.saveDailyCheckin({ uid, date: today, checkedAt: rec.at, code: rec.code, message: rec.message });
     } catch (e) {
@@ -12610,6 +12628,90 @@ function recordAccountHealth(uid, observation, now) {
 }
 
 /**
+ * 重新登录成功后的自动恢复。
+ *
+ * 病灶：needs_reauth / auto disabled（档案坏）都是**没有自动到期时刻**的硬状态，
+ * 只能由正向证据解除。以前只有「记坏」的路径（401、签到失败、体检落盘），没有「记好」的路径，
+ * 于是用户重登 / 修好档案后接口已经能拿到数据，徽标却永远停着，切号按钮也一直被锁。
+ *
+ * 证据只认三类：服务端请求成功（credits / 签到）、本地认证档案刚被有效备份覆盖。
+ * 同时摘掉历史签到失败缓存 —— 否则下一次 /api/accounts 体检会拿旧 401 把刚恢复的号
+ * 重新标回 needs_reauth（「状态无法刷新」的另一半根因）。手动停用位不动。
+ */
+/**
+ * 摘掉「签到失败」缓存。`clearAll=true` 表示已有更强的正向证据，任何历史失败都失效；
+ * 否则只清 `authUpdatedAt` 之前的那一条（新凭证落盘 ⇒ 旧失败不再代表现在）。
+ * 成功记录（ok:true）永不动 —— 它是按天的幂等台账，不是故障信号。
+ */
+function clearFailedCheckinCache(uid, options) {
+  const id = String(uid || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return false;
+  const opts = options || {};
+  try {
+    const cache = loadCheckinCache();
+    const hit = cache[id];
+    if (!hit || hit.ok === true) return false;
+    if (opts.clearAll !== true) {
+      const cutoff = Number(opts.authUpdatedAt) || 0;
+      if (!(cutoff > 0 && Number(hit.at) > 0 && Number(hit.at) < cutoff)) return false;
+    }
+    delete cache[id];
+    saveCheckinCache(cache);
+    return true;
+  } catch (e) {
+    log(`[account-health] 清理 ${id} 的历史签到失败缓存失败: ${e.message}`);
+    return false;
+  }
+}
+
+function recoverAccountHealthAfterReauth(uid, source, options) {
+  const id = String(uid || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(id)) return false;
+  const at = Date.now();
+  const opts = options || {};
+  const before = readAccountHealth();
+  const entry = accountHealth.normalizeEntry(before.accounts[id]);
+  // 两种自动硬状态都「等不来自愈」，都要靠正向证据解除（纯函数里同一份判据）。
+  const autoHard = !!(entry && !entry.manualDisabled && (
+    entry.state === accountHealth.HEALTH_STATES.NEEDS_REAUTH
+    || (entry.state === accountHealth.HEALTH_STATES.DISABLED
+      && entry.kind === accountHealth.HEALTH_KINDS.AccountFault)
+  ));
+
+  const cacheChanged = clearFailedCheckinCache(id, {
+    clearAll: opts.clearFailedCheckin === true,
+    authUpdatedAt: opts.authUpdatedAt,
+  });
+  if (!autoHard) return cacheChanged;
+  writeAccountHealth(accountHealth.recoverFromValidSession(before, id, at));
+  log(`[account-health] ${id} 凭 ${source} 恢复：已解除 ${entry.state} 自动位`);
+  return true;
+}
+
+/**
+ * 健康判据只吃**今天的**签到记录。昨天的 401 与今天的新登录无关，
+ * 留着会让它把刚恢复的号重新标死（缓存展示口径 checkinDisplayValue 也是按天过滤的）。
+ */
+function healthCheckinRecord(cache, uid, now) {
+  const rec = cache && cache[String(uid || '')];
+  if (!rec || typeof rec !== 'object') return null;
+  const date = String(rec.date || '');
+  if (date && date !== todayStr(now ? new Date(Number(now)) : new Date())) return null;
+  return rec;
+}
+
+/** 同上，但一次性过滤整张签到缓存（供 /api/accounts 复用同一份口径）。 */
+function healthCheckinCache(cache, now) {
+  const out = {};
+  const raw = cache && typeof cache === 'object' && !Array.isArray(cache) ? cache : {};
+  for (const uid in raw) {
+    const rec = healthCheckinRecord(raw, uid, now);
+    if (rec) out[uid] = rec;
+  }
+  return out;
+}
+
+/**
  * 面板徽标：**落盘状态**与**当下档案信号**取更硬者，纯读不落盘。
  *
  * 档案信号（认证档案坏 / 刷新令牌已死 / 签到接口 401）是**当下读出来的事实**，
@@ -12637,8 +12739,9 @@ function mergeLiveHealth(view, liveCls) {
 // 它只保留「今天签到成功」的记录，签到失败的 401 会被投影成 null，健康判据就断了。
 function accountHealthRecords() {
   const cache = loadCheckinCache();
+  const at = Date.now();
   return listAccounts(DATA_DIR).map((account) => (
-    Object.assign({}, account, { checkin: cache[String(account.uid)] || null })
+    Object.assign({}, account, { checkin: healthCheckinRecord(cache, account.uid, at) })
   ));
 }
 
@@ -16178,6 +16281,9 @@ async function refreshCreditRotationAccounts(currentUid, currentResult) {
       if (!token) throw new Error('账号凭证不可用');
       const result = await fetchCredits(token, raw.account || {});
       if (!Array.isArray(result.segments) || result.meterError || result.packageError) throw new Error('积分段不可用');
+      // 同源补「记好」：这条路径也会在 401 时记 needs_reauth（/api/credit-rotation 的错误分支），
+      // 成功却不解除就会留下和积分查询一样的永久标签。恢复失败不能拖垮轮换建议。
+      try { recoverAccountHealthAfterReauth(uid, 'credit-rotation-success', { clearFailedCheckin: true }); } catch (_) {}
       return { uid, nickname: account.nickname || '', creditSegments: result.segments };
     }));
     refreshed.push(...results);
@@ -16887,6 +16993,8 @@ function handleApiRoute(req, res) {
         const entry = accountHealth.normalizeEntry(before.accounts[uid]);
         const next = accountHealth.reviveAuto(before, uid, Date.now());
         writeAccountHealth(next);
+        // 手动恢复也要摘掉历史签到失败：否则下次 /api/accounts 体检会把刚解除的号立刻标回去。
+        clearFailedCheckinCache(uid, { clearAll: true });
         return json(res, 200, Object.assign({ ok: true }, accountHealthEcho(next, uid, !!entry)));
       } catch (error) {
         return json(res, 400, { ok: false, error: error.message });
@@ -16907,6 +17015,7 @@ function handleApiRoute(req, res) {
       if (!before.accounts[uid]) return json(res, 404, { ok: false, error: '该账号没有健康记录' });
       const next = accountHealth.clearHealth(before, uid);
       writeAccountHealth(next);
+      clearFailedCheckinCache(uid, { clearAll: true });
       return json(res, 200, { ok: true, uid: uid, cleared: 'one', state: accountHealthEcho(next, uid, true) });
     });
   }
@@ -18021,13 +18130,15 @@ function handleApiRoute(req, res) {
     const accounts = listAccountsWithRuntimeTokenCache();
     const cache = loadCheckinCache();
     const today = todayStr();
+    // 健康判据按天取签到记录（旧 401 不代表此刻凭证已死）；展示侧 checkinDisplayValue 也是按天过滤。
+    const healthCache = healthCheckinCache(cache, Date.now());
     // F2：健康徽标。用**原始**签到缓存条目算，而不是 checkinDisplayValue 的投影 ——
     // 后者只保留「今天签到成功」的记录，签到失败的 401 会被投影成 null，健康判据就断了。
     // 顺手做一次「等不来自愈」的体检落盘（面板一打开 account-health.json 就是新的）；
     // 读-改-写全是同步的，中间没有 await，不会与切号路径的写入交错。
     let healthBadges = {};
     try {
-      const healthRecords = accounts.map((a) => Object.assign({}, a, { checkin: cache[String(a.uid)] || null }));
+      const healthRecords = accounts.map((a) => Object.assign({}, a, { checkin: healthCache[String(a.uid)] || null }));
       sweepAccountHealth(healthRecords);
       healthBadges = accountHealthBadges(Date.now(), healthRecords);
     } catch (error) {
@@ -18109,6 +18220,14 @@ function handleApiRoute(req, res) {
           cycleResetTime: r.cycleResetTime || null,
         };
         rememberCreditRotation(uid, r);
+        // 服务端真的认了这张凭证 ⇒ needs_reauth 自动位当场解除（硬状态没有到期时刻，
+        // 只靠面板下次 GET /api/accounts 不会自己消失）。回显健康视图给前端即时重绘。
+        try {
+          recoverAccountHealthAfterReauth(uid, 'credit-api-success', { clearFailedCheckin: true });
+          payload.health = accountHealthBadges(Date.now())[uid] || null;
+        } catch (e) {
+          log(`[account-health] 积分成功后的健康恢复失败: ${e.message}`);
+        }
         if (usage.synced) payload.todayUsage = usage.value;
         return json(res, 200, payload);
       } catch (e) {
@@ -18140,6 +18259,8 @@ function handleApiRoute(req, res) {
         const token = wdCompatAuthToken(raw && raw.auth);
         if (!token) return json(res, 400, { ok: false, error: '备份中无 accessToken' });
         const refreshed = await fetchCredits(token, raw.account || {});
+        // 当前账号在这条路径上拿到 401 会记 needs_reauth（见下方 catch），成功就必须对称解除。
+        try { recoverAccountHealthAfterReauth(uid, 'credit-rotation-success', { clearFailedCheckin: true }); } catch (_) {}
         let accounts;
         try { accounts = await refreshCreditRotationAccounts(uid, refreshed); }
         catch (_) { return json(res, 200, { ok: true, shouldSuggest: false, current: { uid, segments: refreshed.segments } }); }
