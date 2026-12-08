@@ -207,12 +207,8 @@ sect('[G] 接线（源码级）');
     injectSrc.indexOf('.wbs-fold-head{') >= 0
     && injectSrc.indexOf('.wbs-pcard.collapsed > .wbs-fold-body{display:none}') >= 0
     && injectSrc.indexOf('.wbs-fold-chevron{') >= 0);
-  // 2026-12-08 A3：折叠记忆统一到 rememberFold/readFold（键 wbs-fold-<id>-<PROFILE_ID>），
-  // 但旧键仍由 readFold 兼容读取，升级不能丢用户选择。
-  t('G11 折叠状态按卡片持久化（localStorage，含旧键兼容）',
-    injectSrc.indexOf("if (!readFold(card.id, card.classList.contains('collapsed'))) card.classList.remove('collapsed')") >= 0
-    && injectSrc.indexOf("rememberFold(card.id, card.classList.contains('collapsed'));") >= 0
-    && injectSrc.indexOf("'workdaddy.ui.fold.' + PROFILE_ID + '.' + cardId") >= 0);
+  t('G11 折叠状态按卡片持久化（localStorage）',
+    injectSrc.indexOf("'workdaddy.ui.fold.' + PROFILE_ID + '.' + card.id") >= 0);
   t('G12 按钮文案进了词典（留在 skip 子树外才翻得了）',
     injectSrc.indexOf("'一键清理': 'Clean up',") >= 0 && injectSrc.indexOf("'复制指令': 'Copy prompt',") >= 0);
   t('G13 一键清理只传 fixId，不传路径', injectSrc.indexOf('fixId: fix.fixId, dryRun: false') >= 0);

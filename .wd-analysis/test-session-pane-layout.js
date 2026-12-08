@@ -23,8 +23,8 @@ console.log('[A] 结构：成本卡折叠按钮 + 主卡可滚动容器');
   ok(SRC.includes('id="wbs-cost-toggle"'), 'A1 成本卡标题栏有折叠按钮');
   ok(SRC.includes("aria-expanded=\"true\" aria-label=\"折叠成本详情\""), 'A2 默认展开且有无障碍标签');
   ok(SRC.includes('id="wbs-sess-main-card"'), 'A3 主卡有稳定 id 作为滚动容器');
-  ok(SRC.includes("card.classList.toggle('is-collapsed')"), 'A4 点击切换折叠态');
-  ok(SRC.includes("toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true')"), 'A5 aria-expanded 随折叠态同步');
+  ok(SRC.includes("card.classList.toggle('collapsed', collapsed)"), 'A4 点击切换折叠态（复用 setupFoldCard）');
+  ok(SRC.includes("head.setAttribute('aria-expanded', collapsed ? 'false' : 'true')"), 'A5 aria-expanded 由 setupFoldCard 随折叠态同步');
 }
 
 console.log('[B] 布局：筛选换行 + 整体滚动 + 折叠样式');
@@ -34,7 +34,7 @@ console.log('[B] 布局：筛选换行 + 整体滚动 + 折叠样式');
   ok(/#wbs-sess-main-card\{overflow-y:auto/.test(SRC), 'B3 主卡整体可滚动');
   ok(/\.wbs-pane\[data-pane="sessions"\] #wbs-sess-list\{flex:0 0 auto;overflow-y:visible\}/.test(SRC),
     'B4 列表不再单独滚动（避免双重滚动条）');
-  ok(/#wbs-cost-card\.is-collapsed \.wbs-cost-body\{display:none\}/.test(SRC), 'B5 折叠时隐藏成本明细');
+  ok(/#wbs-cost-card\.collapsed \.wbs-cost-body\{display:none\}/.test(SRC), 'B5 折叠时隐藏成本明细');
   ok(/\.wbs-cost-head-actions\{[^}]*margin-left:auto[^}]*\}/.test(SRC)
     && SRC.includes('<div class="wbs-cost-head-actions">')
     && !/\.wbs-cost-(toggle|copy|refresh)\{margin-left:auto/.test(SRC)

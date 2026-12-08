@@ -168,7 +168,7 @@ const SUITES = [
   ['test-session-pane-layout.js', 11],
   // 2026-12-08 面板布局/交互优化第二阶段 A1–A15：CSS 去冗余、折叠记忆统一、
   // 到期 alpha 反转、积分归属富悬浮与 P2 反馈闭环。含纯函数真跑（alpha / fold）。
-  ['test-panel-ux-phase2.js', 52],
+  ['test-panel-ux-phase2.js', 55],
 ];
 
 // ── 0) 代码索引保鲜（2026-10-01 新增）─────────────────────────────────────────

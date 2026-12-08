@@ -5,13 +5,13 @@
  * 病灶与修法见 deliverables/software-company/panel-ux-audit-2026-12-08.md：
  *   P1  A1 成本卡头部多点 margin-left:auto + 覆盖补丁 → 单一 .wbs-cost-head-actions
  *       A2 筛选行同选择器两条规则互相覆盖 → 只留一条
- *       A3 四类折叠卡状态记忆不一致 → 统一 rememberFold/readFold（profile 隔离）
+ *       A3 折叠状态记忆策略不一致 → 复用账号页既有 setupFoldCard（PROFILE_ID 隔离）
  *       A4 到期条 alpha 与紧急度倒挂 → 反转映射
  *       A5 积分归属靠原生 title → 复用 showStatusPopover 富悬浮
  *   P2  A6–A15 滚动上限 / 徽标摘要 / 窄屏 Hero / 批量条换行 / tab 自适应 /
  *       body 高度 / 刷新 loading / 卸载倒计时 / 导出有限重试 / 折叠语义。
  *
- * 手法：静态源码守卫 + 从 inject.js 切出纯函数真跑（alpha 映射、fold 记忆）。
+ * 手法：静态源码守卫 + 从 inject.js 切出纯函数真跑（creditOpacity / setupFoldCard）。
  */
 
 const fs = require('fs');
@@ -45,8 +45,9 @@ console.log('[A] A1 成本卡头部收口 / A2 筛选行去重');
     'A1-4 两条高优先级覆盖补丁已删除');
   ok(/\.wbs-cost-title\{[^}]*min-width:0/.test(SRC) && /\.wbs-cost-badge\{[^}]*min-width:0/.test(SRC),
     'A1-5 标题与 badge 允许收缩');
-  ok(SRC.includes('#wbs-cost-card.is-collapsed .wbs-cost-head{margin-bottom:0}'),
-    'A1-6 折叠后头部无多余留白的行为保留');
+  ok(SRC.includes('#wbs-cost-card.collapsed .wbs-cost-head{margin-bottom:0}') &&
+    SRC.includes('#wbs-cost-card.collapsed .wbs-cost-body{display:none}'),
+    'A1-6 折叠后隐藏正文且头部无多余留白（与其他折叠卡同一 class）');
   ok(count(/\.wbs-sess-filter-row\{/g) === 1,
     'A2-1 .wbs-sess-filter-row 只剩一条 CSS 规则', count(/\.wbs-sess-filter-row\{/g));
   ok(!/\.wbs-sess-filter-row:last-child\{/.test(SRC),
@@ -58,59 +59,100 @@ console.log('[A] A1 成本卡头部收口 / A2 筛选行去重');
 }
 
 // ───────────────────────── A3 ─────────────────────────
-console.log('[B] A3 统一折叠状态记忆');
+console.log('[B] A3 折叠记忆复用账号页 setupFoldCard');
 {
-  ok(SRC.includes("function foldKey(cardId) { return 'wbs-fold-' + cardId + '-' + PROFILE_ID; }"),
-    'A3-1 键名 wbs-fold-<cardId>-<PROFILE_ID> 与 PANEL_TAB_KEY 同样按 profile 隔离');
-  ok(SRC.includes("function rememberFold(cardId, collapsed)") && SRC.includes("function readFold(cardId, def)"),
-    'A3-2 极小封装 rememberFold / readFold 存在');
-  ok(SRC.includes("localStorage.setItem(foldKey(cardId), collapsed ? '1' : '0')"),
-    'A3-3 写入只落 1/0，不存 JSON');
-  ok(SRC.includes("'workdaddy.ui.fold.' + PROFILE_ID + '.' + cardId"),
-    'A3-4 兼容账号页旧键，升级不丢用户选择');
+  ok(SRC.includes("var key = 'workdaddy.ui.fold.' + PROFILE_ID + '.' + card.id;"),
+    'A3-1 沿用原键 workdaddy.ui.fold.<PROFILE_ID>.<card.id>，不另造键');
+  ok(SRC.includes("card.querySelector('.wbs-fold-head, .wbs-cost-toggle, .wbs-cloud-head')"),
+    'A3-2 通用头选择器覆盖 fold-head / 成本卡 / 云卡片');
+  ok(SRC.includes('function setupFoldCard(card, onChange)') &&
+    SRC.includes('return { setCollapsed: function (next) { apply(next, true); } };'),
+    'A3-3 setupFoldCard 支持 onChange 回调与程序化 setCollapsed');
+  ok(!/function (foldKey|rememberFold|readFold)\(/.test(SRC) && !SRC.includes("'wbs-fold-'"),
+    'A3-4 未新造独立持久化封装 / 键名');
 
-  // 真跑封装：确认默认值、往返、旧键迁移、profile 隔离键名。
-  const start = SRC.indexOf('    function foldKey(cardId)');
-  const end = SRC.indexOf('\n    /**', start);
-  if (start < 0 || end < 0) throw new Error('找不到 foldKey/readFold 源码边界');
+  // 真跑 setupFoldCard：用假 card/head/localStorage 验证默认值、持久化、回调与 aria。
+  const start = SRC.indexOf('    function setupFoldCard(card, onChange)');
+  const end = SRC.indexOf('\n      setupFoldCard(root.querySelector', start);
+  if (start < 0 || end < 0) throw new Error('找不到 setupFoldCard 源码边界');
   const store = new Map();
   const localStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),
     setItem: (k, v) => store.set(k, String(v)),
   };
-  const fold = new Function('PROFILE_ID', 'localStorage',
-    SRC.slice(start, end) + '\nreturn { foldKey: foldKey, rememberFold: rememberFold, readFold: readFold };'
+  const buildFold = new Function('PROFILE_ID', 'localStorage',
+    SRC.slice(start, end) + '\nreturn setupFoldCard;'
   )('profile-A', localStorage);
-  ok(fold.foldKey('wbs-cost-card') === 'wbs-fold-wbs-cost-card-profile-A',
-    'A3-5 键名真跑结果符合约定');
-  ok(fold.readFold('wbs-cost-card', false) === false && fold.readFold('wbs-official-card', true) === true,
-    'A3-6 无记录时返回调用方默认值（默认展开的卡不被凭空收起）');
-  fold.rememberFold('wbs-cost-card', true);
-  ok(fold.readFold('wbs-cost-card', false) === true && store.get('wbs-fold-wbs-cost-card-profile-A') === '1',
-    'A3-7 折叠状态往返一致');
-  fold.rememberFold('wbs-cost-card', false);
-  ok(fold.readFold('wbs-cost-card', true) === false,
-    'A3-8 展开状态可覆盖旧值');
-  store.set('workdaddy.ui.fold.profile-A.wbs-official-card', '1');
-  ok(fold.readFold('wbs-official-card', false) === true,
-    'A3-9 旧键的已折叠状态可迁移');
+  function makeCard(id, initialCollapsed) {
+    const classes = new Set(initialCollapsed ? ['collapsed'] : []);
+    const attrs = {};
+    let click = null;
+    const head = {
+      setAttribute: (k, v) => { attrs[k] = v; },
+      addEventListener: (type, fn) => { if (type === 'click') click = fn; },
+    };
+    return {
+      id: id, attrs: attrs, fireClick: () => click && click(),
+      classList: {
+        contains: (c) => classes.has(c),
+        toggle: (c, force) => {
+          const on = force === undefined ? !classes.has(c) : !!force;
+          if (on) classes.add(c); else classes.delete(c);
+          return on;
+        },
+      },
+      querySelector: () => head,
+    };
+  }
 
-  ok(SRC.includes("if (!readFold(card.id, card.classList.contains('collapsed'))) card.classList.remove('collapsed')") &&
-    SRC.includes('rememberFold(card.id, card.classList.contains(\'collapsed\'));'),
-    'A3-10 账号页/官方任务卡的 setupFoldCard 已接入统一封装');
-  ok(SRC.includes("readFold('wbs-cost-card', false)") && SRC.includes("rememberFold('wbs-cost-card', collapsed)"),
-    'A3-11 成本卡默认展开，仅记住用户手动操作');
-  ok(SRC.includes("rememberFold('wbs-gw-card', !open)") && SRC.includes("!readFold('wbs-gw-card', true)"),
-    'A3-12 网关卡折叠行与浮层状态一并记忆');
+  const changes = [];
+  const cost = makeCard('wbs-cost-card', false);
+  const costCtrl = buildFold(cost, (c) => changes.push(c));
+  ok(changes.length === 1 && changes[0] === false &&
+    cost.attrs['aria-expanded'] === 'true' && !cost.classList.contains('collapsed') &&
+    store.size === 0,
+    'A3-5 成本卡默认展开：初始化只同步一次且不写盘');
+  cost.fireClick();
+  ok(changes.join(',') === 'false,true' && cost.attrs['aria-expanded'] === 'false' &&
+    store.get('workdaddy.ui.fold.profile-A.wbs-cost-card') === '1',
+    'A3-6 点击折叠：aria 同步、按 profile 键落盘');
+  costCtrl.setCollapsed(false);
+  ok(cost.attrs['aria-expanded'] === 'true' && !cost.classList.contains('collapsed') &&
+    store.get('workdaddy.ui.fold.profile-A.wbs-cost-card') === '0',
+    'A3-7 程序化展开（网关 Esc/关闭）也写回同一份状态');
+  cost.fireClick(); // 用户再次折叠，落盘 '1'
+  const costReopen = makeCard('wbs-cost-card', false);
+  buildFold(costReopen, () => {});
+  ok(costReopen.classList.contains('collapsed') && costReopen.attrs['aria-expanded'] === 'false',
+    'A3-8 重开面板恢复用户上次选择');
+  const official = makeCard('wbs-official-card', true);
+  buildFold(official, () => {});
+  ok(official.classList.contains('collapsed') && store.size === 1,
+    'A3-9 无记录的卡沿用自身初始 class（官方卡默认收起），不额外写盘');
+
+  ok(SRC.includes("setupFoldCard(automationPane.querySelector('#wbs-official-card'))"),
+    'A3-10 官方任务卡沿用原接线，未被改动');
+  ok(SRC.includes('setupFoldCard(root.querySelector(\'#wbs-failover-card\'))') &&
+    SRC.includes("setupFoldCard(root.querySelector('#wbs-ca-card'))"),
+    'A3-11 账号页两张常驻卡接线保持不变');
+  ok(SRC.includes('setupFoldCard(costCard, function (collapsed)') &&
+    SRC.includes('costCard.__wbsFoldBound'),
+    'A3-12 成本卡补接 setupFoldCard（只绑一次，避免轮询重复绑定）');
+  ok(SRC.includes('gwFoldController = setupFoldCard(card)') &&
+    SRC.includes('gwFoldController.setCollapsed(!open)'),
+    'A3-13 网关卡折叠行与浮层共享同一份持久化状态');
+  ok(SRC.includes('setupFoldCard(els.card, function (collapsed)') &&
+    !SRC.includes('body.hidden = !open') && !SRC.includes('var setOpen = function (open, persist)'),
+    'A3-14 云卡片折叠/持久化/aria 全交给 setupFoldCard');
   ok(/class="wbs-cloud-card collapsed" id="wbs-cloud-card"/.test(SRC) &&
     /class="wbs-cloud-body wbs-fold-body" id="wbs-cloud-body"/.test(SRC) &&
     /\.wbs-cloud-card\.collapsed > \.wbs-fold-body\{display:none\}/.test(SRC),
-    'A3-13 云卡片从 hidden 收敛到 .collapsed + .wbs-fold-body');
-  ok(SRC.includes('role="button" tabindex="0" aria-expanded="false"'),
-    'A3-14 云卡片头保留键盘/读屏语义');
-  ok(SRC.includes("setOpen(!readFold('wbs-cloud-card', true), false)") &&
-    !SRC.includes('body.hidden = !open'),
-    'A3-15 云卡片恢复记忆时不写盘，显隐全交给 CSS');
+    'A3-15 云卡片从 hidden 收敛到 .collapsed + .wbs-fold-body');
+  ok(SRC.includes('role="button" tabindex="0" aria-expanded="false"') &&
+    SRC.includes('e.preventDefault(); head.click();'),
+    'A3-16 云卡片保留键盘/读屏语义，Enter/Space 走同一点击链');
+  ok(SRC.includes('/api/idle-switchback'),
+    'A3-17 账号页 idleCard 的后端存储语义未动');
 }
 
 // ───────────────────────── A4 ─────────────────────────
@@ -141,7 +183,7 @@ console.log('[D] A5 积分归属富悬浮（含脱敏保留）');
   ok(SRC.includes('function creditOwnersPopoverHtml(label, sources)') &&
     SRC.includes('wbs-daily-popover-head') && SRC.includes('wbs-credit-owner-detail'),
     'A5-1 仿限流汇总弹层的分组结构已落地');
-  ok(SRC.includes("showStatusPopover(row, creditOwnersPopoverHtml("),
+  ok(SRC.includes('showStatusPopover(row, creditOwnersPopoverHtml('),
     'A5-2 主通道走面板已有的 showStatusPopover');
   ok(SRC.includes("event.target.closest('.wbs-credit-summary-row')"),
     'A5-3 事件委托挂到归属行，动态渲染后仍生效');
@@ -196,10 +238,12 @@ console.log('[E] A6–A15 P2 改动');
     SRC.includes("exportCard.querySelector('[data-export-retry]').addEventListener") &&
     SRC.includes("exportCard.querySelector('[data-export-abandon]').addEventListener"),
     'A14-2 有限重试后给出「重试 / 放弃」出口');
+  ok(SRC.includes("toggleBtn.setAttribute('aria-label', collapsed ? '展开成本详情' : '折叠成本详情')"),
+    'A15-1 折叠后 aria-label 反转为「展开成本详情」，与 aria-expanded 一致');
   ok(SRC.includes('aria-label="折叠成本详情"') &&
     SRC.includes("'折叠成本详情': 'Collapse cost details'") &&
     SRC.includes("'展开成本详情': 'Expand cost details'"),
-    'A15 折叠按钮语义走 i18n 词条表');
+    'A15-2 aria-label 文案已入 i18n 词典，初始态为折叠动作');
   ok(SRC.includes('function creditOwnersPopoverHtml') && SRC.includes('function showStatusPopover') &&
     SRC.indexOf('function showStatusPopover') < SRC.indexOf('function setupCreditSummary'),
     '作用域：showStatusPopover 与 setupCreditSummary 同在 build() 内且先声明');

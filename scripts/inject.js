@@ -6620,22 +6620,31 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<button class="wbs-logout-btn wbs-login-btn" type="button" data-act="logout">' + LOGOUT_SVG + '<span>登录新账号</span></button>' +
         '<input type="file" id="wbs-import-file" accept=".json,application/json" style="display:none">';
     // 通用折叠：卡片头部点击切 collapsed；状态按 PROFILE_ID + 卡片 id 持久化，
-    // 各账号互不影响。收起时 summary 行仍在（它就在头里），所以信息不会丢。
-    function setupFoldCard(card) {
-      if (!card) return;
-      var head = card.querySelector('.wbs-fold-head');
-      if (!head) return;
-      // 统一走 readFold / rememberFold（旧键由 readFold 兼容读取，用户状态不丢失）。
-      if (!readFold(card.id, card.classList.contains('collapsed'))) card.classList.remove('collapsed');
-      function sync() {
-        head.setAttribute('aria-expanded', card.classList.contains('collapsed') ? 'false' : 'true');
+    // 各账号互不影响。默认折叠态取卡片初始 class（成本卡初始展开，其余卡初始收起）。
+    // onChange(collapsed) 供调用方同步图标 / aria-label / 浮层；返回 setCollapsed 供程序化开合。
+    function setupFoldCard(card, onChange) {
+      if (!card) return null;
+      var head = card.querySelector('.wbs-fold-head, .wbs-cost-toggle, .wbs-cloud-head');
+      if (!head) return null;
+      var key = 'workdaddy.ui.fold.' + PROFILE_ID + '.' + card.id;
+      var collapsed = card.classList.contains('collapsed');
+      try {
+        var v = localStorage.getItem(key);
+        if (v === '1') collapsed = true;
+        else if (v === '0') collapsed = false;
+      } catch (_) {}
+      function apply(next, persist) {
+        collapsed = !!next;
+        card.classList.toggle('collapsed', collapsed);
+        head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        if (persist) {
+          try { localStorage.setItem(key, collapsed ? '1' : '0'); } catch (_) {}
+        }
+        if (typeof onChange === 'function') onChange(collapsed);
       }
-      sync();
-      head.addEventListener('click', function () {
-        card.classList.toggle('collapsed');
-        rememberFold(card.id, card.classList.contains('collapsed'));
-        sync();
-      });
+      apply(collapsed, false);
+      head.addEventListener('click', function () { apply(!collapsed, true); });
+      return { setCollapsed: function (next) { apply(next, true); } };
     }
       setupFoldCard(root.querySelector('#wbs-failover-card'));
       setupFoldCard(root.querySelector('#wbs-ca-card'));
@@ -9055,24 +9064,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         return (v && /^[a-z]{3,16}$/.test(v)) ? v : '';
       } catch (_) { return ''; }
     }
-    // 通用折叠记忆：键名 wbs-fold-<cardId>-<PROFILE_ID>，与 PANEL_TAB_KEY 一样按 profile 隔离，
-    // 切号不串状态。读不到记录时返回调用方给的默认值（默认展开的卡不会被凭空收起）。
-    function foldKey(cardId) { return 'wbs-fold-' + cardId + '-' + PROFILE_ID; }
-    function rememberFold(cardId, collapsed) {
-      try { localStorage.setItem(foldKey(cardId), collapsed ? '1' : '0'); } catch (_) {}
-    }
-    function readFold(cardId, def) {
-      try {
-        var v = localStorage.getItem(foldKey(cardId));
-        if (v === '1') return true;
-        if (v === '0') return false;
-        // 兼容账号页旧键，升级后不丢用户已选的折叠状态。
-        var legacy = localStorage.getItem('workdaddy.ui.fold.' + PROFILE_ID + '.' + cardId);
-        if (legacy === '1') return true;
-        if (legacy === '0') return false;
-      } catch (_) {}
-      return !!def;
-    }
     /**
      * 打开面板时恢复到上次那一页。
      * ⚠️ 必须带重试：外挂页（如「记忆」）是后注入的，面板刚显示时它的 tab/pane 可能还没挂上；
@@ -10357,26 +10348,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         copyBtn.__wbsBound = 1;
         copyBtn.addEventListener('click', function () { copyCurrentConversation(); });
       }
-      // 成本卡折叠：小窗口下让出高度给会话列表，默认展开（信息不丢，用户自己收起）。
+      // 成本卡折叠：复用账号页 setupFoldCard（按 profile + 卡片 id 记忆）。
+      // HTML 初始没有 collapsed 类 ⇒ 默认展开；只有用户点过才落盘。
       var toggleBtn = sessionsPane.querySelector('#wbs-cost-toggle');
-      // 默认展开；只有用户手动折叠过才记住（未操作过的卡读不到键，保持默认）。
       var costCard = sessionsPane.querySelector('#wbs-cost-card');
-      if (costCard && readFold('wbs-cost-card', false)) {
-        costCard.classList.add('is-collapsed');
-        if (toggleBtn) {
-          toggleBtn.textContent = '⌄';
-          toggleBtn.setAttribute('aria-expanded', 'false');
-        }
-      }
-      if (toggleBtn && !toggleBtn.__wbsBound) {
-        toggleBtn.__wbsBound = 1;
-        toggleBtn.addEventListener('click', function () {
-          var card = sessionsPane.querySelector('#wbs-cost-card');
-          if (!card) return;
-          var collapsed = card.classList.toggle('is-collapsed');
-          rememberFold('wbs-cost-card', collapsed);
+      if (costCard && !costCard.__wbsFoldBound) {
+        costCard.__wbsFoldBound = 1;
+        setupFoldCard(costCard, function (collapsed) {
+          if (!toggleBtn) return;
           toggleBtn.textContent = collapsed ? '\u2304' : '\u2303';
-          toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+          // aria-label 必须跟折叠态相反：收起后读屏应提示「展开」，不能仍播报「折叠」。
+          toggleBtn.setAttribute('aria-label', collapsed ? '展开成本详情' : '折叠成本详情');
+          applyI18n(toggleBtn);
         });
       }
       if (sessionCostState.fetching) return;
@@ -10724,26 +10707,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var els = cloudEls();
       if (!els) return;
       var head = els.card.querySelector('#wbs-cloud-head');
-      var body = els.card.querySelector('#wbs-cloud-body');
-      var isOpen = function () { return els.card.classList.contains('open'); };
-      var setOpen = function (open, persist) {
-        els.card.classList.toggle('open', open);
-        els.card.classList.toggle('collapsed', !open);
-        // 显隐统一交给 .collapsed + .wbs-fold-body，和账号/官方/网关折叠卡同一套语言。
-        if (body) body.hidden = false;
-        if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (persist !== false) rememberFold('wbs-cloud-card', !open);
-        if (open && !cloudState.report && !cloudState.busy) checkCloudGhosts();
-      };
+      // 折叠 / 持久化 / aria 全走通用 setupFoldCard；显隐交给 .collapsed + .wbs-fold-body。
+      setupFoldCard(els.card, function (collapsed) {
+        els.card.classList.toggle('open', !collapsed); // 保留原有箭头旋转样式
+        if (!collapsed && !cloudState.report && !cloudState.busy) checkCloudGhosts();
+      });
       if (head) {
-        head.addEventListener('click', function () { setOpen(!isOpen()); });
+        // role=button 的 div 不会把 Enter/Space 转成 click，补一次键盘激活。
         head.addEventListener('keydown', function (e) {
-          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(!isOpen()); }
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); head.click(); }
         });
       }
       if (els.check) els.check.addEventListener('click', checkCloudGhosts);
-      // 默认收起；读不到记忆键时保持默认，不写盘。
-      setOpen(!readFold('wbs-cloud-card', true), false);
       renderCloudCard();
     }
 
@@ -13552,6 +13527,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
      *       ② 只碰本卡自己的 DOM（id 一律 wbs-gw-*），不动 buildEnhancePane 既有拼接；
      *       ③ **api_key 绝不常驻卡片状态** —— 一律按需从 /api/gateway/api-key 取。 */
     var gwState = { last: null, pool: null, logShown: false, models: null, modelsShown: false, modelsSel: null };
+    var gwFoldController = null; // 折叠行与控制台浮层共享同一个持久化状态
 
     /* ---------- 上下文档位（客户端认知的窗口，写 models.json 的 maxInputTokens） ----------
      * 为什么需要它：网关注册的条目一律用网关声明的 context_length（常见 1M），
@@ -13690,7 +13666,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function gwSetDock(open) {
       var btn = gwCardEl() && gwCardEl().querySelector('#wbs-gw-expand');
       if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      rememberFold('wbs-gw-card', !open);
+      // 关闭 / Esc 也回写折叠卡并持久化，避免下次开面板「浮层关着但卡显示展开」。
+      if (gwFoldController) gwFoldController.setCollapsed(!open);
       var d = gwDockEl();
       if (!d) return;
       d.hidden = !open;
@@ -14342,13 +14319,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       var card = gwCardEl();
       if (!card) return;
+      gwFoldController = setupFoldCard(card);
       var gwExp = card.querySelector('#wbs-gw-expand');
       if (gwExp) gwExp.addEventListener('click', function () { var d = gwDockEl(); gwSetDock(!!d && d.hidden); });
       var gwClose = gwDockEl() && gwDockEl().querySelector('#wbs-gw-dock-close');
       if (gwClose) gwClose.addEventListener('click', function () { gwSetDock(false); });
       gwBindDockKey();
-      // 上次展开过就自动恢复控制台；默认仍是收起（读不到键时 def=true）。
-      if (!readFold('wbs-gw-card', true)) gwSetDock(true);
+      // 上次展开过就自动恢复控制台；默认仍是收起（卡片初始 class 决定）。
+      if (!card.classList.contains('collapsed')) gwSetDock(true);
       var auto = gwEl('wbs-gw-auto');
       if (auto) {
         auto.addEventListener('change', function () {
@@ -22625,8 +22603,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // 成本卡可折叠：头部三个按钮紧凑靠右，折叠时只留一行标题。
     '.wbs-cost-toggle{width:22px;height:22px;line-height:1;border:1px solid var(--wb-border-subtle,#ececec);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;cursor:pointer}',
     '.wbs-cost-toggle:hover{background:var(--wb-bg-hover,#f5f5f5)}',
-    '#wbs-cost-card.is-collapsed .wbs-cost-body{display:none}',
-    '#wbs-cost-card.is-collapsed .wbs-cost-head{margin-bottom:0}',
+    '#wbs-cost-card.collapsed .wbs-cost-body{display:none}',
+    '#wbs-cost-card.collapsed .wbs-cost-head{margin-bottom:0}',
     /* 账号筛选：Select 下拉（尺寸参考主题页「更换头像」按钮） */
     '.wbs-sess-select{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;cursor:pointer;transition:all .15s;font-family:inherit;line-height:1.2}',
     '.wbs-sess-select:hover{border-color:var(--wb-border-strong,#bbb)}',
