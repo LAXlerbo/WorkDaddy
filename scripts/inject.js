@@ -10288,6 +10288,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         copyBtn.__wbsBound = 1;
         copyBtn.addEventListener('click', function () { copyCurrentConversation(); });
       }
+      // 成本卡折叠：小窗口下让出高度给会话列表，默认展开（信息不丢，用户自己收起）。
+      var toggleBtn = sessionsPane.querySelector('#wbs-cost-toggle');
+      if (toggleBtn && !toggleBtn.__wbsBound) {
+        toggleBtn.__wbsBound = 1;
+        toggleBtn.addEventListener('click', function () {
+          var card = sessionsPane.querySelector('#wbs-cost-card');
+          if (!card) return;
+          var collapsed = card.classList.toggle('is-collapsed');
+          toggleBtn.textContent = collapsed ? '\u2304' : '\u2303';
+          toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        });
+      }
       if (sessionCostState.fetching) return;
       var sid = '';
       try { sid = String(getConversationId() || ''); } catch (e) { sid = ''; }
@@ -10330,12 +10342,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<div class="wbs-cost-head">' +
         '<span class="wbs-cost-title">单会话成本</span>' +
         '<span class="wbs-cost-badge" id="wbs-cost-badge">读取中…</span>' +
+        '<button class="wbs-cost-toggle" type="button" id="wbs-cost-toggle" title="折叠/展开成本详情" aria-expanded="true" aria-label="折叠成本详情">\u2303</button>' +
         '<button class="wbs-cost-copy" type="button" id="wbs-cost-copy" title="复制整个会话为 Markdown">\u29c9</button>' +
         '<button class="wbs-cost-refresh" type="button" id="wbs-cost-refresh" title="重新读取">\u21bb</button>' +
         '</div>' +
         '<div class="wbs-cost-body" id="wbs-cost-body"></div>' +
         '</div>' +
-        '<div class="wbs-pcard">' +
+        '<div class="wbs-pcard" id="wbs-sess-main-card">' +
         '<div class="wbs-sess-filters">' +
         '<div class="wbs-sess-filter-row"><span class="wbs-sess-flabel">账号</span><select class="wbs-sess-select" id="wbs-sess-account-select" title="选择要查看的账号"><option value="">加载中…</option></select></div>' +
         '<div class="wbs-sess-filter-row"><span class="wbs-sess-flabel">时间</span><div class="wbs-sess-seg" id="wbs-sess-range-seg">' +
@@ -22414,7 +22427,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'html.cb-dark .wbs-dshops-btn.primary,html[data-theme="dark"] .wbs-dshops-btn.primary{color:#111;background:#e8e8ea;border-color:#e8e8ea}',
     'html.cb-dark .wbs-dshops-btn.danger,html[data-theme="dark"] .wbs-dshops-btn.danger{color:#f08a8a;border-color:rgba(240,138,138,.35)}',
     /* 会话页：筛选 + 批量 + 列表 + 迁移/删除弹窗 */
-    '.wbs-sess-filters{display:flex;flex-direction:row;align-items:center;gap:8px;margin-bottom:10px}',
+    '.wbs-sess-filters{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}',
     // 账号 + 时间筛选同一行：账号下拉缩窄，时间分段占用剩余宽度
     '.wbs-sess-filter-row{display:flex;align-items:center;gap:8px;flex:0 0 auto}',
     '.wbs-sess-filter-row:last-child{flex:1 1 auto;min-width:0}',
@@ -22454,8 +22467,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-sess-toolbar .wbs-sess-bbtn,#wbs-sess-batchbar .wbs-sess-bbtn{height:30px;padding:0 12px}',
     /* 会话页卡片纵向撑满面板剩余高度，列表 flex 吸收多余空间 */
     '.wbs-pane[data-pane="sessions"] > .wbs-pcard{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}',
-    '.wbs-sess-filter-row{display:flex;align-items:center;gap:8px}',
+    // 窄窗口下每个筛选组独占一行，避免「≥1 GB」这类末段被挤掉。
+    '.wbs-sess-filter-row{display:flex;align-items:center;gap:8px;flex:1 1 200px;min-width:0}',
     '.wbs-sess-flabel{font-size:12px;color:var(--wb-icon-tertiary,#999);flex-shrink:0;width:28px}',
+    '#wbs-sess-main-card{overflow-y:auto;scrollbar-width:thin;min-height:0}',
+    '.wbs-pane[data-pane="sessions"] #wbs-sess-list{flex:0 0 auto;overflow-y:visible}',
+    // 成本卡可折叠：头部三个按钮紧凑靠右，折叠时只留一行标题。
+    '.wbs-cost-toggle{margin-left:auto;width:22px;height:22px;line-height:1;border:1px solid var(--wb-border-subtle,#ececec);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;cursor:pointer}',
+    '.wbs-cost-toggle:hover{background:var(--wb-bg-hover,#f5f5f5)}',
+    '.wbs-cost-head .wbs-cost-copy{margin-left:8px}',
+    '.wbs-cost-head .wbs-cost-refresh{margin-left:0}',
+    '#wbs-cost-card.is-collapsed .wbs-cost-body{display:none}',
+    '#wbs-cost-card.is-collapsed .wbs-cost-head{margin-bottom:0}',
     /* 账号筛选：Select 下拉（尺寸参考主题页「更换头像」按钮） */
     '.wbs-sess-select{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;cursor:pointer;transition:all .15s;font-family:inherit;line-height:1.2}',
     '.wbs-sess-select:hover{border-color:var(--wb-border-strong,#bbb)}',
