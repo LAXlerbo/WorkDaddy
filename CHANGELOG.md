@@ -30,7 +30,7 @@
 
 - 新增 `.wd-analysis/test-credit-summary-sources.js`（13 项，真跑从 inject.js 切出的纯函数），进全量回归。`65fa6db`
 - 新增 `.wd-analysis/test-session-pane-layout.js`（11 项），锁住筛选换行、滚动容器与折叠态的接线。`044e19b`
-- 版本号四处真相源统一到 **1.11.5**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.5-20261208-credit-expiry-owners-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`PENDING_COMMIT`
+- 版本号四处真相源统一到 **1.11.5**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.5-20261208-credit-expiry-owners-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。`61c4c9b`
 
 ## v1.11.4 —— 2026-12-07
 
