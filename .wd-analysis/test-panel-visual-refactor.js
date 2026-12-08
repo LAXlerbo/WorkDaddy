@@ -415,7 +415,29 @@ ok(css.indexOf('.wbs-sess-done{margin-left:auto;border-color:var(--wbx-accent-st
 var panelCssStart = css.indexOf('html[data-wbs-language="en"] .wbs-panel{width:min(880px,94vw)}');
 ok(panelCssStart > 0, 'panel CSS start marker found');
 var panelCss = panelCssStart > 0 ? css.slice(panelCssStart) : css;
-ok(panelCss.indexOf('--wb-accent-blue') < 0, 'no --wb-accent-blue inside panel CSS', 'hits=' + count(panelCss, /--wb-accent-blue/g));
+// 作用域护栏：令牌 --wbx-* 只定义在 .wbs-panel / [data-wbs-panel-overlay]。
+// 下列 3 个选择器的宿主挂到 .wbs-root / body（无令牌作用域），改 --wbx-* 会解析失败导致边框/焦点环消失，
+// 故保留原 --wb-accent-blue 字面并列入白名单；其余面板作用域内的选择器零蓝色残留。
+var scopeWhitelist = [
+  'background:var(--wb-accent-blue,var(--wb-button-primary-bg,#1f1f1f));transition:width .2s ease}', // 会话进度条：切号浮层挂 .wbs-root
+  '.wbs-account-order-row.drop-target{border-color:var(--wb-accent-blue);background:var(--wb-bg-hover)}', // 账号排序：team-lead 裁决保留
+  '.wbs-pie-other>summary:focus-visible{outline:2px solid var(--wb-accent-blue);outline-offset:-2px}' // 饼图：用量弹窗挂 body
+];
+var panelCssScoped = panelCss;
+scopeWhitelist.forEach(function (s) {
+  ok(panelCss.indexOf(s) >= 0, 'scope whitelist kept: ' + s.slice(0, 46));
+  panelCssScoped = panelCssScoped.split(s).join('');
+});
+ok(panelCssScoped.indexOf('--wb-accent-blue') < 0, 'no --wb-accent-blue in panel scope (body/root popovers whitelisted)', 'hits=' + count(panelCssScoped, /--wb-accent-blue/g));
+// 仍在 .wbs-panel 作用域内的 5 处必须保持绿
+[
+  '.wbs-gw-mctx:focus-visible{outline:2px solid var(--wbx-accent-strong)',
+  '.wbs-gw-ctx-input{width:54px;height:22px;',
+  '.wbs-gw-ctx-ok{border-color:var(--wbx-accent-strong);color:var(--wbx-accent-strong)}',
+  '.wbs-bg-upload:hover,.wbs-bg-upload.drag{border-color:var(--wbx-accent-strong)',
+  '.wbs-avatar-option input:focus-visible+img{outline:2px solid var(--wbx-accent-strong)'
+].forEach(function (s) { ok(panelCss.indexOf(s) >= 0, 'in-scope selector stays green: ' + s.slice(0, 44)); });
+ok(count(css, /--wb-accent-blue/g) === 5 + 3, 'only 5 outside-panel + 3 whitelisted --wb-accent-blue remain', 'hits=' + count(css, /--wb-accent-blue/g));
 ok(count(src, /data-sess-reset-filters/g) === 2, 'reset-filter attr only at render + handler', 'got ' + count(src, /data-sess-reset-filters/g));
 ok(src.indexOf("if (sessionsState.uid !== undefined || sessionsState.range !== 'all' || sessionsState.minBytes > 0) {") >= 0,
   'empty-state filter branch');
