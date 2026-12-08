@@ -2321,10 +2321,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   function escAttr(t) { return esc(t).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
   // 每个积分段只归入一个剩余天数桶；缺失有效期的余额不展示，不猜测到期日。
+  // 同一天可能由多个账号的额度凑成 —— 分桶时保留逐账号明细，悬浮时才能看出归属。
   function summarizeCreditDays(accounts, now) {
     var buckets = new Map(), unavailable = 0, unlimited = 0;
-    function add(days, credits) {
-      if (credits > 0 && isFinite(credits)) buckets.set(days, (buckets.get(days) || 0) + credits);
+    function add(days, credits, account) {
+      if (!(credits > 0) || !isFinite(credits)) return;
+      var bucket = buckets.get(days) || { credits: 0, sources: [] };
+      bucket.credits += credits;
+      var rawName = String((account && (account.nickname || account.phone || account.uin || account.uid)) || '未命名账号');
+      var source = bucket.sources.filter(function (item) { return item.name === rawName; })[0];
+      if (source) source.credits += credits;
+      else bucket.sources.push({ name: rawName, credits: credits });
+      buckets.set(days, bucket);
     }
     (accounts || []).forEach(function (account) {
       if (account.creditUnlimited) { unlimited++; return; }
@@ -2337,11 +2345,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var expiry = segment.expiresAt;
         var days = expiry !== null && expiry !== undefined && expiry !== '' && isFinite(Number(expiry))
           ? Math.max(0, Math.ceil((Number(expiry) - now) / 86400000)) : null;
-        add(days, amount); balance -= amount;
+        add(days, amount, account); balance -= amount;
       });
-      add(null, balance);
+      add(null, balance, account);
     });
-    return { rows: Array.from(buckets, function (item) { return { days: item[0], credits: item[1] }; }).filter(function (row) { return row.days !== null; }).sort(function (a, b) {
+    return { rows: Array.from(buckets, function (item) { return { days: item[0], credits: item[1].credits, sources: item[1].sources }; }).filter(function (row) { return row.days !== null; }).sort(function (a, b) {
       if (a.days === b.days) return 0;
       if (a.days === null) return 1;
       if (b.days === null) return -1;
@@ -7384,7 +7392,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         popup.innerHTML = '<div class="wbs-credit-summary-head"><strong>积分到期分布</strong><span>剩余天数 · 积分</span></div>' +
           '<div class="wbs-credit-summary-chart">' + (summary.rows.map(function (row) {
             var label = row.days === 0 ? '已到期' : row.days + ' 天';
-            return '<div class="wbs-credit-summary-row"><span>' + esc(label) + '</span><div class="wbs-credit-summary-track"><i class="wbs-credit-summary-fill" style="--wbs-credit-alpha:' + creditOpacity(row.days).toFixed(5) + ';width:' + Math.max(1, row.credits / max * 100).toFixed(2) + '%"></i></div><b>' + esc(fmtCredits(row.credits)) + '</b></div>';
+            // 同一天桶可能是多个账号凑出来的；title 里逐账号列出金额，昵称按面板的脱敏开关处理。
+            var owners = (row.sources || []).map(function (source) {
+              return (state.mask ? maskAccountName(source.name) : source.name) + ' · ' + fmtCredits(source.credits);
+            }).join('\n');
+            var tip = escAttr('剩余 ' + label + ' · 合计 ' + fmtCredits(row.credits) + (owners ? '\n' + owners : '')).replace(/\n/g, '&#10;');
+            return '<div class="wbs-credit-summary-row" title="' + tip + '"><span>' + esc(label) + '</span><div class="wbs-credit-summary-track"><i class="wbs-credit-summary-fill" style="--wbs-credit-alpha:' + creditOpacity(row.days).toFixed(5) + ';width:' + Math.max(1, row.credits / max * 100).toFixed(2) + '%"></i></div><b>' + esc(fmtCredits(row.credits)) + '</b></div>';
           }).join('') || '<div class="wbs-empty">暂无可汇总积分</div>') + '</div>' +
           '<div class="wbs-credit-summary-foot">' + summary.accountCount + ' 个账号' +
           (summary.unavailable ? ' · ' + summary.unavailable + ' 个未获取余额' : '') +
