@@ -117,7 +117,7 @@ ok(css.indexOf('html[data-wbs-theme-id="nebula"] .wbs-panel') >= 0, 'nebula pane
 
 // 令牌只写在面板与浮层作用域，绝不写 html 根
 ok(!/html\s*\{[^}]*--wbx-/.test(css), 'no --wbx-* on html root');
-ok(/\.wbs-panel,\[data-wbs-panel-overlay\]\{--wbx-surface:#FFFFFF/.test(css), 'light tokens scoped to panel + overlay');
+ok(/\.wbs-panel,\[data-wbs-panel-overlay\]\{[^}]*--wbx-surface:#FFFFFF/.test(css), 'light tokens scoped to panel + overlay');
 
 // ------------------------------------------------------------- remapping
 section('legacy consumer remapping');
@@ -146,6 +146,80 @@ section('legacy consumer remapping');
 // 面板外 .wbs-root 官方色声明必须保持原值
 ok(css.indexOf('--wbs-primary:#22c55e') >= 0, 'outside-panel light --wbs-primary untouched');
 ok(css.indexOf('--wbs-primary:#7f77dd') >= 0, 'outside-panel dark --wbs-primary untouched');
+
+// ----------------------------------------------------- contrast matrix
+section('contrast matrix: 16 border pairs + muted x4 per theme');
+function blockFrom(marker) {
+  var i = css.indexOf(marker);
+  if (i < 0) return '';
+  var open = css.indexOf('{', i), close = css.indexOf('}', open);
+  return css.slice(open + 1, close);
+}
+function token(block, name) {
+  var m = block.match(new RegExp(name + ':([^;}]+)'));
+  return m ? m[1].trim() : null;
+}
+var THEME_BLOCKS = [
+  ['light', blockFrom('.wbs-panel,[data-wbs-panel-overlay]{/* 令牌用途隔离')],
+  ['dark', blockFrom('html.cb-dark .wbs-panel,html.cb-dark [data-wbs-panel-overlay],')],
+  ['cyber', blockFrom('html[data-wbs-theme-id="cyber-purple"] .wbs-panel,html[data-wbs-theme-id="cyber-purple"] [data-wbs-panel-overlay]{')],
+  ['nebula', blockFrom('html[data-wbs-theme-id="nebula"] .wbs-panel,html[data-wbs-theme-id="nebula"] [data-wbs-panel-overlay]{')]
+];
+function lum(hex) {
+  var s = String(hex).replace('#', '');
+  if (s.length === 3) s = s.split('').map(function (c) { return c + c; }).join('');
+  var v = [0, 2, 4].map(function (i) { return parseInt(s.slice(i, i + 2), 16) / 255; })
+    .map(function (c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+function contrast(a, b) {
+  var x = lum(a), y = lum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+var BACKGROUNDS = [['surface', '--wbx-surface'], ['subtle', '--wbx-surface-subtle'],
+  ['sunken', '--wbx-surface-sunken'], ['soft', '--wbx-accent-soft']];
+var calculationRecord = [];
+THEME_BLOCKS.forEach(function (pair) {
+  var name = pair[0], block = pair[1];
+  var border = token(block, '--wbx-border-control');
+  var muted = token(block, '--wbx-text-muted');
+  ok(!!border && !!muted, name + ' border/muted tokens extractable', 'block=' + block.slice(0, 60));
+  BACKGROUNDS.forEach(function (pair) {
+    var bg = pair[0], bgv = token(block, pair[1]);
+    if (!border || !bgv) return;
+    var r = contrast(border, bgv);
+    calculationRecord.push(name + ' border ' + border + ' / ' + bg + ' ' + bgv + ' = ' + r.toFixed(2) + ':1');
+    ok(r >= 3, name + ' border on ' + bg + ' >= 3:1', r.toFixed(2) + ':1');
+  });
+  BACKGROUNDS.forEach(function (pair) {
+    var bg = pair[0], bgv = token(block, pair[1]);
+    if (!muted || !bgv) return;
+    var r = contrast(muted, bgv);
+    calculationRecord.push(name + ' muted ' + muted + ' / ' + bg + ' ' + bgv + ' = ' + r.toFixed(2) + ':1');
+    ok(r >= 4.5, name + ' muted on ' + bg + ' >= 4.5:1', r.toFixed(2) + ':1');
+  });
+});
+console.log('  -- contrast calculation record --');
+calculationRecord.forEach(function (line) { console.log('    ' + line); });
+// 全系统最薄正文：dark muted #93A1B5 on accent-soft #223052，单独断言并留档
+var darkBlock = THEME_BLOCKS[1][1];
+var thinnest = contrast(token(darkBlock, '--wbx-text-muted'), token(darkBlock, '--wbx-accent-soft'));
+ok(Math.abs(thinnest - 4.96) < 0.02, 'dark muted on soft = 4.96:1 (headroom 0.46)', thinnest.toFixed(2) + ':1');
+ok(thinnest >= 4.5, 'thinnest body copy >= 4.5:1', thinnest.toFixed(2) + ':1');
+[['light', 5.18], ['dark', 4.96], ['cyber', 5.80], ['nebula', 6.37]].forEach(function (ref) {
+  var b = THEME_BLOCKS.filter(function (p) { return p[0] === ref[0]; })[0][1];
+  var r = contrast(token(b, '--wbx-text-muted'), token(b, '--wbx-accent-soft'));
+  ok(Math.abs(r - ref[1]) < 0.02, ref[0] + ' muted/soft reference ' + ref[1].toFixed(2), r.toFixed(2) + ':1');
+});
+ok(css.indexOf('--wbx-border-control:#6E7E94') >= 0 && css.indexOf('--wbx-border-control:#64748B') < 0,
+  'dark border-control is corrected #6E7E94, rejected #64748B absent');
+section('token usage-isolation comments');
+[
+  '--wbx-hairline 仅装饰发丝线',
+  '--wbx-border-control 仅 UI 组件边界',
+  '--wbx-accent 原始品牌蓝永不承载文字',
+  '--wbx-accent-strong 用于文字/实心按钮/焦点环'
+].forEach(function (note) { ok(css.indexOf(note) >= 0, 'token comment: ' + note); });
 
 // ------------------------------------------------------- structure rules
 section('component rules');
