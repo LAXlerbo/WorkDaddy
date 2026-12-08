@@ -249,5 +249,109 @@ console.log('[E] A6–A15 P2 改动');
     '作用域：showStatusPopover 与 setupCreditSummary 同在 build() 内且先声明');
 }
 
+// ───────────────────────── Bug 1：自动切号后限流弹窗残留 ─────────────────────────
+// 病灶：限流弹窗是全局常驻浮层（mountPersistentOverlay），不随 .wbs-acct-list 重绘消失；
+//       hide(false) 在 pinned / popoverHovered 时直接 return，而原实现只有 resize/scroll/
+//       Escape/disposer 四个关闭钩子，切号后没人 force close ⇒ 旧账号的限流状态被带到新账号。
+// 另有串号隐患：acCurrentUidPromise 只取一次，切号后上报会落到旧 uid。
+console.log('[F] Bug 1 切号强制关闭限流弹窗 + 限流记录按 uid 归属');
+{
+  const rateStart = SRC.indexOf('function setupModelRateLimitPopover()');
+  ok(rateStart >= 0 && SRC.includes('var closeModelRateLimitPopover = null;') &&
+    SRC.indexOf('closeModelRateLimitPopover = function () { hide(true); };', rateStart) > rateStart,
+    'F-1 限流弹窗暴露 hide(true) 强制关闭句柄（可绕过 pinned/hover）');
+  ok(SRC.indexOf('closeModelRateLimitPopover = null;', rateStart + 4000) > rateStart,
+    'F-2 disposer 清空句柄，热更旧副本不残留关闭器');
+  const renderStart = SRC.indexOf('    function render(data) {');
+  const renderBlock = SRC.slice(renderStart, SRC.indexOf('      state.accounts = mergeAccountSnapshot', renderStart));
+  ok(renderBlock.includes('if (currentChanged)') &&
+    renderBlock.includes("if (typeof closeModelRateLimitPopover === 'function') closeModelRateLimitPopover();"),
+    'F-3 账号切换（currentChanged）时强制关闭弹窗，且对未初始化安全');
+  ok(renderBlock.includes('acCurrentUidPromise = null;'),
+    'F-4 切号后清空缓存 uid，限流上报不再落到旧账号');
+  ok(SRC.includes("'dailyProgress', 'modelRateLimits'].forEach(function (key) {") &&
+    SRC.includes("uid: uid,\n            modelId: modelId,"),
+    'F-5 限流记录按 uid 归属：合并快照保留同 uid 记录、上报带显式 uid');
+  ok(SRC.includes("api('/api/model-rate-limit', {") && SRC.includes("body: JSON.stringify({\n            uid: uid,"),
+    'F-6 /api/model-rate-limit 上报仍以 uid 为键（daemon 侧按 uid 落库）');
+
+  // 真跑 hide()：证明 pinned/hover 只会挡住 hide(false)，force 分支确实能关闭并复位。
+  const hideStart = SRC.indexOf('      function hide(force) {', rateStart);
+  const hideEnd = SRC.indexOf('\n      // render() 在 currentChanged 时调用', hideStart);
+  if (hideStart < 0 || hideEnd < 0) throw new Error('找不到限流弹窗 hide() 源码边界');
+  const makeHide = new Function(
+    'clearTimeout', 'hideStatusPopover',
+    'var pinned = false, popoverHovered = false, activeBadge = null, hideTimer = 1;\n' +
+    SRC.slice(hideStart, hideEnd) + '\n' +
+    'return { hide: hide,' +
+    ' setup: function (p, h, b) { pinned = p; popoverHovered = h; activeBadge = b; },' +
+    ' state: function () { return { pinned: pinned, hovered: popoverHovered, badge: activeBadge }; } };'
+  );
+  const closed = [];
+  const badge = { attrs: {}, setAttribute: function (k, v) { this.attrs[k] = v; } };
+  const ctl = makeHide(function () {}, function (owner) { closed.push(owner); });
+  ctl.setup(true, false, badge);
+  ctl.hide(false);
+  ok(ctl.state().badge === badge && badge.attrs['aria-expanded'] === undefined && closed.length === 0,
+    'F-7 pinned 态 hide(false) 仍不关闭（原交互语义保留）');
+  ctl.hide(true);
+  ok(ctl.state().badge === null && !ctl.state().pinned &&
+    badge.attrs['aria-expanded'] === 'false' && closed.length === 1 && closed[0] === badge,
+    'F-8 pinned 态 hide(true) 真关闭：aria 复位 + 交回 owner');
+  ctl.setup(false, true, badge);
+  ctl.hide(false);
+  ok(ctl.state().badge === badge && closed.length === 1,
+    'F-9 popoverHovered 态 hide(false) 仍不关闭');
+  ctl.hide(true);
+  ok(ctl.state().badge === null && !ctl.state().hovered && closed.length === 2,
+    'F-10 popoverHovered 态 hide(true) 真关闭');
+}
+
+// ───────────────────────── Bug 2：Phase2 新增文案 i18n ─────────────────────────
+// 与 test-login-tip-i18n.js 同一手法：从源码原样抽出 WBS_I18N_EN + wbsTranslateString 真跑，
+// 避免「词典 key 与源码字面量不一致」这种拿 key 当输入测不出来的漏译。
+console.log('[G] Bug 2 Phase2 文案英文模式零 CJK 残留');
+{
+  const lines = SRC.split('\n');
+  const idxLine = (re, from) => {
+    for (let i = from || 0; i < lines.length; i++) if (re.test(lines[i])) return i;
+    return -1;
+  };
+  const ds = idxLine(/var WBS_I18N_EN = \{/);
+  const de = idxLine(/^\s*\};\s*$/, ds + 1);
+  const ms = idxLine(/var wbsI18nMatchers = null;/);
+  const me = idxLine(/function wbsIsBuiltinAutomation/, ms);
+  if (ds < 0 || de < 0 || ms < 0 || me < 0) throw new Error('i18n 抽取失败');
+  const translate = new Function(
+    lines.slice(ds, de + 1).join('\n') + '\n' +
+    lines.slice(ms, me).join('\n') + '\n' +
+    'return wbsTranslateString;'
+  )();
+  const CJK = /[\u4e00-\u9fff]/;
+  const t = (name, zh, expect) => {
+    const got = translate(zh, 'en');
+    ok(!CJK.test(got) && (expect === undefined || got === expect), name + ' :: ' + JSON.stringify(got));
+  };
+  t('G-1 导出进度读取失败', '导出进度读取失败', 'Export progress read failed');
+  t('G-2 重试上限说明', '已重试 3 次仍无法读取（daemon 可能没在运行）',
+    'Retried 3 times but still could not read (daemon may not be running)');
+  t('G-3 重试中（占位符 1/3）', '导出进度暂时无法读取，正在重试（1/3）…',
+    'Could not read export progress. Retrying (1/3)…');
+  t('G-4 重试中（占位符 2/3）', '导出进度暂时无法读取，正在重试（2/3）…',
+    'Could not read export progress. Retrying (2/3)…');
+  t('G-5 卸载倒计时（占位符）', '确认卸载 (3)', 'Confirm uninstall (3)');
+  t('G-6 按钮短词 重试/放弃', '重试', 'Retry');
+  t('G-7 按钮短词 放弃', '放弃', 'Discard');
+  ok(!SRC.includes("'导出进度暂时无法读取，正在重试…':"),
+    'G-8 失效旧键已清理（避免与新模板重复匹配）');
+  ok(SRC.includes("'导出进度暂时无法读取，正在重试（' + next + '/3）…'") &&
+    SRC.includes("'确认卸载 (' + left + ')'"),
+    'G-9 源码动态串仍为词典模板可命中的形态');
+  ok(!CJK.test(translate('下载目录空间不足，请释放空间后重试', 'en')) &&
+    !CJK.test(translate('保存失败，请重试', 'en')) &&
+    !CJK.test(translate('输入框非空，已放弃自动发送，避免覆盖你的输入', 'en')),
+    'G-10 新增短词未把原有长句撕成中英混杂');
+}
+
 console.log('\n==== 结果：' + pass + ' 通过 / ' + failures.length + ' 失败 ====');
 if (failures.length) process.exitCode = 1;

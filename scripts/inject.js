@@ -1071,7 +1071,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '正在导出会话，请等待完成或取消': 'An export is already running. Wait or cancel it.',
     '下载目录空间不足，请释放空间后重试': 'Downloads is out of space. Free up space and retry.',
     '会话导出完成': 'Session export complete', '会话导出失败': 'Session export failed',
-    '导出进度暂时无法读取，正在重试…': 'Could not read export progress. Retrying…',
+    '重试': 'Retry', '放弃': 'Discard',
+    '导出进度读取失败': 'Export progress read failed',
+    '已重试 3 次仍无法读取（daemon 可能没在运行）': 'Retried 3 times but still could not read (daemon may not be running)',
+    '导出进度暂时无法读取，正在重试（{n}/3）…': 'Could not read export progress. Retrying ({n}/3)…',
+    '确认卸载': 'Confirm uninstall', '确认卸载 ({n})': 'Confirm uninstall ({n})',
     '取消导出': 'Cancel export', '打开导出目录': 'Open export folder',
     '导出进度': 'Export progress', '导出任务不存在': 'Export job not found', '导出尚未完成': 'Export is not finished',
     '无法打开导出目录': 'Could not open export folder',
@@ -6427,6 +6431,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     var statusPopover = null;
     var statusPopoverOwner = null;
     var closeDailyProgressPopover = null;
+    // 账号切换/自动接管成功后必须强制收起限流弹窗（含 pinned/hover 态）。
+    var closeModelRateLimitPopover = null;
     var closeAccountNotePopover = null;
     var refreshDailyProgressPopover = null;
     var dailyProgressRefreshPromises = {};
@@ -7842,6 +7848,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         popoverHovered = false;
         hideStatusPopover(previous);
       }
+      // render() 在 currentChanged 时调用：pinned/hover 态也必须真关，
+      // 否则旧账号的限流浮层会被带到新账号上（用户实测的假限流状态）。
+      closeModelRateLimitPopover = function () { hide(true); };
       function deferHide() {
         clearTimeout(hideTimer);
         hideTimer = setBuildTimeout(function () {
@@ -7932,7 +7941,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       listen(window, 'resize', function () { hide(true); });
       listen(accountsPane, 'scroll', function () { hide(true); }, true);
       listen(document, 'keydown', function (event) { if (event.key === 'Escape') hide(true); });
-      registerDisposer(function () { hide(true); });
+      registerDisposer(function () {
+        hide(true);
+        closeModelRateLimitPopover = null;
+      });
     }
 
     function closeSecureTransferModal(mask) {
@@ -18558,7 +18570,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       previous.forEach(function (cached) {
         var account = byUid.get(cached.uid);
         if (!account) return; // 删除的账号不能被缓存复活。
-        ['credits', 'creditSegments', 'creditUnlimited', 'creditExpired', 'dailyProgress'].forEach(function (key) {
+        ['credits', 'creditSegments', 'creditUnlimited', 'creditExpired', 'dailyProgress', 'modelRateLimits'].forEach(function (key) {
           if (account[key] === undefined && cached[key] !== undefined) account[key] = cached[key];
         });
         if (!isKnownActivityStreak(account.activityStreak) && isKnownActivityStreak(cached.activityStreak)) {
@@ -19865,6 +19877,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var previous = state.accounts;
       var currentChanged = previous.length > 0 && (state.current && state.current.uid) !== (data.current && data.current.uid);
       state.current = data.current;
+      if (currentChanged) {
+        // 弹窗是全局常驻浮层，不随账号卡片重绘消失；切号必须 force close。
+        if (typeof closeModelRateLimitPopover === 'function') closeModelRateLimitPopover();
+        // acCurrentUidPromise 只缓存一次：不清会在切号后把新账号的限流记到旧 uid。
+        acCurrentUidPromise = null;
+      }
       state.accounts = mergeAccountSnapshot(previous, data.accounts || []);
       // 账号列表到手后再刷一次「账号自动切换」卡片：主账号下拉要拿账号清单来渲染
       try { refreshIdleCard(); } catch (e) {}
