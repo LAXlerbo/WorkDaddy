@@ -60,8 +60,8 @@ var lightTokens = [
   '--wbx-surface:#FFFFFF', '--wbx-surface-subtle:#F8FAFC', '--wbx-surface-sunken:#F1F5F9',
   '--wbx-text:#0F1722', '--wbx-text-secondary:#3B4657', '--wbx-text-muted:#5B6777',
   '--wbx-hairline:#E1E7EF', '--wbx-border-control:#78869A',
-  '--wbx-accent:var(--wb-accent-blue,#4f86ff)', '--wbx-accent-strong:#2E62E6',
-  '--wbx-accent-soft:#EEF3FF', '--wbx-on-accent:#FFFFFF',
+  '--wbx-accent:#15803D', '--wbx-accent-strong:#166534',
+  '--wbx-accent-soft:#ECFDF3', '--wbx-on-accent:#FFFFFF',
   '--wbx-success:#0E7F4B', '--wbx-danger:#C0362C',
   '--wbx-s1:4px', '--wbx-s2:8px', '--wbx-s3:12px', '--wbx-s4:16px',
   '--wbx-s5:20px', '--wbx-s6:24px',
@@ -85,27 +85,27 @@ section('four theme blocks');
 var themes = [
   ['dark', '--wbx-surface:#161B22', '--wbx-surface-subtle:#1D2430', '--wbx-surface-sunken:#273140',
     '--wbx-text:#F2F5F9', '--wbx-text-secondary:#B9C4D4', '--wbx-text-muted:#93A1B5',
-    '--wbx-hairline:#2C3644', '--wbx-border-control:#6E7E94', '--wbx-accent:#7FA6FF',
-    '--wbx-accent-strong:#7FA6FF', '--wbx-accent-soft:#223052', '--wbx-on-accent:#101828',
-    '--wbx-success:#5ED7A0', '--wbx-danger:#FF8A80', '--wbs-primary-rgb:127,166,255'],
+    '--wbx-hairline:#2C3644', '--wbx-border-control:#6E7E94', '--wbx-accent:#22C55E',
+    '--wbx-accent-strong:#4ADE80', '--wbx-accent-soft:#123524', '--wbx-on-accent:#101828',
+    '--wbx-success:#5ED7A0', '--wbx-danger:#FF8A80', '--wbs-primary-rgb:74,222,128'],
   ['cyber-purple', '--wbx-surface:#191628', '--wbx-surface-subtle:#221D33',
     '--wbx-surface-sunken:#2C2542', '--wbx-text:#F4F1FF', '--wbx-text-secondary:#C8BEE8',
     '--wbx-text-muted:#A89CCB', '--wbx-hairline:#332C4A', '--wbx-border-control:#8478B8',
-    '--wbx-accent:#A99BFF', '--wbx-accent-strong:#A99BFF', '--wbx-accent-soft:#2A2346',
+    '--wbx-accent:#22C55E', '--wbx-accent-strong:#4ADE80', '--wbx-accent-soft:#1B3A2D',
     '--wbx-on-accent:#1A1430', '--wbx-success:#5ED7A0', '--wbx-danger:#FF8A80',
-    '--wbs-primary-rgb:169,155,255'],
+    '--wbs-primary-rgb:74,222,128'],
   ['nebula', '--wbx-surface:#121426', '--wbx-surface-subtle:#1B1E38',
     '--wbx-surface-sunken:#262A4A', '--wbx-text:#F2F4FF', '--wbx-text-secondary:#C4CCF0',
     '--wbx-text-muted:#9DA8D4', '--wbx-hairline:#262B4A', '--wbx-border-control:#7C8ABF',
-    '--wbx-accent:#8FA8FF', '--wbx-accent-strong:#8FA8FF', '--wbx-accent-soft:#1E2547',
+    '--wbx-accent:#22C55E', '--wbx-accent-strong:#4ADE80', '--wbx-accent-soft:#17352A',
     '--wbx-on-accent:#0E1124', '--wbx-success:#5ED7A0', '--wbx-danger:#FF8A80',
-    '--wbs-primary-rgb:143,168,255']
+    '--wbs-primary-rgb:74,222,128']
 ];
 themes.forEach(function (entry) {
   var name = entry[0];
   entry.slice(1).forEach(function (t) { ok(css.indexOf(t) >= 0, name + ' token ' + t); });
 });
-ok(css.indexOf('--wbs-primary-rgb:46,98,230') >= 0, 'light --wbs-primary-rgb derived from #2E62E6');
+ok(css.indexOf('--wbs-primary-rgb:22,101,52') >= 0, 'light --wbs-primary-rgb derived from #166534');
 
 // 修正 B / E3 的精确值：控件边界不得回退成旧橙/旧工业灰
 ok(css.indexOf('--wbx-border-control:#78869A') >= 0, 'correction B: light border-control #78869A');
@@ -201,12 +201,12 @@ THEME_BLOCKS.forEach(function (pair) {
 });
 console.log('  -- contrast calculation record --');
 calculationRecord.forEach(function (line) { console.log('    ' + line); });
-// 全系统最薄正文：dark muted #93A1B5 on accent-soft #223052，单独断言并留档
+// 绿版 dark 正文：dark muted #93A1B5 on accent-soft #123524，单独断言并留档
 var darkBlock = THEME_BLOCKS[1][1];
 var thinnest = contrast(token(darkBlock, '--wbx-text-muted'), token(darkBlock, '--wbx-accent-soft'));
-ok(Math.abs(thinnest - 4.96) < 0.02, 'dark muted on soft = 4.96:1 (headroom 0.46)', thinnest.toFixed(2) + ':1');
+ok(Math.abs(thinnest - 5.13) < 0.02, 'dark muted on soft = 5.13:1 (headroom 0.63)', thinnest.toFixed(2) + ':1');
 ok(thinnest >= 4.5, 'thinnest body copy >= 4.5:1', thinnest.toFixed(2) + ':1');
-[['light', 5.18], ['dark', 4.96], ['cyber', 5.80], ['nebula', 6.37]].forEach(function (ref) {
+[['light', 5.45], ['dark', 5.13], ['cyber', 4.90], ['nebula', 5.69]].forEach(function (ref) {
   var b = THEME_BLOCKS.filter(function (p) { return p[0] === ref[0]; })[0][1];
   var r = contrast(token(b, '--wbx-text-muted'), token(b, '--wbx-accent-soft'));
   ok(Math.abs(r - ref[1]) < 0.02, ref[0] + ' muted/soft reference ' + ref[1].toFixed(2), r.toFixed(2) + ':1');
@@ -364,6 +364,74 @@ ok(src.indexOf("].join('');") >= 0, 'CSS array join intact');
   ok(src.indexOf(k) >= 0, 'behaviour marker ' + k + ' intact');
 });
 ok(!/\stabindex="[1-9]"/.test(src), 'no positive tabindex introduced');
+
+// -------------------------------------------------- green accent (Phase 2)
+section('green accent + button/segment/empty-state fixes');
+['--wbx-accent-strong-hover:#14532D', '--wbx-accent-strong-hover:#86EFAC'].forEach(function (t) {
+  ok(css.indexOf(t) >= 0, 'green hover token ' + t);
+});
+[
+  '--wb-button-primary-bg-disabled:var(--wbx-control-disabled-bg)',
+  '--wb-button-primary-fg-disabled:var(--wbx-control-disabled-fg)',
+  '--wbs-ring-growth:var(--wbx-accent-strong)',
+  '--wbx-shadow-pill:0 1px 3px color-mix(in srgb,var(--wbx-text) 12%,transparent)',
+  '--wbx-control-disabled-bg:var(--wbx-surface-sunken)',
+  '--wbx-control-disabled-fg:var(--wbx-text-muted)'
+].forEach(function (t) { ok(css.indexOf(t) >= 0, 'green remap ' + t); });
+THEME_BLOCKS.forEach(function (pair) {
+  var name = pair[0], block = pair[1];
+  var strong = token(block, '--wbx-accent-strong');
+  var on = token(block, '--wbx-on-accent');
+  var accent = token(block, '--wbx-accent');
+  ok(!!strong && !!on && !!accent, name + ' green tokens extractable');
+  if (!strong || !on || !accent) return;
+  BACKGROUNDS.forEach(function (bgPair) {
+    var bgv = token(block, bgPair[1]);
+    if (!bgv) return;
+    ok(contrast(strong, bgv) >= 4.5, name + ' strong on ' + bgPair[0] + ' >= 4.5:1', contrast(strong, bgv).toFixed(2) + ':1');
+    ok(contrast(accent, bgv) >= 3, name + ' accent non-text on ' + bgPair[0] + ' >= 3:1', contrast(accent, bgv).toFixed(2) + ':1');
+  });
+  ok(contrast(on, strong) >= 4.5, name + ' on-accent on strong >= 4.5:1', contrast(on, strong).toFixed(2) + ':1');
+});
+ok(Math.abs(contrast('#FFFFFF', '#166534') - 7.13) < 0.02, 'light strong/white 7.13');
+ok(Math.abs(contrast('#FFFFFF', '#14532D') - 9.11) < 0.02, 'light on-accent/hover 9.11');
+ok(Math.abs(contrast('#101828', '#4ADE80') - 10.18) < 0.02, 'dark on-accent/strong 10.18');
+ok(Math.abs(contrast('#101828', '#86EFAC') - 12.64) < 0.02, 'dark on-accent/hover 12.64');
+ok(css.indexOf('.wbs-panel .wbs-logout-btn.wbs-login-btn:hover,.wbs-panel .wbs-logout-btn.wbs-login-btn:focus-visible{border-color:var(--wbx-accent-strong-hover);background:var(--wbx-accent-strong-hover);color:var(--wbx-on-accent)}') >= 0,
+  'login hover/focus uses strong-hover + on-accent');
+ok(css.indexOf('.wbs-sess-delbtn:hover,.wbs-sess-delbtn.armed{border-color:var(--wbx-danger);background:var(--wbx-surface-sunken);color:var(--wbx-danger)}') >= 0,
+  'danger button neutral fill, no solid danger');
+ok(css.indexOf('.wbs-growth-task-action.is-auto{border-color:var(--wbx-accent-strong);background:var(--wbx-surface);color:var(--wbx-accent-strong)}') >= 0,
+  'growth auto task override');
+ok(css.indexOf('.wbs-sess-done{margin-left:auto;border-color:var(--wbx-accent-strong);background:var(--wbx-accent-strong);color:var(--wbx-on-accent)}') >= 0,
+  'sess-done hardcoded ink removed');
+[
+  ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg){background:var(--wbx-surface-sunken)',
+  ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn{flex:1;min-width:0',
+  ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn:not(.active):hover{background:var(--wbx-surface-subtle)',
+  ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn.active{border-color:transparent;background:var(--wbx-accent-strong);color:var(--wbx-on-accent);font-weight:600;box-shadow:var(--wbx-shadow-pill)}',
+  '@media(max-width:520px){:is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn{padding:var(--wbx-s1) 0;white-space:normal;line-height:1.25}}'
+].forEach(function (t) { ok(css.indexOf(t) >= 0, 'segment slider rule ' + t.slice(0, 58)); });
+var panelCssStart = css.indexOf('html[data-wbs-language="en"] .wbs-panel{width:min(880px,94vw)}');
+ok(panelCssStart > 0, 'panel CSS start marker found');
+var panelCss = panelCssStart > 0 ? css.slice(panelCssStart) : css;
+ok(panelCss.indexOf('--wb-accent-blue') < 0, 'no --wb-accent-blue inside panel CSS', 'hits=' + count(panelCss, /--wb-accent-blue/g));
+ok(count(src, /data-sess-reset-filters/g) === 2, 'reset-filter attr only at render + handler', 'got ' + count(src, /data-sess-reset-filters/g));
+ok(src.indexOf("if (sessionsState.uid !== undefined || sessionsState.range !== 'all' || sessionsState.minBytes > 0) {") >= 0,
+  'empty-state filter branch');
+ok(src.indexOf('当前筛选下没有会话<button class="wbs-sess-bbtn primary wbs-empty-action" type="button" data-sess-reset-filters>清除筛选</button>') >= 0,
+  'filtered empty state has clear-filters action');
+ok(src.indexOf('还没有会话<div>在 WorkBuddy 中开始对话后会出现在这里。</div>') >= 0,
+  'unfiltered empty state has no action button');
+ok(src.indexOf("'清除筛选': 'Clear filters',") >= 0 &&
+   src.indexOf("'还没有会话': 'No sessions yet',") >= 0 &&
+   src.indexOf("'在 WorkBuddy 中开始对话后会出现在这里。': 'Sessions appear here after you start a conversation in WorkBuddy.',") >= 0,
+  'empty-state i18n dictionary entries');
+ok(src.indexOf("sessListEl.addEventListener('click', function (e) {") >= 0 &&
+   src.indexOf('          if (accountSel) accountSel.focus();\r\n          loadSessions();') >= 0,
+  'clear-filters handler wired with focus before loadSessions');
+ok(src.indexOf("'.wbs-empty-action{display:block;margin:var(--wbx-s2) auto 0}',") >= 0,
+  'empty action button styling');
 
 // ------------------------------------------------------------- line endings
 section('file integrity');
