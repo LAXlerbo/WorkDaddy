@@ -1051,6 +1051,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   var WBS_LANGUAGE_KEY = 'workdaddy.ui.language';
   var WBS_ACCOUNT_MASK_KEY = 'workdaddy.account.mask.' + PROFILE_ID;
   var WBS_I18N_EN = {
+    '折叠/展开成本详情': 'Collapse / expand cost details',
+    '折叠成本详情': 'Collapse cost details',
+    '展开成本详情': 'Expand cost details',
+    '积分归属': 'Credit ownership',
+    '暂无归属明细': 'No ownership details',
     '账号备注': 'Account note',
     '查看或编辑账号备注': 'View or edit account note',
     '暂无备注，点击添加…': 'No note yet. Click to add…',
@@ -2359,7 +2364,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
   function creditOpacity(days) {
     if (days === null || days === undefined || !isFinite(Number(days))) return 1;
-    return 0.05 + 0.95 * Math.max(0, Math.min(29, Number(days) - 1)) / 29;
+    var d = Math.max(0, Number(days));
+    // 越临近（或已）到期对比越高：0~7 天满不透明，其后平滑降到 0.35。
+    // 与账号列表「<7 天红字」同一提醒语言，不再让最该注意的积分最淡。
+    if (d <= 7) return 1;
+    return Math.max(0.35, 1 - (Math.min(30, d) - 7) / 30 * 0.65);
   }
 
   function createAvatarLibrary(storage) {
@@ -6463,6 +6472,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var left;
       var top;
       if (placement === 'side') {
+        var sideLeft = rect.left - tipRect.width - gap;
+        var panelWidth = panel && panel.getBoundingClientRect ? panel.getBoundingClientRect().width : window.innerWidth;
+        // 面板窄到放不下侧边弹层时优先 below，避免翻到右侧压住账号列表。
+        if (sideLeft < 8 && panelWidth < tipRect.width + rect.width + gap * 2) placement = 'below';
+      }
+      if (placement === 'side') {
         left = rect.left - tipRect.width - gap;
         if (left < 8) left = rect.right + gap;
         top = rect.top - 8;
@@ -6496,6 +6511,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return '<div class="wbs-daily-popover-head"><strong>' + esc(lines[0] || '积分') + '</strong></div>' +
         '<div class="wbs-credit-tip-value"><i class="credit"></i><b>' + esc(lines[1] || '') + '</b></div>' +
         '<div class="wbs-daily-manual">' + esc(lines.slice(2).join(' · ') || '有效期未知') + '</div>';
+    }
+
+    function creditOwnersPopoverHtml(label, sources) {
+      var list = Array.isArray(sources) ? sources : [];
+      var rows = list.map(function (source) {
+        return '<div class="wbs-daily-detail wbs-credit-owner-detail"><i class="credit"></i>' +
+          '<span>' + esc(source.name) + '</span><b>' + esc(fmtCredits(source.credits)) + '</b></div>';
+      }).join('');
+      return '<div class="wbs-daily-popover-head"><strong>' + wbsTranslateString('积分归属', WBS_LANGUAGE) + ' · ' + esc(label) + '</strong><span>' +
+        list.length + wbsTranslateString(' 个账号', WBS_LANGUAGE) + '</span></div>' +
+        (rows || '<div class="wbs-daily-popover-empty">' + wbsTranslateString('暂无归属明细', WBS_LANGUAGE) + '</div>');
     }
 
     function hideCreditTooltip() {
@@ -6599,15 +6625,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (!card) return;
       var head = card.querySelector('.wbs-fold-head');
       if (!head) return;
-      var key = 'workdaddy.ui.fold.' + PROFILE_ID + '.' + card.id;
-      try { if (localStorage.getItem(key) === '0') card.classList.remove('collapsed'); } catch (_) {}
+      // 统一走 readFold / rememberFold（旧键由 readFold 兼容读取，用户状态不丢失）。
+      if (!readFold(card.id, card.classList.contains('collapsed'))) card.classList.remove('collapsed');
       function sync() {
         head.setAttribute('aria-expanded', card.classList.contains('collapsed') ? 'false' : 'true');
       }
       sync();
       head.addEventListener('click', function () {
         card.classList.toggle('collapsed');
-        try { localStorage.setItem(key, card.classList.contains('collapsed') ? '1' : '0'); } catch (_) {}
+        rememberFold(card.id, card.classList.contains('collapsed'));
         sync();
       });
     }
@@ -7383,7 +7409,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       button.setAttribute('aria-controls', popup.id);
       mountPersistentOverlay(popup);
       var hideTimer;
-      function hide() { clearTimeout(hideTimer); popup.hidden = true; button.setAttribute('aria-expanded', 'false'); }
+      var creditOwnerAnchor = null;
+      function hide() {
+        clearTimeout(hideTimer);
+        if (creditOwnerAnchor) { hideStatusPopover(creditOwnerAnchor); creditOwnerAnchor = null; }
+        popup.hidden = true; button.setAttribute('aria-expanded', 'false');
+      }
       function deferHide() { clearTimeout(hideTimer); hideTimer = setBuildTimeout(hide, 160); }
       function show() {
         clearTimeout(hideTimer);
@@ -7394,10 +7425,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             var label = row.days === 0 ? '已到期' : row.days + ' 天';
             // 同一天桶可能是多个账号凑出来的；title 里逐账号列出金额，昵称按面板的脱敏开关处理。
             var owners = (row.sources || []).map(function (source) {
-              return (state.mask ? maskAccountName(source.name) : source.name) + ' · ' + fmtCredits(source.credits);
-            }).join('\n');
-            var tip = escAttr('剩余 ' + label + ' · 合计 ' + fmtCredits(row.credits) + (owners ? '\n' + owners : '')).replace(/\n/g, '&#10;');
-            return '<div class="wbs-credit-summary-row" title="' + tip + '"><span>' + esc(label) + '</span><div class="wbs-credit-summary-track"><i class="wbs-credit-summary-fill" style="--wbs-credit-alpha:' + creditOpacity(row.days).toFixed(5) + ';width:' + Math.max(1, row.credits / max * 100).toFixed(2) + '%"></i></div><b>' + esc(fmtCredits(row.credits)) + '</b></div>';
+              var name = state.mask ? maskAccountName(source.name) : source.name;
+              return { name: name, credits: source.credits };
+            });
+            var ownerText = owners.map(function (source) { return source.name + ' · ' + fmtCredits(source.credits); }).join('\n');
+            // title 保留作无 JS 兜底；主通道走下面的富悬浮。昵称仍按面板脱敏开关处理。
+            var tip = escAttr('剩余 ' + label + ' · 合计 ' + fmtCredits(row.credits) + (ownerText ? '\n' + ownerText : '')).replace(/\n/g, '&#10;');
+            return '<div class="wbs-credit-summary-row" title="' + tip + '" data-credit-label="' + escAttr(label) + '" data-credit-owners="' + escAttr(JSON.stringify(owners)) + '"><span>' + esc(label) + '</span><div class="wbs-credit-summary-track"><i class="wbs-credit-summary-fill" style="--wbs-credit-alpha:' + creditOpacity(row.days).toFixed(5) + ';width:' + Math.max(1, row.credits / max * 100).toFixed(2) + '%"></i></div><b>' + esc(fmtCredits(row.credits)) + '</b></div>';
           }).join('') || '<div class="wbs-empty">暂无可汇总积分</div>') + '</div>' +
           '<div class="wbs-credit-summary-foot">' + summary.accountCount + ' 个账号' +
           (summary.unavailable ? ' · ' + summary.unavailable + ' 个未获取余额' : '') +
@@ -7417,6 +7451,23 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       listen(popup, 'mouseleave', deferHide);
       listen(popup, 'wheel', function (event) { event.stopPropagation(); });
       listen(popup, 'pointerdown', function (event) { event.stopPropagation(); });
+      // 每行归属走面板已有的富悬浮组件，不再只靠原生 title（样式/延迟/触屏都不可控）。
+      listen(popup, 'mouseover', function (event) {
+        var row = event.target && event.target.closest ? event.target.closest('.wbs-credit-summary-row') : null;
+        if (!row || row === creditOwnerAnchor) return;
+        var owners = [];
+        try { owners = JSON.parse(row.getAttribute('data-credit-owners') || '[]'); } catch (_) { owners = []; }
+        creditOwnerAnchor = row;
+        showStatusPopover(row, creditOwnersPopoverHtml(row.getAttribute('data-credit-label') || '', owners), 'credit-owners', 'above');
+      });
+      listen(popup, 'mouseout', function (event) {
+        var row = event.target && event.target.closest ? event.target.closest('.wbs-credit-summary-row') : null;
+        var to = event.relatedTarget && event.relatedTarget.closest ? event.relatedTarget.closest('.wbs-credit-summary-row') : null;
+        if (row && row !== to && row === creditOwnerAnchor) {
+          hideStatusPopover(row);
+          creditOwnerAnchor = null;
+        }
+      });
       listen(window, 'resize', hide);
       listen(accountsPane, 'scroll', hide, true);
       listen(document, 'keydown', function (event) { if (event.key === 'Escape') hide(); });
@@ -9004,6 +9055,24 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         return (v && /^[a-z]{3,16}$/.test(v)) ? v : '';
       } catch (_) { return ''; }
     }
+    // 通用折叠记忆：键名 wbs-fold-<cardId>-<PROFILE_ID>，与 PANEL_TAB_KEY 一样按 profile 隔离，
+    // 切号不串状态。读不到记录时返回调用方给的默认值（默认展开的卡不会被凭空收起）。
+    function foldKey(cardId) { return 'wbs-fold-' + cardId + '-' + PROFILE_ID; }
+    function rememberFold(cardId, collapsed) {
+      try { localStorage.setItem(foldKey(cardId), collapsed ? '1' : '0'); } catch (_) {}
+    }
+    function readFold(cardId, def) {
+      try {
+        var v = localStorage.getItem(foldKey(cardId));
+        if (v === '1') return true;
+        if (v === '0') return false;
+        // 兼容账号页旧键，升级后不丢用户已选的折叠状态。
+        var legacy = localStorage.getItem('workdaddy.ui.fold.' + PROFILE_ID + '.' + cardId);
+        if (legacy === '1') return true;
+        if (legacy === '0') return false;
+      } catch (_) {}
+      return !!def;
+    }
     /**
      * 打开面板时恢复到上次那一页。
      * ⚠️ 必须带重试：外挂页（如「记忆」）是后注入的，面板刚显示时它的 tab/pane 可能还没挂上；
@@ -10290,12 +10359,22 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       // 成本卡折叠：小窗口下让出高度给会话列表，默认展开（信息不丢，用户自己收起）。
       var toggleBtn = sessionsPane.querySelector('#wbs-cost-toggle');
+      // 默认展开；只有用户手动折叠过才记住（未操作过的卡读不到键，保持默认）。
+      var costCard = sessionsPane.querySelector('#wbs-cost-card');
+      if (costCard && readFold('wbs-cost-card', false)) {
+        costCard.classList.add('is-collapsed');
+        if (toggleBtn) {
+          toggleBtn.textContent = '⌄';
+          toggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      }
       if (toggleBtn && !toggleBtn.__wbsBound) {
         toggleBtn.__wbsBound = 1;
         toggleBtn.addEventListener('click', function () {
           var card = sessionsPane.querySelector('#wbs-cost-card');
           if (!card) return;
           var collapsed = card.classList.toggle('is-collapsed');
+          rememberFold('wbs-cost-card', collapsed);
           toggleBtn.textContent = collapsed ? '\u2304' : '\u2303';
           toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         });
@@ -10310,10 +10389,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       sessionCostState.lastSessionId = sid;
       sessionCostState.fetching = true;
+      if (btn) { btn.disabled = true; btn.classList.add('is-loading'); }
+      function settleCostFetch() {
+        sessionCostState.fetching = false;
+        if (btn) { btn.disabled = false; btn.classList.remove('is-loading'); }
+      }
       api('/api/session-cost?sessionId=' + encodeURIComponent(sid) + '&rounds=' + SESSION_COST_ROUNDS)
-        .then(function (r) { sessionCostState.fetching = false; renderSessionCostCard(r && r.data); })
+        .then(function (r) { settleCostFetch(); renderSessionCostCard(r && r.data); })
         .catch(function () {
-          sessionCostState.fetching = false;
+          settleCostFetch();
           renderSessionCostCard({ state: 'error', notes: ['读取失败（daemon 可能没在运行）'] });
         });
     }
@@ -10342,9 +10426,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<div class="wbs-cost-head">' +
         '<span class="wbs-cost-title">单会话成本</span>' +
         '<span class="wbs-cost-badge" id="wbs-cost-badge">读取中…</span>' +
+        '<div class="wbs-cost-head-actions">' +
         '<button class="wbs-cost-toggle" type="button" id="wbs-cost-toggle" title="折叠/展开成本详情" aria-expanded="true" aria-label="折叠成本详情">\u2303</button>' +
         '<button class="wbs-cost-copy" type="button" id="wbs-cost-copy" title="复制整个会话为 Markdown">\u29c9</button>' +
         '<button class="wbs-cost-refresh" type="button" id="wbs-cost-refresh" title="重新读取">\u21bb</button>' +
+        '</div>' +
         '</div>' +
         '<div class="wbs-cost-body" id="wbs-cost-body"></div>' +
         '</div>' +
@@ -10400,7 +10486,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '</div>' +
         '</div>' +
         '<div class="wbs-sess-export-progress" id="wbs-sess-export-progress" role="status" aria-live="polite" hidden>' +
-        '<div class="wbs-sess-export-head"><strong data-export-title></strong><button type="button" class="wbs-sess-bbtn" data-export-cancel>取消导出</button><button type="button" class="wbs-sess-bbtn" data-export-open hidden>打开导出目录</button></div>' +
+        '<div class="wbs-sess-export-head"><strong data-export-title></strong><button type="button" class="wbs-sess-bbtn" data-export-cancel>取消导出</button><button type="button" class="wbs-sess-bbtn" data-export-retry hidden>重试</button><button type="button" class="wbs-sess-bbtn" data-export-abandon hidden>放弃</button><button type="button" class="wbs-sess-bbtn" data-export-open hidden>打开导出目录</button></div>' +
         '<progress data-export-progress max="100" aria-label="导出进度"></progress><div data-export-detail></div></div>' +
         '<div class="wbs-sess-copy-progress" id="wbs-sess-copy-progress" role="status" aria-live="polite" hidden>' +
         '<div class="wbs-sess-copy-head"><span class="wbs-sess-copy-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></span><strong class="wbs-sess-copy-title">正在同步会话</strong><span class="wbs-sess-copy-count">0 / 0</span></div>' +
@@ -10409,13 +10495,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<input type="file" id="wbs-sess-import-file" accept=".wds,.json,application/json,application/octet-stream" style="display:none">' +
         // 云端残留：桌面删除只删本机，手机端/其它电脑读的是云端那份（删除不会通知云端）。
         // 这里做「检测 + 清理」；跨账号的残留必须切到那个账号才删得掉（云侧按当前登录账号鉴权）。
-        '<div class="wbs-cloud-card" id="wbs-cloud-card">' +
+        '<div class="wbs-cloud-card collapsed" id="wbs-cloud-card">' +
         '<div class="wbs-cloud-head" id="wbs-cloud-head" role="button" tabindex="0" aria-expanded="false">' +
         '<span class="wbs-cloud-caret" aria-hidden="true"></span>' +
         '<span class="wbs-cloud-title">云端残留</span>' +
         '<span class="wbs-cloud-summary" id="wbs-cloud-summary"></span>' +
         '</div>' +
-        '<div class="wbs-cloud-body" id="wbs-cloud-body" hidden>' +
+        '<div class="wbs-cloud-body wbs-fold-body" id="wbs-cloud-body">' +
         '<div class="wbs-cloud-note">删除会话只删本机；手机端、其它电脑看到的是云端那份，不会跟着消失。</div>' +
         '<div class="wbs-cloud-bar">' +
         '<button class="wbs-sess-bbtn" type="button" id="wbs-cloud-check">检测</button>' +
@@ -10463,11 +10549,31 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       card.querySelector('[data-export-cancel]').hidden = !job.running;
       card.querySelector('[data-export-cancel]').disabled = job.status === 'cancelling';
       card.querySelector('[data-export-open]').hidden = job.status !== 'completed';
+      card.querySelector('[data-export-retry]').hidden = true;
+      card.querySelector('[data-export-abandon]').hidden = true;
     }
 
-    function pollSessionExport(id) {
+    // 有限重试后给出明确出口：重试（重新轮询）/ 放弃（清空进度卡，恢复导出按钮）。
+    function renderExportReadFailure(id) {
+      var card = sessionsPane && sessionsPane.querySelector('#wbs-sess-export-progress');
+      if (!card) return;
+      card.hidden = false;
+      card.querySelector('[data-export-title]').textContent = '导出进度读取失败';
+      var progress = card.querySelector('[data-export-progress]');
+      if (progress) progress.hidden = true;
+      card.querySelector('[data-export-detail]').textContent = '已重试 3 次仍无法读取（daemon 可能没在运行）';
+      card.querySelector('[data-export-cancel]').hidden = true;
+      card.querySelector('[data-export-retry]').hidden = false;
+      card.querySelector('[data-export-abandon]').hidden = false;
+      card.querySelector('[data-export-open]').hidden = true;
+      sessionsState.exportRetryId = id || sessionsState.exportRetryId || '';
+    }
+
+    function pollSessionExport(id, retries) {
       if (sessionsState.exportPollTimer) clearTimeout(sessionsState.exportPollTimer);
       sessionsState.exportPollTimer = null;
+      var tries = Math.max(0, Number(retries) || 0);
+      if (id) sessionsState.exportRetryId = id;
       var serial = sessionsState.exportReadSerial = (sessionsState.exportReadSerial || 0) + 1;
       return api('/api/sessions/export' + (id ? '?id=' + encodeURIComponent(id) : '')).then(function (result) {
         if (!alive || serial !== sessionsState.exportReadSerial) return;
@@ -10475,10 +10581,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (result.job && result.job.running) sessionsState.exportPollTimer = setBuildTimeout(function () { pollSessionExport(result.job.id); }, 800);
       }).catch(function (error) {
         if (!alive || serial !== sessionsState.exportReadSerial) return;
-        if (error.payload && error.payload.code === 'EXPORT_JOB_NOT_FOUND') return pollSessionExport();
+        if (error.payload && error.payload.code === 'EXPORT_JOB_NOT_FOUND') {
+          if (tries < 2) return pollSessionExport(undefined, tries + 1);
+          return renderExportReadFailure(id);
+        }
+        var next = tries + 1;
         var detail = sessionsPane && sessionsPane.querySelector('[data-export-detail]');
-        if (detail && sessionsState.exportJob) detail.textContent = '导出进度暂时无法读取，正在重试…';
-        sessionsState.exportPollTimer = setBuildTimeout(function () { pollSessionExport(id); }, 2500);
+        if (detail && sessionsState.exportJob) detail.textContent = '导出进度暂时无法读取，正在重试（' + next + '/3）…';
+        if (next >= 3) return renderExportReadFailure(id);
+        sessionsState.exportPollTimer = setBuildTimeout(function () { pollSessionExport(id, next); }, 2500);
       });
     }
 
@@ -10615,10 +10726,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var head = els.card.querySelector('#wbs-cloud-head');
       var body = els.card.querySelector('#wbs-cloud-body');
       var isOpen = function () { return els.card.classList.contains('open'); };
-      var setOpen = function (open) {
+      var setOpen = function (open, persist) {
         els.card.classList.toggle('open', open);
-        if (body) body.hidden = !open;
+        els.card.classList.toggle('collapsed', !open);
+        // 显隐统一交给 .collapsed + .wbs-fold-body，和账号/官方/网关折叠卡同一套语言。
+        if (body) body.hidden = false;
         if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (persist !== false) rememberFold('wbs-cloud-card', !open);
         if (open && !cloudState.report && !cloudState.busy) checkCloudGhosts();
       };
       if (head) {
@@ -10628,7 +10742,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         });
       }
       if (els.check) els.check.addEventListener('click', checkCloudGhosts);
-      setOpen(false);
+      // 默认收起；读不到记忆键时保持默认，不写盘。
+      setOpen(!readFold('wbs-cloud-card', true), false);
       renderCloudCard();
     }
 
@@ -11091,6 +11206,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (!job || job.status !== 'completed') return;
           api('/api/sessions/export/open', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: job.id }) })
             .catch(function (error) { toast(error.message, true, root); });
+        });
+        exportCard.querySelector('[data-export-retry]').addEventListener('click', function () {
+          exportCard.hidden = true;
+          pollSessionExport(sessionsState.exportRetryId || undefined);
+        });
+        exportCard.querySelector('[data-export-abandon]').addEventListener('click', function () {
+          if (sessionsState.exportPollTimer) {
+            clearTimeout(sessionsState.exportPollTimer);
+            sessionsState.exportPollTimer = null;
+          }
+          sessionsState.exportJob = null;
+          exportCard.hidden = true;
+          var button = sessionsPane.querySelector('#wbs-sess-export');
+          if (button) button.disabled = false;
         });
       }
       var autoCopyAllBtn = sessionsPane.querySelector('#wbs-sess-auto-all');
@@ -12538,12 +12667,29 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         unBtn.addEventListener('click', function () {
           if (unBtn.getAttribute('data-armed') !== '1') {
             unBtn.setAttribute('data-armed', '1');
-            unBtn.textContent = '确认卸载';
+            var left = 3;
+            unBtn.textContent = '确认卸载 (' + left + ')';
+            var tick = setInterval(function () {
+              left -= 1;
+              if (left <= 0) {
+                clearInterval(tick);
+                if (unBtn.isConnected && unBtn.getAttribute('data-armed') === '1') {
+                  unBtn.removeAttribute('data-armed'); unBtn.textContent = '卸载';
+                }
+                return;
+              }
+              if (unBtn.isConnected) unBtn.textContent = '确认卸载 (' + left + ')';
+            }, 1000);
+            unBtn.__wbsArmTick = tick;
             setTimeout(function () {
-              if (unBtn.isConnected) { unBtn.removeAttribute('data-armed'); unBtn.textContent = '卸载'; }
+              clearInterval(tick);
+              if (unBtn.isConnected && unBtn.getAttribute('data-armed') === '1') {
+                unBtn.removeAttribute('data-armed'); unBtn.textContent = '卸载';
+              }
             }, 3200);
             return;
           }
+          if (unBtn.__wbsArmTick) { clearInterval(unBtn.__wbsArmTick); unBtn.__wbsArmTick = null; }
           unBtn.disabled = true;
           api('/api/dsh-ops/uninstall', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ purge: !!d.managed }) })
             .then(function () { toast('已卸载 dsh-ops —— 重启 WorkBuddy 后生效', false, root); refresh(); })
@@ -13544,6 +13690,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function gwSetDock(open) {
       var btn = gwCardEl() && gwCardEl().querySelector('#wbs-gw-expand');
       if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      rememberFold('wbs-gw-card', !open);
       var d = gwDockEl();
       if (!d) return;
       d.hidden = !open;
@@ -14200,6 +14347,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var gwClose = gwDockEl() && gwDockEl().querySelector('#wbs-gw-dock-close');
       if (gwClose) gwClose.addEventListener('click', function () { gwSetDock(false); });
       gwBindDockKey();
+      // 上次展开过就自动恢复控制台；默认仍是收起（读不到键时 def=true）。
+      if (!readFold('wbs-gw-card', true)) gwSetDock(true);
       var auto = gwEl('wbs-gw-auto');
       if (auto) {
         auto.addEventListener('change', function () {
@@ -18312,9 +18461,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         return record && record.modelId;
       }) : [];
       if (!records.length) return '';
-      var details = records.map(modelRateLimitTip).join('\n\n');
       var label = records.length === 1 ? wbsTranslateString('模型限流', WBS_LANGUAGE) : wbsTranslateString('模型限流·', WBS_LANGUAGE) + records.length;
-      var attr = esc(details).replace(/"/g, '&quot;');
+      // 一句摘要即可；多行详情交给富悬浮弹层，窄面板下不会被原生 tooltip 撑乱。
+      var attr = esc(label + ' · ' + wbsTranslateString('查看详情', WBS_LANGUAGE)).replace(/"/g, '&quot;');
       var uid = escAttr(a && a.uid || '');
       return '<span class="wbs-model-rate-limit-slot"><button type="button" class="wbs-model-rate-limit wbs-ck wbs-checkin-tag ok" data-uid="' + uid + '" title="' + attr + '" aria-label="' + attr + '" aria-controls="wbs-status-popover" aria-expanded="false">' + esc(label) + '</button></span>';
     }
@@ -22257,6 +22406,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     //    340px（面板最小宽）到 720px 全量实测：无一个标签被截断。
     //    10 个标签正好 2 行，将来加成 11 个是 3 行（最后一行 1 个但等宽，不再被拉伸）。
     '.wbs-tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;padding:10px 12px 0;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 25%,transparent)}',
+    // 窄屏（含英文长标签）放宽为自适应列数，避免 Automations 之类被 ellipsis；宽屏仍是固定 5 列 2 行。
+    '@media(max-width:520px){.wbs-tabs,html[data-wbs-language="en"] .wbs-tabs{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}}',
     '.wbs-tabs::-webkit-scrollbar{display:none}',
     // min-width:0 让网格格子能压缩到 minmax 给的下限，否则 nowrap 的文本会把格子顶宽
     '.wbs-tab{min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 3px;border:none;border-radius:10px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:12.5px;font-weight:600;cursor:pointer;transition:all .18s;font-family:inherit;white-space:nowrap;overflow:hidden}',
@@ -22428,22 +22579,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'html.cb-dark .wbs-dshops-btn.danger,html[data-theme="dark"] .wbs-dshops-btn.danger{color:#f08a8a;border-color:rgba(240,138,138,.35)}',
     /* 会话页：筛选 + 批量 + 列表 + 迁移/删除弹窗 */
     '.wbs-sess-filters{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}',
-    // 账号 + 时间筛选同一行：账号下拉缩窄，时间分段占用剩余宽度
-    '.wbs-sess-filter-row{display:flex;align-items:center;gap:8px;flex:0 0 auto}',
-    '.wbs-sess-filter-row:last-child{flex:1 1 auto;min-width:0}',
+    // 筛选组统一由下方一条规则控制（flex:1 1 200px + min-width:0），配合 .wbs-sess-filters 换行，不重复定义。
     '#wbs-sess-account-select{max-width:112px}',
     /* 会话页：单会话成本卡（T21，2026-09-23） */
     '#wbs-cost-card{flex:0 0 auto;min-height:auto;margin-bottom:8px;padding:10px 12px 9px}',
     '.wbs-cost-head{display:flex;align-items:center;gap:8px;margin-bottom:2px}',
-    '.wbs-cost-title{font-size:12px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f)}',
-    '.wbs-cost-badge{font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--wb-button-primary-bg,#1f1f1f) 10%,transparent);color:var(--wb-color-text-secondary,#444);white-space:nowrap}',
+    '.wbs-cost-head-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex:0 0 auto}',
+    '.wbs-cost-title{font-size:12px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f);min-width:0}',
+    '.wbs-cost-badge{font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--wb-button-primary-bg,#1f1f1f) 10%,transparent);color:var(--wb-color-text-secondary,#444);white-space:nowrap;min-width:0}',
     '.wbs-cost-badge.is-pending{background:rgba(230,160,30,.14);color:#9a6400}',
     '.wbs-cost-badge.is-off{background:rgba(150,150,150,.16);color:var(--wb-icon-secondary,#666)}',
-    '.wbs-cost-refresh{margin-left:auto;width:22px;height:22px;line-height:1;border:1px solid var(--wb-border-subtle,#ececec);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;cursor:pointer}',
+    '.wbs-cost-refresh{width:22px;height:22px;line-height:1;border:1px solid var(--wb-border-subtle,#ececec);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;cursor:pointer}',
     '.wbs-cost-refresh:hover{background:var(--wb-bg-hover,#f5f5f5)}',
-    '.wbs-cost-copy{margin-left:auto;width:22px;height:22px;line-height:1;border:1px solid var(--wb-border-subtle,#ececec);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;cursor:pointer}',
+    '.wbs-cost-copy{width:22px;height:22px;line-height:1;border:1px solid var(--wb-border-subtle,#ececec);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;cursor:pointer}',
     '.wbs-cost-copy:hover{background:var(--wb-bg-hover,#f5f5f5)}',
-    '.wbs-cost-copy.is-loading{opacity:.5;cursor:wait}',
+    '.wbs-cost-copy.is-loading,.wbs-cost-refresh.is-loading{opacity:.5;cursor:wait}',
     '.wbs-cost-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}',
     '.wbs-cost-cell{display:flex;flex-direction:column;gap:1px;padding:7px 9px;border-radius:10px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 40%,transparent);border:1px solid var(--wb-border-subtle,#f2f2f2)}',
     '.wbs-cost-k{font-size:10px;color:var(--wb-icon-tertiary,#999);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -22473,10 +22623,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '#wbs-sess-main-card{overflow-y:auto;scrollbar-width:thin;min-height:0}',
     '.wbs-pane[data-pane="sessions"] #wbs-sess-list{flex:0 0 auto;overflow-y:visible}',
     // 成本卡可折叠：头部三个按钮紧凑靠右，折叠时只留一行标题。
-    '.wbs-cost-toggle{margin-left:auto;width:22px;height:22px;line-height:1;border:1px solid var(--wb-border-subtle,#ececec);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;cursor:pointer}',
+    '.wbs-cost-toggle{width:22px;height:22px;line-height:1;border:1px solid var(--wb-border-subtle,#ececec);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;cursor:pointer}',
     '.wbs-cost-toggle:hover{background:var(--wb-bg-hover,#f5f5f5)}',
-    '.wbs-cost-head .wbs-cost-copy{margin-left:8px}',
-    '.wbs-cost-head .wbs-cost-refresh{margin-left:0}',
     '#wbs-cost-card.is-collapsed .wbs-cost-body{display:none}',
     '#wbs-cost-card.is-collapsed .wbs-cost-head{margin-bottom:0}',
     /* 账号筛选：Select 下拉（尺寸参考主题页「更换头像」按钮） */
@@ -22590,7 +22738,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-model-import-modal button:disabled{opacity:.45;cursor:default}',
 
     '.wbs-model-count{font-size:13px;color:var(--wb-icon-tertiary,#888)}',
-    '.wbs-model-batchbar{display:flex;align-items:center;gap:5px;flex-wrap:nowrap;margin:0;padding:0;border:none;background:transparent}',
+    '.wbs-model-batchbar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0;padding:0;border:none;background:transparent}',
     '.wbs-model-batch-count{font-size:11px;color:var(--wb-icon-tertiary,#999);white-space:nowrap}',
     '.wbs-model-batch-action:disabled{opacity:.45;cursor:not-allowed}',
     '.wbs-model-toolbar .wbs-sess-bbtn,#wbs-model-batchbar .wbs-sess-bbtn{height:30px;padding:0 12px}',
@@ -22816,7 +22964,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-update-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}',
     '.wbs-update-dot{width:8px;height:8px;border-radius:50%;background:#e24b4a;flex-shrink:0}',
     '.wbs-update-title{font-size:13px;font-weight:600;color:var(--wb-color-text-primary,#1f1f1f)}',
-    '.wbs-update-notes{font-size:11.5px;line-height:1.6;color:var(--wb-icon-tertiary,#777);white-space:pre-wrap;overflow:visible;overflow-wrap:anywhere;margin-bottom:10px}',
+    '.wbs-update-notes{font-size:11.5px;line-height:1.6;color:var(--wb-icon-tertiary,#777);white-space:pre-wrap;max-height:180px;overflow-y:auto;overflow-wrap:anywhere;margin-bottom:10px}',
     '.wbs-update-actions{display:flex;align-items:center;gap:10px;min-width:0}',
     '.wbs-update-btn{font-size:12px;font-weight:600;color:var(--wb-button-primary-fg,#fff);background:var(--wb-button-primary-bg,#1f1f1f);border:none;padding:6px 10px;border-radius:8px;cursor:pointer;transition:opacity .15s;flex:0 0 112px;min-width:112px;box-sizing:border-box;white-space:nowrap}',
     '.wbs-update-btn:hover{opacity:.85}',
@@ -22934,6 +23082,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-cloud-title{font-size:12px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f);flex:0 0 auto}',
     '.wbs-cloud-summary{font-size:11px;color:var(--wb-icon-tertiary,#999);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto}',
     '.wbs-cloud-body{padding:0 10px 10px}',
+    '.wbs-cloud-card.collapsed > .wbs-fold-body{display:none}',
     '.wbs-cloud-note{font-size:11px;line-height:1.6;color:var(--wb-icon-tertiary,#999);margin-bottom:8px}',
     '.wbs-cloud-bar{display:flex;align-items:center;gap:8px}',
     '.wbs-cloud-status{font-size:11px;color:var(--wb-icon-tertiary,#999)}',
@@ -23186,8 +23335,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // 主操作的交互色使用 WorkBuddy 正式 token；禁用态放在悬浮态之后，避免鼠标覆盖禁用颜色。
     ':is(.wbs-modal-btn.wbs-modal-ok,.wbs-account-note-footer .primary,.wbs-sess-bbtn.active,.wbs-sess-done,.wbs-acc-switch.armed,.wbs-token-stats-search,.wbs-growth-task-action,.wbs-auto-normal-actions .wbs-auto-pick-btn,.wbs-update-btn,.wbs-credit-rotation-switch,.wbs-auto-discovery-head-actions [data-auto-discovery-guide]):hover:not(:disabled){background:var(--wb-button-primary-bg-hover,var(--wb-button-primary-bg,#2a2a2e));border-color:var(--wb-button-primary-bg-hover,var(--wb-button-primary-bg,#2a2a2e));color:var(--wb-button-primary-fg,#fff);opacity:1}',
     ':is(.wbs-modal-btn.wbs-modal-ok,.wbs-account-note-footer .primary,.wbs-sess-bbtn.active,.wbs-sess-done,.wbs-acc-switch.armed,.wbs-token-stats-search,.wbs-growth-task-action,.wbs-auto-normal-actions .wbs-auto-pick-btn,.wbs-update-btn,.wbs-credit-rotation-switch,.wbs-auto-discovery-head-actions [data-auto-discovery-guide]):disabled{background:var(--wb-button-primary-bg-disabled,color-mix(in srgb,var(--wb-button-primary-bg,#141416) 25%,transparent));border-color:var(--wb-button-primary-bg-disabled,color-mix(in srgb,var(--wb-button-primary-bg,#141416) 25%,transparent));color:var(--wb-button-primary-fg-disabled,var(--wb-button-primary-fg,#fff));opacity:1}',
-    /* body 高度：无底部功能区后最大化 */
-    '.wbs-body{max-height:calc(min(78vh,660px) - 118px)}',
+    /* body 高度：无底部功能区后最大化；高度交给 .wbs-panel flex column + .wbs-body{flex:1;min-height:0} */
     // 账号页填满面板剩余空间：少量账号时登录按钮靠底部，长列表仍在列表内滚动。
     '.wbs-body:has(>[data-pane="account"].active){max-height:none;overflow:hidden}',
     /* ===== 空间占用页（只读）===== */
@@ -23198,6 +23346,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-space-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
     '.wbs-space-body{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:9px;margin-top:10px;padding-right:2px}',
     '.wbs-space-hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;flex:0 0 auto}',
+    '@media(max-width:520px){.wbs-space-hero{grid-template-columns:repeat(2,minmax(0,1fr))}}',
     '.wbs-space-hero>div{min-width:0;padding:8px 10px;border:1px solid var(--wb-border-subtle,#f0f0f0);border-radius:11px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 16%,transparent)}',
     '.wbs-space-hero span{display:block;margin-bottom:3px;font-size:10.5px;color:var(--wb-icon-tertiary,#999);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.wbs-space-hero strong{display:block;font-size:15px;font-weight:700;line-height:1.2;color:var(--wb-color-text-primary,#1f1f1f);overflow:hidden;text-overflow:ellipsis}',

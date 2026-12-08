@@ -183,7 +183,10 @@ section('[C] inject 源码结构');
 ok(injectSrc.indexOf('id="wbs-cloud-card"') >= 0, 'C1 卡片 DOM 存在');
 ok(injectSrc.indexOf('id="wbs-cloud-head"') >= 0 && injectSrc.indexOf('aria-expanded="false"') >= 0,
   'C2 折叠头 + 默认 aria-expanded=false');
-ok(/id="wbs-cloud-body" hidden/.test(injectSrc), 'C3 内容区默认 hidden');
+ok(/id="wbs-cloud-card" class="wbs-cloud-card collapsed"|class="wbs-cloud-card collapsed" id="wbs-cloud-card"/.test(injectSrc)
+  && /class="wbs-cloud-body wbs-fold-body" id="wbs-cloud-body"/.test(injectSrc)
+  && /\.wbs-cloud-card\.collapsed > \.wbs-fold-body\{display:none\}/.test(injectSrc),
+  'C3 内容区默认收起（.collapsed + .wbs-fold-body 显隐，保留 role/tabindex）');
 ok(/function wireCloudCard\(\)/.test(injectSrc) && /wireCloudCard\(\);/.test(injectSrc),
   'C4 绑定函数已定义**且被调用**（漏调用会静默失效 —— 本轮真机就是这么抓到的）');
 ok(/if \(open && !cloudState\.report && !cloudState\.busy\) checkCloudGhosts\(\);/.test(injectSrc),

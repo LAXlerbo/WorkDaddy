@@ -35,9 +35,11 @@ console.log('[B] 布局：筛选换行 + 整体滚动 + 折叠样式');
   ok(/\.wbs-pane\[data-pane="sessions"\] #wbs-sess-list\{flex:0 0 auto;overflow-y:visible\}/.test(SRC),
     'B4 列表不再单独滚动（避免双重滚动条）');
   ok(/#wbs-cost-card\.is-collapsed \.wbs-cost-body\{display:none\}/.test(SRC), 'B5 折叠时隐藏成本明细');
-  ok(/\.wbs-cost-head \.wbs-cost-copy\{margin-left:8px\}/.test(SRC)
-    && /\.wbs-cost-head \.wbs-cost-refresh\{margin-left:0\}/.test(SRC),
-    'B6 头部三按钮紧凑靠右（多个 margin-left:auto 会把按钮拆散）');
+  ok(/\.wbs-cost-head-actions\{[^}]*margin-left:auto[^}]*\}/.test(SRC)
+    && SRC.includes('<div class="wbs-cost-head-actions">')
+    && !/\.wbs-cost-(toggle|copy|refresh)\{margin-left:auto/.test(SRC)
+    && !SRC.includes('.wbs-cost-head .wbs-cost-copy{margin-left:8px}'),
+    'B6 头部三按钮包进单一 actions 容器靠右，去掉多点 auto 与覆盖补丁');
 }
 
 console.log('\n==== 结果：' + pass + ' 通过 / ' + failures.length + ' 失败 ====');
