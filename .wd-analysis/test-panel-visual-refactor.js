@@ -1,10 +1,10 @@
 'use strict';
 /**
- * Phase 3 · brutalist-industrial 面板视觉重构自验证（纯 Node，无第三方依赖）
+ * Phase 3 · corporate-trust 面板视觉自验证（纯 Node，无第三方依赖）
  *
  * 运行： node .wd-analysis/test-panel-visual-refactor.js
- * 从 scripts/inject.js 切出 CSS 字符串数组，断言令牌 / 主题 / 重映射 /
- * 高特异性覆盖 / aria 例外 / DOM 结构仍在，并与 HEAD 比对「不新增」项。
+ * 从 scripts/inject.js 切出 CSS 字符串数组，断言 --wbx-* 令牌 / 四主题重映射 /
+ * 修正 A/B/E3 / 选中态四线索 / 工业粗野清零 / aria 例外 / DOM 不变量 / 纯 CRLF。
  */
 var fs = require('fs');
 var path = require('path');
@@ -36,7 +36,6 @@ function extractCss(text) {
   return region.split('\n').map(function (line) {
     var t = line.trim();
     if (!t || t.charAt(0) !== "'") return '';
-    // 条目形如  '....',  或  '....'
     var end = t.lastIndexOf("'");
     if (end <= 0) return '';
     return t.slice(1, end);
@@ -44,152 +43,240 @@ function extractCss(text) {
 }
 
 var css = extractCss(src);
-var headSrc;
-try {
-  headSrc = cp.execFileSync('git', ['show', 'HEAD:scripts/inject.js'], {
-    cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024
-  });
-} catch (e) {
-  headSrc = null;
+function fromGit(ref) {
+  try {
+    return cp.execFileSync('git', ['show', ref + ':scripts/inject.js'], {
+      cwd: ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024
+    });
+  } catch (e) { return null; }
 }
-var headCss = headSrc ? extractCss(headSrc) : null;
+var baseSrc = fromGit('e8a8d7a');
+var baseCss = baseSrc ? extractCss(baseSrc) : null;
+function count(str, re) { var m = str.match(re); return m ? m.length : 0; }
 
 // ---------------------------------------------------------------- tokens
-section('tokens');
+section('corporate-trust tokens (light)');
 var lightTokens = [
-  '--wds-ground:#F2F1EC', '--wds-panel:#E9E7DE', '--wds-inset:#E3E0D5',
-  '--wds-ink:#141414', '--wds-ink-2:#625F56', '--wds-rule:var(--wds-ink)',
-  '--wds-rule-soft:#A9A59A', '--wds-signal:#E8540B', '--wds-signal-fill:#E8540B',
-  '--wds-signal-ink:#A83604', '--wds-on-signal:#141414',
-  '--wds-s1:4px', '--wds-s2:8px', '--wds-s3:12px', '--wds-s4:16px',
-  '--wds-rule-w:1px', '--wds-radius:0', '--wds-shadow-hard:4px 4px 0 var(--wds-ink)',
-  '--wds-dur-snap:120ms', '--wds-dur-enter:150ms',
-  '--wds-ease:cubic-bezier(0.4,0,0.2,1)',
-  '--wds-font-mono:"IBM Plex Mono"',
-  '--wds-fs-brand:20px', '--wds-fs-display:clamp(2.6rem,3vw,2.8rem)',
-  '--wds-fs-stat:24px', '--wds-fs-title:14px', '--wds-fs-body:15px',
-  '--wds-fs-row:13px', '--wds-fs-meta:12px', '--wds-fs-label:10px'
+  '--wbx-surface:#FFFFFF', '--wbx-surface-subtle:#F8FAFC', '--wbx-surface-sunken:#F1F5F9',
+  '--wbx-text:#0F1722', '--wbx-text-secondary:#3B4657', '--wbx-text-muted:#5B6777',
+  '--wbx-hairline:#E1E7EF', '--wbx-border-control:#78869A',
+  '--wbx-accent:var(--wb-accent-blue,#4f86ff)', '--wbx-accent-strong:#2E62E6',
+  '--wbx-accent-soft:#EEF3FF', '--wbx-on-accent:#FFFFFF',
+  '--wbx-success:#0E7F4B', '--wbx-danger:#C0362C',
+  '--wbx-s1:4px', '--wbx-s2:8px', '--wbx-s3:12px', '--wbx-s4:16px',
+  '--wbx-s5:20px', '--wbx-s6:24px',
+  '--wbx-r-panel:16px', '--wbx-r-card:12px', '--wbx-r-control:8px', '--wbx-r-pill:999px',
+  '--wbx-hairline-w:1px',
+  '--wbx-shadow-panel:0 12px 40px rgba(15,23,34,0.10)',
+  '--wbx-shadow-popover:0 12px 32px rgba(15,23,34,0.14)',
+  '--wbx-dur-fast:120ms', '--wbx-dur-base:200ms', '--wbx-dur-pop:160ms',
+  '--wbx-ease:cubic-bezier(0.4,0,0.2,1)',
+  '--wbx-ease-enter:cubic-bezier(0.22,1,0.36,1)', '--wbx-shift:6px',
+  '--wbx-fs-panel-title:16px', '--wbx-fs-card-title:14px', '--wbx-fs-body:14px',
+  '--wbx-fs-row:14px', '--wbx-fs-meta:12px', '--wbx-fs-tab:13px',
+  '--wbx-fs-btn:13px', '--wbx-fs-stat:20px', '--wbx-fs-version:12px',
+  '--wbx-font-display:"Avenir Next",Avenir,"Segoe UI Variable Display","Segoe UI",sans-serif',
+  '--wbx-font-body:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif',
+  '--wbx-font-micro:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace'
 ];
 lightTokens.forEach(function (t) { ok(css.indexOf(t) >= 0, 'light token ' + t); });
 
-var darkTokens = [
-  '--wds-ground:#1B1B18', '--wds-panel:#262622', '--wds-inset:#30302B',
-  '--wds-ink:#F2F1EC', '--wds-ink-2:#B3AFA3', '--wds-rule-soft:#8A877E',
-  '--wds-signal:#FF8B3D', '--wds-signal-fill:#FF8B3D',
-  '--wds-signal-ink:#FF8B3D', '--wds-on-signal:#1B1B18'
+section('four theme blocks');
+var themes = [
+  ['dark', '--wbx-surface:#161B22', '--wbx-surface-subtle:#1D2430', '--wbx-surface-sunken:#273140',
+    '--wbx-text:#F2F5F9', '--wbx-text-secondary:#B9C4D4', '--wbx-text-muted:#93A1B5',
+    '--wbx-hairline:#2C3644', '--wbx-border-control:#6E7E94', '--wbx-accent:#7FA6FF',
+    '--wbx-accent-strong:#7FA6FF', '--wbx-accent-soft:#223052', '--wbx-on-accent:#101828',
+    '--wbx-success:#5ED7A0', '--wbx-danger:#FF8A80', '--wbs-primary-rgb:127,166,255'],
+  ['cyber-purple', '--wbx-surface:#191628', '--wbx-surface-subtle:#221D33',
+    '--wbx-surface-sunken:#2C2542', '--wbx-text:#F4F1FF', '--wbx-text-secondary:#C8BEE8',
+    '--wbx-text-muted:#A89CCB', '--wbx-hairline:#332C4A', '--wbx-border-control:#8478B8',
+    '--wbx-accent:#A99BFF', '--wbx-accent-strong:#A99BFF', '--wbx-accent-soft:#2A2346',
+    '--wbx-on-accent:#1A1430', '--wbx-success:#5ED7A0', '--wbx-danger:#FF8A80',
+    '--wbs-primary-rgb:169,155,255'],
+  ['nebula', '--wbx-surface:#121426', '--wbx-surface-subtle:#1B1E38',
+    '--wbx-surface-sunken:#262A4A', '--wbx-text:#F2F4FF', '--wbx-text-secondary:#C4CCF0',
+    '--wbx-text-muted:#9DA8D4', '--wbx-hairline:#262B4A', '--wbx-border-control:#7C8ABF',
+    '--wbx-accent:#8FA8FF', '--wbx-accent-strong:#8FA8FF', '--wbx-accent-soft:#1E2547',
+    '--wbx-on-accent:#0E1124', '--wbx-success:#5ED7A0', '--wbx-danger:#FF8A80',
+    '--wbs-primary-rgb:143,168,255']
 ];
-darkTokens.forEach(function (t) { ok(css.indexOf(t) >= 0, 'dark token ' + t); });
+themes.forEach(function (entry) {
+  var name = entry[0];
+  entry.slice(1).forEach(function (t) { ok(css.indexOf(t) >= 0, name + ' token ' + t); });
+});
+ok(css.indexOf('--wbs-primary-rgb:46,98,230') >= 0, 'light --wbs-primary-rgb derived from #2E62E6');
 
-// 令牌只写在 .wbs-panel / 面板浮层作用域，绝不写 html 根
-ok(!/html\s*\{[^}]*--wds-/.test(css), 'no --wds-* on html root');
-ok(/\.wbs-panel\{--wds-ground:#F2F1EC/.test(css), 'light tokens scoped to .wbs-panel');
-[
-  'html.cb-dark .wbs-panel', 'html[data-theme="dark"] .wbs-panel',
-  'body[data-vscode-theme-name*="dark" i] .wbs-panel',
-  'html[data-wbs-theme-id="dark"] .wbs-panel',
-  'html[data-wbs-theme-id="cyber-purple"] .wbs-panel',
-  'html[data-wbs-theme-id="nebula"] .wbs-panel'
-].forEach(function (sel) { ok(css.indexOf(sel) >= 0, 'dark host ' + sel); });
+// 修正 B / E3 的精确值：控件边界不得回退成旧橙/旧工业灰
+ok(css.indexOf('--wbx-border-control:#78869A') >= 0, 'correction B: light border-control #78869A');
+ok(css.indexOf('--wbx-border-control:#6E7E94') >= 0, 'correction E3: dark border-control #6E7E94');
+ok(css.indexOf('--wbx-border-control:#78869A') >= 0 && css.indexOf('--wbx-border-control:#8492A6') < 0,
+  'no rejected #8492A6 border-control');
+ok(css.indexOf('html[data-wbs-theme-id="cyber-purple"] [data-wbs-panel-overlay]') >= 0, 'cyber overlay scope');
+ok(css.indexOf('html[data-wbs-theme-id="nebula"] .wbs-panel') >= 0, 'nebula panel scope');
+
+// 令牌只写在面板与浮层作用域，绝不写 html 根
+ok(!/html\s*\{[^}]*--wbx-/.test(css), 'no --wbx-* on html root');
+ok(/\.wbs-panel,\[data-wbs-panel-overlay\]\{--wbx-surface:#FFFFFF/.test(css), 'light tokens scoped to panel + overlay');
 
 // ------------------------------------------------------------- remapping
-section('theme remapping');
+section('legacy consumer remapping');
 [
-  '--wb-bg-popover:var(--wds-ground)',
-  '--wb-bg-secondary:var(--wds-panel)',
-  '--wb-bg-tertiary:var(--wds-inset)',
-  '--wb-border-subtle:var(--wds-rule)',
-  '--wb-color-text-primary:var(--wds-ink)',
-  '--wb-color-text-secondary:var(--wds-ink-2)',
-  '--wb-button-primary-bg:var(--wds-signal-fill)',
-  '--wb-button-primary-fg:var(--wds-on-signal)',
-  '--wb-button-primary-bg-hover:var(--wds-signal-fill)',
-  '--wbs-primary:var(--wds-signal-fill)',
-  '--wbs-primary-ink:var(--wds-signal-ink)',
-  '--wbs-btn-primary:var(--wds-signal-fill)',
-  '--wbs-btn-primary-fg:var(--wds-on-signal)',
-  '--wbs-btn-secondary:var(--wds-panel)',
-  '--wbs-btn-secondary-fg:var(--wds-ink)',
-  '--wbs-primary-rgb:232,84,11',
-  '--wbs-primary-rgb:255,139,61'
+  '--wb-bg-popover:var(--wbx-surface)',
+  '--wb-bg-secondary:var(--wbx-surface-subtle)',
+  '--wb-bg-tertiary:var(--wbx-surface-sunken)',
+  '--wb-border-subtle:var(--wbx-hairline)',
+  '--wb-border-default:var(--wbx-hairline)',
+  '--wb-color-text-primary:var(--wbx-text)',
+  '--wb-color-text-secondary:var(--wbx-text-secondary)',
+  '--wb-color-text-tertiary:var(--wbx-text-muted)',
+  '--wb-button-primary-bg:var(--wbx-accent-strong)',
+  '--wb-button-primary-fg:var(--wbx-on-accent)',
+  '--wbs-primary:var(--wbx-accent-strong)',
+  '--wbs-primary-ink:var(--wbx-accent-strong)',
+  '--wbs-primary-soft:var(--wbx-accent-soft)',
+  '--wbs-btn-primary:var(--wbx-accent-strong)',
+  '--wbs-btn-primary-fg:var(--wbx-on-accent)',
+  '--wbs-btn-secondary:var(--wbx-surface)',
+  '--wbs-btn-secondary-fg:var(--wbx-text)',
+  '--wbs-btn-quiet-fg:var(--wbx-text-muted)',
+  '--wbs-btn-radius:var(--wbx-r-control)'
 ].forEach(function (t) { ok(css.indexOf(t) >= 0, 'remap ' + t); });
 
-// 面板外 .wbs-root 的紫 --wbs-primary 必须保持原值
+// 面板外 .wbs-root 官方色声明必须保持原值
 ok(css.indexOf('--wbs-primary:#22c55e') >= 0, 'outside-panel light --wbs-primary untouched');
 ok(css.indexOf('--wbs-primary:#7f77dd') >= 0, 'outside-panel dark --wbs-primary untouched');
-ok(!/(?<![-\w])color:var\(--wbs-primary\)/.test(css), 'no bare color:var(--wbs-primary) in panel CSS');
 
 // ------------------------------------------------------- structure rules
 section('component rules');
-ok(/\.wbs-panel\{position:absolute[^}]*background:var\(--wds-ground\)[^}]*border:var\(--wds-rule-w\) solid var\(--wds-ink\)[^}]*border-radius:var\(--wds-radius\)[^}]*box-shadow:none[^}]*backdrop-filter:none/.test(css),
-  'panel ground / ink border / square / no shadow / no blur');
-ok(/\.wbs-head\{[^}]*border-top:var\(--wds-rule-w\) solid var\(--wds-ink\)[^}]*border-bottom:var\(--wds-rule-w\) solid var\(--wds-ink\)/.test(css), 'head closed by rules');
-ok(/\.wbs-tabs\{[^}]*grid-template-columns:repeat\(5,1fr\)[^}]*gap:var\(--wds-rule-w\)[^}]*background:var\(--wds-rule\)/.test(css), 'tabs 5-col grid with 1px rule gap');
+ok(/\.wbs-panel\{position:absolute[^}]*background:var\(--wbx-surface\);border:var\(--wbx-hairline-w\) solid var\(--wbx-hairline\);border-radius:var\(--wbx-r-panel\);box-shadow:var\(--wbx-shadow-panel\)[^}]*backdrop-filter:none/.test(css),
+  'panel: solid surface / hairline / r16 / soft shadow / no blur');
+ok(/\.wbs-head\{[^}]*padding:var\(--wbx-s4\) calc\(var\(--wbx-s4\) \+ var\(--wbx-s1\)\/2\) var\(--wbx-s3\)[^}]*border-bottom:var\(--wbx-hairline-w\) solid var\(--wbx-hairline\)[^}]*background:var\(--wbx-surface\)/.test(css),
+  'head: 16/18/12 padding + hairline + solid surface');
+ok(/\.wbs-title\{font-family:var\(--wbx-font-display\);font-size:var\(--wbx-fs-panel-title\);line-height:1\.35;font-weight:600;letter-spacing:-\.01em;color:var\(--wbx-text\)/.test(css),
+  'title: 16px/600/1.35 and token color');
+ok(/\.wbs-version-line\{[^}]*font-size:var\(--wbx-fs-version\)[^}]*font-variant-numeric:tabular-nums;font-family:var\(--wbx-font-micro\)/.test(css) &&
+  css.indexOf('.wbs-version-line{') >= 0 && !/\.wbs-version-line\{[^}]*text-transform:uppercase/.test(css),
+  'version line: 12px mono tabular, no uppercase');
+ok(/\.wbs-btn-close\{[^}]*min-width:24px;min-height:24px[^}]*border-radius:var\(--wbx-r-control\)/.test(css) &&
+  /\.wbs-btn-close:hover\{color:var\(--wbx-text\);background:var\(--wbx-surface-sunken\)\}/.test(css),
+  'close button: >=24x24 hot zone, r8, sunken hover');
+ok(/\.wbs-tabs\{[^}]*grid-template-columns:repeat\(5,1fr\)[^}]*gap:var\(--wbx-s1\)[^}]*background:var\(--wbx-surface\)/.test(css),
+  'tabs: 5-col grid, token gap, solid surface');
 ok(css.indexOf('@media(max-width:520px){.wbs-tabs,html[data-wbs-language="en"] .wbs-tabs{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}}') >= 0,
   'tabs <=520px auto-fit preserved');
-ok(/\.wbs-tab\.active\{background:var\(--wds-signal-fill\);color:var\(--wds-on-signal\)/.test(css), 'active tab uses on-signal');
-ok(/\.wbs-root \.wbs-tab\.active[^}]*border-color:var\(--wds-ink\);background:var\(--wbs-btn-primary\);color:var\(--wbs-btn-primary-fg\)/.test(css),
-  'high-specificity active tab override closed');
-ok(/\.wbs-card\.cur\{background:var\(--wds-signal-fill\);color:var\(--wds-on-signal\)[^}]*border-left:3px solid var\(--wds-ink\)/.test(css), 'current account ledger row');
-['.wbs-sess-filters', '.wbs-sess-batchbar', '.wbs-model-batchbar'].forEach(function (sel) {
-  ok(new RegExp(reEscape(sel) + '\\{[^}]*flex-wrap:wrap').test(css), sel + ' keeps wrap');
+ok(/\.wbs-tab\{[^}]*border-radius:var\(--wbx-r-control\)[^}]*color:var\(--wbx-text-muted\)[^}]*font-size:var\(--wbx-fs-tab\);font-weight:500/.test(css),
+  'inactive tab: r8 / muted / 13px-500');
+ok(/\.wbs-body\{overflow-y:auto;padding:10px 10px 6px;flex:1;min-height:0\}/.test(css) &&
+  /\.wbs-body\{padding:var\(--wbx-s3\)\}/.test(css) && css.indexOf('118px') < 0,
+  'body: legacy declaration kept for A11, token padding wins by cascade');
+ok(css.indexOf('.wbs-body:has(>[data-pane="account"].active){max-height:none;overflow:hidden}') >= 0 &&
+  css.indexOf('.wbs-body:has(>[data-pane="spaces"].active){max-height:none;overflow:hidden}') >= 0,
+  'A11 :has() exceptions intact');
+ok(/\.wbs-pcard\{background:var\(--wbx-surface-subtle\);border:var\(--wbx-hairline-w\) solid var\(--wbx-hairline\);border-radius:var\(--wbx-r-card\)[^}]*margin-bottom:var\(--wbx-s2\)\}/.test(css),
+  'pcard: solid subtle + hairline + r12, no shadow/blur');
+ok(/\.wbs-acct-list\{flex:1;min-height:0;overflow-y:auto;padding-right:var\(--wbx-s1\)\}/.test(css) &&
+  css.indexOf('.wbs-acct-list .wbs-card{border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline)}') >= 0,
+  'account list: flex scroll + inter-row hairline');
+[['.wbs-sess-filters', 'flex-wrap:wrap'], ['.wbs-sess-batchbar', 'flex-wrap:wrap'], ['.wbs-model-batchbar', 'flex-wrap:wrap']].forEach(function (p) {
+  ok(new RegExp(p[0] + '\\{[^}]*' + p[1]).test(css), p[0] + ' keeps wrap');
 });
-ok(/\.wbs-space-hero\{[^}]*grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/.test(css), 'space hero 4 cols');
-ok(css.indexOf('@media(max-width:520px){.wbs-space-hero{grid-template-columns:repeat(2,minmax(0,1fr))}}') >= 0, 'space hero 2 cols at <=520px');
-ok(/\.wbs-space-hero strong\{[^}]*font-size:var\(--wds-fs-display\)[^}]*line-height:\.95/.test(css), 'hero strong display size');
-ok(/\.wbs-modal\{width:min\(360px,calc\(100% - 28px\)\)[^}]*border:var\(--wds-rule-w\) solid var\(--wds-ink\)/.test(css), 'modal square + ink border');
-ok(/\.wbs-status-popover\{[^}]*max-width:min\(280px,calc\(100vw - 24px\)\)/.test(css), 'status popover max width');
-ok(/\.wbs-ops-popover\{[^}]*max-width:min\(280px,calc\(100vw - 24px\)\)/.test(css), 'ops popover max width');
+ok(/\.wbs-modal\{width:min\(360px,calc\(100% - 28px\)\)[^}]*max-height:calc\(100% - 76px\)[^}]*background:var\(--wbx-surface\);border:var\(--wbx-hairline-w\) solid var\(--wbx-hairline\);border-radius:var\(--wbx-r-modal\)[^}]*box-shadow:var\(--wbx-shadow-popover\)/.test(css),
+  'modal: r14 / hairline / popover shadow / internal scroll');
+ok(/\.wbs-status-popover\{[^}]*border:var\(--wbx-hairline-w\) solid var\(--wbx-hairline\);border-radius:var\(--wbx-r-card\);background:var\(--wbx-surface\)[^}]*box-shadow:var\(--wbx-shadow-popover\)/.test(css),
+  'status popover: solid surface + hairline + r12');
+ok(/\.wbs-ops-popover\{[^}]*background:var\(--wbx-surface\)[^}]*border:var\(--wbx-hairline-w\) solid var\(--wbx-hairline\);border-radius:var\(--wbx-r-card\);box-shadow:var\(--wbx-shadow-popover\)/.test(css),
+  'ops popover: solid surface + hairline + r12');
+ok(/\.wbs-empty\{[^}]*color:var\(--wbx-text-muted\);padding:28px 12px;font-size:var\(--wbx-fs-body\);line-height:1\.6;border:0;background:transparent\}/.test(css),
+  'empty: centered muted / 28px 12px / no ink dashed frame');
+ok(css.indexOf('.wbs-empty button,.wbs-auto-empty button,.wbs-space-empty button{min-height:var(--wbx-btn-h)}') >= 0 &&
+  css.indexOf('.wbs-empty button,.wbs-auto-empty button,.wbs-space-empty button{min-height:var(--wbx-touch)}') >= 0,
+  'empty next-action button >=28px, >=44px at 340px');
 
-// ------------------------------------------------------- signal on-guard
-section('contrast guards');
-ok(/\.wbs-panel :is\(\.wbs-tab\.active,\.wbs-card\.cur,[^}]*\)\{border:var\(--wds-rule-w\) solid var\(--wds-ink\);box-shadow:none\}/.test(css),
-  'every signal-fill control carries ink border');
-ok(css.indexOf('.wbs-panel .wbs-credit-segment{--wbs-credit-theme-color:var(--wds-ink)') >= 0, 'credit base uses ink');
-ok(css.indexOf('[style*="--wbs-credit-alpha:1.00000"]{--wbs-credit-theme-color:var(--wds-signal)') >= 0, '<=7d credit bucket uses signal');
+// ------------------------------------------------------- selected cues
+section('selected-state four cues');
+ok(/\.wbs-tab\.active\{border-color:var\(--wbx-accent-strong\);background:var\(--wbx-accent-soft\);box-shadow:inset 3px 0 0 var\(--wbx-accent-strong\);color:var\(--wbx-accent-strong\);font-weight:600\}/.test(css),
+  'active tab: soft bg + strong border + inset bar + strong text + 600');
+ok(/\.wbs-card\.cur\{background:var\(--wbx-accent-soft\);border-color:var\(--wbx-accent-strong\);box-shadow:inset 3px 0 0 var\(--wbx-accent-strong\);color:var\(--wbx-text\)\}/.test(css) &&
+  /\.wbs-card\.cur \.wbs-name\{font-weight:600;color:var\(--wbx-accent-strong\)\}/.test(css),
+  'current card: soft bg + strong border + inset bar + strong name');
+ok(/\.wbs-panel \.wbs-tab\.active,\.wbs-panel \.wbs-sess-seg-btn\.active,\.wbs-panel \.wbs-model-tab\.active\{border-color:var\(--wbx-accent-strong\);background:var\(--wbx-accent-soft\)/.test(css),
+  'deep active rule closed with four cues');
+ok(css.indexOf('.wbs-root .wbs-tab.active,.wbs-root .wbs-sess-seg-btn.active,.wbs-root .wbs-model-tab.active{border-color:transparent') < 0,
+  'old deep solid-blue active rule removed');
+
+// ------------------------------------------------------- contrast guards
+section('accent / hairline discipline');
+ok(css.indexOf('color:var(--wbx-accent)') < 0, 'raw --wbx-accent never carries text');
+ok(!/border:[^;]*var\(--wbx-hairline\)[^;]*(button|input|select)/i.test(css),
+  'hairline is not a control border');
+ok(css.indexOf('outline:2px solid var(--wbx-accent-strong);outline-offset:2px') >= 0,
+  'focus ring uses accent-strong');
+ok(css.indexOf('outline:2px solid var(--wbx-hairline)') < 0, 'hairline never used as focus ring');
+ok(css.indexOf('border:var(--wbx-hairline-w) solid var(--wbx-border-control)') >= 0,
+  'control border uses border-control token');
+ok(/\.wbs-badge\.success,\.wbs-sess-done[^}]*color:var\(--wbx-success\)/.test(css) &&
+  /\.wbs-badge\.danger[^}]*color:var\(--wbx-danger\)/.test(css),
+  'status colors are text-only on neutral pill');
+ok(!/background:var\(--wbx-danger\)/.test(css) && !/background:var\(--wbx-success\)/.test(css),
+  'no solid red/green fills');
 
 // ------------------------------------------------------------ tail rules
-section('tail rules (must be at end of CSS array)');
-var tail = css.slice(-4200);
-ok(tail.indexOf('.wbs-panel :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid var(--wds-ink);outline-offset:2px;border-radius:var(--wds-radius)}') >= 0,
-  'ink focus ring appended at tail');
-ok(tail.indexOf('@media(prefers-reduced-motion:reduce){.wbs-panel{--wds-dur-snap:.01ms;--wds-dur-enter:.01ms;--wds-shadow-hard:none}}') >= 0,
-  'reduced-motion appended at tail');
-ok(tail.indexOf('@media(max-width:400px){.wbs-tab svg{display:none}') >= 0, '340px tab rule appended at tail');
-ok(tail.indexOf('html[data-wbs-theme-id="nebula"] .wbs-panel') >= 0, 'nebula glass override appended at tail');
+section('tail rules');
+var tail = css.slice(-7000);
+ok(tail.indexOf('.wbs-panel :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:2px}') >= 0,
+  'strong focus ring appended at tail');
+ok(tail.indexOf('@media(prefers-reduced-motion:reduce){.wbs-panel{--wbx-dur-fast:.01ms;--wbx-dur-base:.01ms;--wbx-dur-pop:.01ms;--wbx-shift:0px}}') >= 0,
+  'reduced-motion token block appended at tail');
+ok(tail.indexOf('@media(max-width:340px){.wbs-tab span{white-space:normal;line-height:1.3}') >= 0,
+  '340px tab rule appended at tail');
+ok(tail.indexOf('min-height:var(--wbx-touch)') >= 0, '340px touch target >=44px');
+ok(tail.indexOf('.wbs-panel :is(.wbs-ops-popover,.wbs-modal){animation:none;transform:translateY(0);transition:opacity var(--wbx-dur-pop) var(--wbx-ease-enter)') >= 0 &&
+  tail.indexOf('@starting-style{.wbs-panel :is(.wbs-ops-popover,.wbs-modal){opacity:0;transform:translateY(var(--wbx-shift))}}') >= 0,
+  'popover one-shot entrance via opacity + translateY(--wbx-shift)');
 
 // ------------------------------------------------------ no new forbidden
+section('industrial residue must be zero');
+ok(css.indexOf('--wds-') < 0 && src.indexOf('wds-') < 0, '--wds- / wds- zero hits');
+['#F2F1EC', '#E9E7DE', '#E3E0D5', '#1B1B18', '#262622', '#30302B', '#141414', '#625F56',
+  '#A9A59A', '#E8540B', '#FF8B3D', '#A83604', 'Archivo', 'Arial Narrow', 'IBM Plex Mono',
+  '--wds-font-ui', '4px 4px 0'].forEach(function (token) {
+  ok(src.indexOf(token) < 0, 'industrial token removed: ' + token);
+});
+ok(css.indexOf('@media(max-width:400px){.wbs-tab') < 0, 'old industrial 400px tab patch removed');
+ok(css.indexOf('.wbs-tab{white-space:normal;text-overflow:clip;min-height:40px}') >= 0, '340px tab wraps with 40px min-height');
+ok(!/\.wbs-panel\{[^}]*border-radius:0/.test(css) && !/\.wbs-pcard\{[^}]*border-radius:0/.test(css),
+  'no square panel / pcard');
+ok(!/\.wbs-panel :is\([^}]*border:var\(--wds/.test(css), 'no industrial hard-border override');
+
 section('no new gradients / blur / !important / keyframes');
-function count(str, re) { var m = str.match(re); return m ? m.length : 0; }
-function cmpCount(name, re, allowDecrease) {
-  if (!headCss) { ok(true, name + ' (HEAD unavailable, skipped)'); return; }
-  var now = count(css, re), before = count(headCss, re);
-  ok(now === before || (allowDecrease && now < before), name, 'HEAD=' + before + ' NOW=' + now);
+if (!baseCss) { ok(true, 'baseline unavailable, comparison skipped'); }
+else {
+  ['!important', 'gradient\\(', '@keyframes', 'backdrop-filter:\\s*blur', '-webkit-backdrop-filter:\\s*blur'].forEach(function (re) {
+    var now = count(css, new RegExp(re, 'g'));
+    var before = count(baseCss, new RegExp(re, 'g'));
+    ok(now <= before, 'no new ' + re, 'BASE=' + before + ' NOW=' + now);
+  });
 }
-cmpCount('!important', /!important/g, false);
-cmpCount('gradient(', /gradient\(/g, false);
-cmpCount('@keyframes', /@keyframes/g, false);
-cmpCount('backdrop-filter:blur', /backdrop-filter:\s*blur/g, true);
-cmpCount('-webkit-backdrop-filter:blur', /-webkit-backdrop-filter:\s*blur/g, true);
+ok(!/!important/.test(css.slice(css.lastIndexOf('--wbx-surface:#FFFFFF'))), 'no !important in corporate-trust block');
 
 // -------------------------------------------------------- aria exceptions
-section('three authorized aria exceptions');
+section('three authorized aria exceptions + A15');
 ok(/<button class="wbs-btn-close"[^>]*aria-label="关闭面板"/.test(src), 'close button aria-label present');
 ok(src.indexOf("'关闭面板': 'Close panel',") >= 0, 'close panel label in i18n dictionary');
-// nine tab SVGs, all aria-hidden (3362 already had it before Phase 3)
 var tabRegion = src.slice(src.indexOf('<div class="wbs-tabs">'), src.indexOf('<div class="wbs-body">'));
 var tabButtons = (tabRegion.match(/<button class="wbs-tab/g) || []).length;
 var tabHidden = (tabRegion.match(/<svg[^>]*aria-hidden="true"/g) || []).length;
 var tabSvg = (tabRegion.match(/<svg /g) || []).length;
 ok(tabButtons === 9, 'nine tab buttons', 'got ' + tabButtons);
 ok(tabSvg === 9 && tabHidden === 9, 'all nine decorative tab SVGs aria-hidden', 'svg=' + tabSvg + ' hidden=' + tabHidden);
-// cost fold aria-label sync + i18n (A15 already cleared; assert it stays)
 ok(src.indexOf("toggleBtn.setAttribute('aria-label', collapsed ? '展开成本详情' : '折叠成本详情');") >= 0,
   'cost toggle aria-label follows collapse state');
 ok(src.indexOf('applyI18n(toggleBtn);') >= 0, 'cost toggle aria-label goes through i18n');
 ok(src.indexOf("head.setAttribute('aria-expanded', collapsed ? 'false' : 'true');") >= 0,
   'setupFoldCard keeps aria-expanded in sync');
 ok(src.indexOf("'折叠成本详情': 'Collapse cost details',") >= 0 &&
-   src.indexOf("'展开成本详情': 'Expand cost details',") >= 0, 'cost labels in i18n dictionary');
+  src.indexOf("'展开成本详情': 'Expand cost details',") >= 0, 'cost labels in i18n dictionary');
 
 // ------------------------------------------------------- DOM invariants
 section('DOM invariants');
@@ -198,29 +285,19 @@ ok((src.match(/data-pane="/g) || []).length >= 9, 'data-pane attributes intact')
 ok(src.indexOf('id="wbs-cost-toggle"') >= 0 && src.indexOf('id="wbs-cost-body"') >= 0, 'cost card DOM intact');
 ok(src.indexOf('data-act="close"') >= 0, 'close action binding intact');
 ok(src.indexOf('.wbs-panel.show{display:flex}') >= 0, 'panel show rule intact');
-ok(src.indexOf('].join(\'\');') >= 0, 'CSS array join intact');
-// no event-logic markers were touched: these must still be present
-['pollSessionExport', 'is-loading', 'applyI18n', 'setupFoldCard'].forEach(function (k) {
+ok(src.indexOf("].join('');") >= 0, 'CSS array join intact');
+['pollSessionExport', 'is-loading', 'applyI18n', 'setupFoldCard', 'creditOpacity', 'data-wbs-panel-overlay'].forEach(function (k) {
   ok(src.indexOf(k) >= 0, 'behaviour marker ' + k + ' intact');
 });
-
-// ------------------------------------------------ stale-regression compat
-section('legacy declarations kept for older suites (overridden at tail)');
-ok(css.indexOf('.wbs-body{overflow-y:auto;padding:10px 10px 6px;flex:1;min-height:0}') >= 0 &&
-   css.indexOf('.wbs-body{padding:var(--wds-s2)}') >= 0,
-  'legacy .wbs-body kept; 8px token override wins by cascade');
-ok(/\.wbs-mini-btn,\.wbs-sess-bbtn,\.wbs-model-action,\.wbs-dshops-btn,\.wbs-modal-btn\{border:1px solid transparent;background:var\(--wbs-btn-secondary\)/.test(css) &&
-   /\.wbs-panel :is\(\.wbs-mini-btn,[^}]*border:var\(--wds-rule-w\) solid var\(--wds-ink\)/.test(css),
-  'legacy secondary button kept; ink border wins by cascade');
+ok(!/\stabindex="[1-9]"/.test(src), 'no positive tabindex introduced');
 
 // ------------------------------------------------------------- line endings
 section('file integrity');
 var raw = rawBuf.toString('binary');
 var lf = (raw.match(/\n/g) || []).length;
 var crlf = (raw.match(/\r\n/g) || []).length;
-ok(lf === crlf, 'pure CRLF line endings', 'LF=' + lf + ' CRLF=' + crlf);
-
-function reEscape(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+ok(lf === crlf && lf > 0, 'pure CRLF line endings', 'LF=' + lf + ' CRLF=' + crlf);
+ok(rawBuf.toString('utf8').indexOf('\r\r') < 0, 'no doubled CR');
 
 console.log('\npanel-visual-refactor: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
