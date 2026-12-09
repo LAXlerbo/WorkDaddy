@@ -405,6 +405,20 @@ ok(css.indexOf('.wbs-growth-task-action.is-auto{border-color:var(--wbx-accent-st
   'growth auto task override');
 ok(css.indexOf('.wbs-sess-done{margin-left:auto;border-color:var(--wbx-accent-strong);background:var(--wbx-accent-strong);color:var(--wbx-on-accent)}') >= 0,
   'sess-done hardcoded ink removed');
+ok(css.indexOf('.wbs-status-popover.is-rate-limit-summary{width:min(420px,calc(100vw - 16px));max-width:calc(100vw - 16px);overflow-x:hidden}') >= 0,
+  'rate-limit summary popover uses readable width without horizontal scroll');
+ok(css.indexOf('.wbs-model-rate-limit-summary-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.6fr);align-items:start;gap:4px 8px') >= 0,
+  'rate-limit summary row gives model/label/reset real columns');
+ok(css.indexOf('.wbs-model-rate-limit-summary-row .wbs-model-rate-limit-model{text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}') >= 0,
+  'rate-limit model name ellipsis instead of overlapping next column');
+ok(css.indexOf('.wbs-model-rate-limit-summary-row .wbs-model-rate-limit-reset{text-align:right;white-space:normal}') >= 0,
+  'rate-limit reset time wraps instead of overlapping label');
+ok(css.indexOf('.wbs-model-rate-limit-detail{grid-template-columns:8px auto minmax(0,1fr) auto minmax(0,auto);gap:7px}') >= 0,
+  'single-account rate-limit detail keeps reset column shrinkable');
+ok(css.indexOf('.wbs-model-rate-limit-detail .wbs-model-rate-limit-model{text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis}') >= 0,
+  'single-account model name ellipsis');
+ok(css.indexOf('.wbs-model-rate-limit-detail .wbs-model-rate-limit-reset{text-align:right;white-space:normal;overflow-wrap:anywhere}') >= 0,
+  'single-account reset time wraps');
 [
   ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg){background:var(--wbx-surface-sunken)',
   ':is(#wbs-sess-range-seg,#wbs-sess-size-seg) .wbs-sess-seg-btn{flex:1;min-width:0',
