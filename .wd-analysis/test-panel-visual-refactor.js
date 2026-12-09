@@ -407,11 +407,17 @@ ok(css.indexOf('.wbs-sess-done{margin-left:auto;border-color:var(--wbx-accent-st
   'sess-done hardcoded ink removed');
 [
   ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg){background:var(--wbx-surface-sunken)',
-  ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn{flex:1;min-width:0',
+  ':is(#wbs-sess-range-seg,#wbs-sess-size-seg) .wbs-sess-seg-btn{flex:1;min-width:0',
+  '.wbs-lang-seg .wbs-sess-seg-btn{flex:0 0 auto;min-width:76px;padding:var(--wbx-s2) var(--wbx-s3)',
   ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn:not(.active):hover{background:var(--wbx-surface-subtle)',
   ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn.active{border-color:transparent;background:var(--wbx-accent-strong);color:var(--wbx-on-accent);font-weight:600;box-shadow:var(--wbx-shadow-pill)}',
-  '@media(max-width:520px){:is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn{padding:var(--wbx-s1) 0;white-space:normal;line-height:1.25}}'
+  '@media(max-width:520px){:is(#wbs-sess-range-seg,#wbs-sess-size-seg) .wbs-sess-seg-btn{padding:var(--wbx-s1) 0;white-space:normal;line-height:1.25}}',
+  '@media(max-width:520px){.wbs-lang-seg .wbs-sess-seg-btn{min-width:72px;padding:var(--wbx-s1) var(--wbx-s2);white-space:nowrap}}'
 ].forEach(function (t) { ok(css.indexOf(t) >= 0, 'segment slider rule ' + t.slice(0, 58)); });
+ok(css.indexOf('.wbs-lang-seg{flex:0 0 auto;width:max-content;max-width:100%;min-width:max-content;margin-bottom:0}') >= 0,
+  'language segment sized to content, no equal 50/50 split');
+ok(css.indexOf('.wbs-failover-card{margin:8px 0 var(--wbx-s2)}') >= 0,
+  'failover card keeps bottom gap before account list');
 var panelCssStart = css.indexOf('html[data-wbs-language="en"] .wbs-panel{width:min(880px,94vw)}');
 ok(panelCssStart > 0, 'panel CSS start marker found');
 var panelCss = panelCssStart > 0 ? css.slice(panelCssStart) : css;

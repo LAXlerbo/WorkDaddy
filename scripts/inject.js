@@ -22130,7 +22130,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // 语言切换 Segmented：复用主题/会话页的分段外观（theme-seg 容器 + sess-seg-btn 按钮）
     '.wbs-language-card .wbs-settings-row{justify-content:space-between}',
     '.wbs-language-card .wbs-pcard-title{margin-bottom:0}',
-    '.wbs-lang-seg{flex:0 0 auto;width:auto;margin-bottom:0}',
+    '.wbs-lang-seg{flex:0 0 auto;width:max-content;max-width:100%;min-width:max-content;margin-bottom:0}',
     '.wbs-lang-seg .wbs-sess-seg-btn{padding:var(--wbx-s2) var(--wbx-s1)}',
     '.wbs-head{display:flex;align-items:center;justify-content:space-between;padding:var(--wbx-s4) calc(var(--wbx-s4) + var(--wbx-s1)/2) var(--wbx-s3);border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline);background:var(--wbx-surface);color:var(--wbx-text)}',
     '.wbs-head-left{display:flex;align-items:center;gap:9px;min-width:0}',
@@ -23162,7 +23162,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-ca-fix:disabled{opacity:.55;cursor:wait}',
     '.wbs-ca-fix:focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:2px}',
     '.wbs-ca-handoff{margin-left:auto}',
-    '.wbs-failover-card{margin:8px 0 0}',
+    // 折叠卡与账号列表必须留白；旧值 margin-bottom:0 会让绿色当前账号卡紧贴折叠卡下沿
+    '.wbs-failover-card{margin:8px 0 var(--wbx-s2)}',
     '.wbs-failover-head{display:flex;align-items:center;gap:8px}',
     '.wbs-failover-title{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f)}',
     '.wbs-failover-summary{margin-left:auto;font-size:11px;color:var(--wb-icon-tertiary,#999);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
@@ -23557,10 +23558,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-growth-task-action.is-auto{border-color:var(--wbx-accent-strong);background:var(--wbx-surface);color:var(--wbx-accent-strong)}',
     // 分组控件滑块：容器做轨道、按钮做滑块；(1,1,0) 天然避开 tab/model-tab
     ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg){background:var(--wbx-surface-sunken);border-radius:10px;padding:3px;gap:3px}',
-    ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn{flex:1;min-width:0;padding:var(--wbx-s2) var(--wbx-s1);border-color:transparent;border-radius:var(--wbx-r-control);background:transparent;color:var(--wbx-text-secondary);font-size:var(--wbx-fs-meta);font-weight:600;line-height:1.35;box-shadow:none}',
+    ':is(#wbs-sess-range-seg,#wbs-sess-size-seg) .wbs-sess-seg-btn{flex:1;min-width:0;padding:var(--wbx-s2) var(--wbx-s1);border-color:transparent;border-radius:var(--wbx-r-control);background:transparent;color:var(--wbx-text-secondary);font-size:var(--wbx-fs-meta);font-weight:600;line-height:1.35;box-shadow:none}',
+    // 语言分段：中文/English 文本宽度不同，不能 50/50 等分；按内容定宽 + 充足内边距，避免 English 被裁字
+    '.wbs-lang-seg .wbs-sess-seg-btn{flex:0 0 auto;min-width:76px;padding:var(--wbx-s2) var(--wbx-s3);border-color:transparent;border-radius:var(--wbx-r-control);background:transparent;color:var(--wbx-text-secondary);font-size:var(--wbx-fs-meta);font-weight:600;line-height:1.35;white-space:nowrap;box-shadow:none}',
     ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn:not(.active):hover{background:var(--wbx-surface-subtle);color:var(--wbx-text)}',
     ':is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn.active{border-color:transparent;background:var(--wbx-accent-strong);color:var(--wbx-on-accent);font-weight:600;box-shadow:var(--wbx-shadow-pill)}',
-    '@media(max-width:520px){:is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn{padding:var(--wbx-s1) 0;white-space:normal;line-height:1.25}}',
+    '@media(max-width:520px){:is(#wbs-sess-range-seg,#wbs-sess-size-seg) .wbs-sess-seg-btn{padding:var(--wbx-s1) 0;white-space:normal;line-height:1.25}}',
+    '@media(max-width:520px){.wbs-lang-seg .wbs-sess-seg-btn{min-width:72px;padding:var(--wbx-s1) var(--wbx-s2);white-space:nowrap}}',
     '.wbs-panel :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:2px}',
     '.wbs-panel :is(.wbs-ops-popover,.wbs-modal){animation:none;transform:translateY(0);transition:opacity var(--wbx-dur-pop) var(--wbx-ease-enter),transform var(--wbx-dur-pop) var(--wbx-ease-enter)}',
     '@starting-style{.wbs-panel :is(.wbs-ops-popover,.wbs-modal){opacity:0;transform:translateY(var(--wbx-shift))}}',
