@@ -247,8 +247,8 @@ ok(/html\[data-wbs-language="en"\] \.wbs-panel\{width:min\(880px,94vw\)\}/.test(
 // body 高度交给 flex，不再硬编码 calc(650px - 170px)——改面板尺寸只动一处。
 ok(!/\.wbs-body\{[^}]*height:calc\(650px - 170px\)/.test(INJECT_SRC),
   'D17 .wbs-body 不再硬编码 height:calc(650px - 170px)（高度交给 flex:1）');
-ok(/\.wbs-body\{overflow-y:auto;padding:10px 10px 6px;flex:1;min-height:0\}/.test(INJECT_SRC),
-  'D18 .wbs-body 由 flex:1 + min-height:0 占满剩余空间');
+ok(/\.wbs-body\{overflow-y:auto;padding:var\(--wbx-s3\) var\(--wbx-s3\) var\(--wbx-s2\);flex:1;min-height:0\}/.test(INJECT_SRC),
+  'D18 .wbs-body 由 flex:1 + min-height:0 占满剩余空间（token padding）');
 // lockPanelHeight 不写死 maxHeight，否则盖掉 CSS 的 calc(100vh - 110px)，矮窗口顶出屏幕。
 ok(!/panel\.style\.maxHeight\s*=\s*'650px'/.test(INJECT_SRC),
   'D19 lockPanelHeight 不再写死 maxHeight=650px（保留响应式上限）');

@@ -223,8 +223,8 @@ console.log('[E] A6–A15 P2 改动');
     SRC.includes('@media(max-width:520px){.wbs-tabs,html[data-wbs-language="en"] .wbs-tabs{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}}'),
     'A10 宽屏仍固定 5 列，窄屏/英文自适应避免 ellipsis');
   ok(!/\.wbs-body\{[^}]*max-height:calc\(min\(78vh/.test(SRC) &&
-    /\.wbs-body\{overflow-y:auto;padding:10px 10px 6px;flex:1;min-height:0\}/.test(SRC),
-    'A11 body 去掉 118px 魔法数，交给 flex 计算');
+    /\.wbs-body\{overflow-y:auto;padding:var\(--wbx-s3\) var\(--wbx-s3\) var\(--wbx-s2\);flex:1;min-height:0\}/.test(SRC),
+    'A11 body 去掉 118px 魔法数，交给 flex 计算（token padding）');
   ok(SRC.includes("btn.disabled = true; btn.classList.add('is-loading')") &&
     SRC.includes("btn.disabled = false; btn.classList.remove('is-loading')") &&
     /\.wbs-cost-copy\.is-loading,\.wbs-cost-refresh\.is-loading\{/.test(SRC),

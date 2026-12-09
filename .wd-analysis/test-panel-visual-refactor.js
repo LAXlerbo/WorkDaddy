@@ -143,9 +143,9 @@ section('legacy consumer remapping');
   '--wbs-btn-radius:var(--wbx-r-control)'
 ].forEach(function (t) { ok(css.indexOf(t) >= 0, 'remap ' + t); });
 
-// 面板外 .wbs-root 官方色声明必须保持原值
-ok(css.indexOf('--wbs-primary:#22c55e') >= 0, 'outside-panel light --wbs-primary untouched');
-ok(css.indexOf('--wbs-primary:#7f77dd') >= 0, 'outside-panel dark --wbs-primary untouched');
+// 面板外 .wbs-root / 持久浮层主题色统一为品牌绿，紫色残留必须清零
+ok(count(css, /--wbs-primary:#22c55e/g) === 2, 'light + dark --wbs-primary both brand green', 'hits=' + count(css, /--wbs-primary:#22c55e/g));
+ok(css.indexOf('#7f77dd') < 0, 'no purple #7f77dd residue anywhere');
 
 // ----------------------------------------------------- contrast matrix
 section('contrast matrix: 16 border pairs + muted x4 per theme');
@@ -241,9 +241,9 @@ ok(css.indexOf('@media(max-width:520px){.wbs-tabs,html[data-wbs-language="en"] .
   'tabs <=520px auto-fit preserved');
 ok(/\.wbs-tab\{[^}]*border-radius:var\(--wbx-r-control\)[^}]*color:var\(--wbx-text-muted\)[^}]*font-size:var\(--wbx-fs-tab\);font-weight:500/.test(css),
   'inactive tab: r8 / muted / 13px-500');
-ok(/\.wbs-body\{overflow-y:auto;padding:10px 10px 6px;flex:1;min-height:0\}/.test(css) &&
-  /\.wbs-body\{padding:var\(--wbx-s3\)\}/.test(css) && css.indexOf('118px') < 0,
-  'body: legacy declaration kept for A11, token padding wins by cascade');
+ok(/\.wbs-body\{overflow-y:auto;padding:var\(--wbx-s3\) var\(--wbx-s3\) var\(--wbx-s2\);flex:1;min-height:0\}/.test(css) &&
+  css.indexOf('padding:10px 10px 6px') < 0 && css.indexOf('118px') < 0,
+  'body: single token padding, legacy declaration removed');
 ok(css.indexOf('.wbs-body:has(>[data-pane="account"].active){max-height:none;overflow:hidden}') >= 0 &&
   css.indexOf('.wbs-body:has(>[data-pane="spaces"].active){max-height:none;overflow:hidden}') >= 0,
   'A11 :has() exceptions intact');
@@ -413,8 +413,8 @@ ok(css.indexOf('.wbs-model-rate-limit-summary-row .wbs-model-rate-limit-model{te
   'rate-limit model name ellipsis instead of overlapping next column');
 ok(css.indexOf('.wbs-model-rate-limit-summary-row .wbs-model-rate-limit-reset{text-align:right;white-space:normal}') >= 0,
   'rate-limit reset time wraps instead of overlapping label');
-ok(css.indexOf('.wbs-model-rate-limit-detail{grid-template-columns:8px auto minmax(0,1fr) auto minmax(0,auto);gap:7px}') >= 0,
-  'single-account rate-limit detail keeps reset column shrinkable');
+ok(css.indexOf('.wbs-model-rate-limit-detail{grid-template-columns:8px minmax(0,auto) minmax(0,1fr) minmax(0,auto) minmax(0,auto);gap:7px}') >= 0,
+  'single-account rate-limit detail keeps every column shrinkable');
 ok(css.indexOf('.wbs-model-rate-limit-detail .wbs-model-rate-limit-model{text-align:left;min-width:0;overflow:hidden;text-overflow:ellipsis}') >= 0,
   'single-account model name ellipsis');
 ok(css.indexOf('.wbs-model-rate-limit-detail .wbs-model-rate-limit-reset{text-align:right;white-space:normal;overflow-wrap:anywhere}') >= 0,
@@ -436,19 +436,16 @@ var panelCssStart = css.indexOf('html[data-wbs-language="en"] .wbs-panel{width:m
 ok(panelCssStart > 0, 'panel CSS start marker found');
 var panelCss = panelCssStart > 0 ? css.slice(panelCssStart) : css;
 // 作用域护栏：令牌 --wbx-* 只定义在 .wbs-panel / [data-wbs-panel-overlay]。
-// 下列 2 个选择器的宿主挂到 .wbs-root / body（无令牌作用域），改 --wbx-* 会解析失败导致边框/焦点环消失，
-// 故保留原 --wb-accent-blue 字面并列入白名单；其余面板作用域内的选择器零蓝色残留。
-// 账号排序弹窗经 panel.appendChild(mask) 挂在 .wbs-panel 内（令牌有效），已改回绿、不在此白名单。
-var scopeWhitelist = [
-  'background:var(--wb-accent-blue,var(--wb-button-primary-bg,#1f1f1f));transition:width .2s ease}', // 会话进度条：切号浮层挂 .wbs-root
-  '.wbs-pie-other>summary:focus-visible{outline:2px solid var(--wb-accent-blue);outline-offset:-2px}' // 饼图：用量弹窗挂 body
-];
-var panelCssScoped = panelCss;
-scopeWhitelist.forEach(function (s) {
-  ok(panelCss.indexOf(s) >= 0, 'scope whitelist kept: ' + s.slice(0, 46));
-  panelCssScoped = panelCssScoped.split(s).join('');
-});
-ok(panelCssScoped.indexOf('--wb-accent-blue') < 0, 'no --wb-accent-blue in panel scope (body/root popovers whitelisted)', 'hits=' + count(panelCssScoped, /--wb-accent-blue/g));
+// 原 2 处无令牌作用域的蓝色字面已消除：
+//  - 会话进度条改用 --wbs-primary（定义在 .wbs-root / 各持久浮层，均为品牌绿）
+//  - 饼图焦点环改用 --wbx-accent-strong 并带 --wbs-primary 绿 fallback
+// 用量/切号等浮层统一走 mountPersistentOverlay 挂 data-wbs-panel-overlay，令牌有效。
+// 因此 --wb-accent-blue 全库零残留，无需白名单。
+ok(panelCss.indexOf('--wb-accent-blue') < 0, 'no --wb-accent-blue in panel scope', 'hits=' + count(panelCss, /--wb-accent-blue/g));
+ok(css.indexOf('background:var(--wbs-primary,var(--wb-button-primary-bg,#1f1f1f));transition:width .2s ease}') >= 0,
+  'session copy progress uses brand-green --wbs-primary');
+ok(css.indexOf('.wbs-pie-other>summary:focus-visible{outline:2px solid var(--wbx-accent-strong,var(--wbs-primary,#22c55e));outline-offset:-2px}') >= 0,
+  'pie summary focus ring uses green token with green fallback');
 // 仍在 .wbs-panel 作用域内的 6 处必须保持绿
 [
   '.wbs-gw-mctx:focus-visible{outline:2px solid var(--wbx-accent-strong)',
@@ -458,7 +455,7 @@ ok(panelCssScoped.indexOf('--wb-accent-blue') < 0, 'no --wb-accent-blue in panel
   '.wbs-avatar-option input:focus-visible+img{outline:2px solid var(--wbx-accent-strong)',
   '.wbs-account-order-row.drop-target{border-color:var(--wbx-accent-strong);background:var(--wb-bg-hover)}'
 ].forEach(function (s) { ok(panelCss.indexOf(s) >= 0, 'in-scope selector stays green: ' + s.slice(0, 44)); });
-ok(count(css, /--wb-accent-blue/g) === 5 + 2, 'only 5 outside-panel + 2 whitelisted --wb-accent-blue remain', 'hits=' + count(css, /--wb-accent-blue/g));
+ok(count(css, /--wb-accent-blue/g) === 0, 'zero --wb-accent-blue remains (all surfaces brand green)', 'hits=' + count(css, /--wb-accent-blue/g));
 ok(count(src, /data-sess-reset-filters/g) === 2, 'reset-filter attr only at render + handler', 'got ' + count(src, /data-sess-reset-filters/g));
 ok(src.indexOf("if (sessionsState.uid !== undefined || sessionsState.range !== 'all' || sessionsState.minBytes > 0) {") >= 0,
   'empty-state filter branch');
