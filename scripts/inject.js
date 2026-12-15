@@ -1240,6 +1240,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     "循环账号静默签到": "Check in across accounts without switching",
     "使用各账号 token 签到，不切换当前账号；跳过今日已签到账号。每小时、客户端加载和打开面板时检查。": "Check in using each account's token without switching accounts. Skip accounts already checked in today. Check hourly, when the client loads, and when the panel opens.",
     "该账号签到未成功，请检查登录状态或签到活动": "Check-in failed for this account. Check its login status and check-in availability.",
+    "循环账号自动补连续登录": "Keep daily streaks across accounts",
+    "用各账号 token 查今日活跃，未活跃才发一句「你好」的最小云端会话（默认 deepseek-r1），不切换当前账号；当天已活跃则零请求。每小时、客户端加载和打开面板时检查，一天最多一次。会消耗少量积分。": "Check today activity with each account token and send one minimal cloud conversation (\"hi\", deepseek-r1 by default) only when inactive. No account switch; already-active accounts issue zero requests. Checks hourly, on client load and on panel open, at most once a day. Uses a few credits.",
     "识别到 Buddy 加油站弹窗，已关闭": "Buddy Fuel Station popup detected and closed.",
     "已关闭相关玩法推荐，今日不再展示": "Related playbook recommendations dismissed for today.",
     "已关闭「做任务赢积分好礼」入口": "Tasks-for-credits promotion closed.",
@@ -2042,6 +2044,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     return !!task && (task.builtinManaged === true || [
       'buddy-fuel-station-close-on-account-switch',
       'daily-account-checkin',
+      'daily-account-activate',
       'keep-accounts-active-1-plus-1',
       'mu0mg334-rate-limit-auto-switch'
     ].indexOf(task.id) >= 0);
@@ -2065,6 +2068,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         ],
         "description": [
           "使用各账号 token 签到，不切换当前账号；跳过今日已签到账号。每小时、客户端加载和打开面板时检查。"
+        ]
+      },
+      "daily-account-activate": {
+        "name": [
+          "循环账号自动补连续登录"
+        ],
+        "description": [
+          "用各账号 token 查今日活跃，未活跃才发一句「你好」的最小云端会话（默认 deepseek-r1），不切换当前账号；当天已活跃则零请求。每小时、客户端加载和打开面板时检查，一天最多一次。会消耗少量积分。"
         ]
       },
       "keep-accounts-active-1-plus-1": {

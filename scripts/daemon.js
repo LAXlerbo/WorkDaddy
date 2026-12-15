@@ -854,7 +854,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 //         CIM 查询加 -Filter 服务端过滤、周期性刷新 5s→15s）与 **1.2.41 失效卷保护**（会话工作目录巡检
 //         跳过卷已不存在的 cwd，同卷根只提示一次）；1.2.42–1.2.46 的「同步个性化」（persona 共享）
 //         **明确不吸纳**（用户判定对自己没用）。
-const DAEMON_VERSION = '1.11.6';
+const DAEMON_VERSION = '1.11.7';
 // 本「修改版」所基于的上游基线版本（原作者仓库 babygoton/WorkDaddy 的发布版本号）。
 // 「关于」页同时展示两个版本号：上游基线 + 本修改版；合并上游新版后由维护者手工更新此常量。
 //
@@ -915,7 +915,7 @@ const UPSTREAM_VERSION = '1.2.20';
 //         .wd-analysis/fixtures/session-sync.deltas.js 的 UPSTREAM_VERSION 已是 1.2.5），只有 daemon 这个常量漏更，
 //         导致「检查更新」把上游基线显示成 1.2.3、与代码事实不符。同步改了 README「与上游的差异」一节。
 //         ⚠️ 行为变化：semverCompare(原作者 latest, UPSTREAM_VERSION) 不再把 1.2.4/1.2.5 报成「上游有新版」。
-const DAEMON_BUILD_ID = 'release-1.11.6-20261209-panel-audit-r1';
+const DAEMON_BUILD_ID = 'release-1.11.7-20261215-switch-and-streak-r1';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
@@ -2988,18 +2988,42 @@ async function cdpMouseClick(source, x, y, extra = {}, options = {}) {
   await cdpSend('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
 }
 
-function cdpSend(method, params = {}, _retry = 0) {
+const CDP_SEND_DEFAULT_TIMEOUT_MS = 30000; // 兜底：渲染器不回 ACK 时不能让调用方永久 await（2026-12-15 切号挂死）
+function cdpSend(method, params = {}, _retry = 0, timeoutMs = CDP_SEND_DEFAULT_TIMEOUT_MS) {
   if (!cdp.ws || cdp.ws.readyState !== 1) return Promise.reject(new Error('CDP 未连接'));
   const id = ++cdp.id;
   return new Promise((resolve, reject) => {
-    cdp.pending.set(id, { resolve, reject });
-    cdp.ws.send(JSON.stringify({ id, method, params }));
+    let settled = false;
+    // ⭐ 超时必须落在 **CDP 协议层**，不能只靠 Runtime.evaluate 的 params.timeout：
+    //    后者只限制页面内 JS 执行，渲染器卡住不回 ACK 时 daemon 这边照样永远 await。
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cdp.pending.delete(id);
+      reject(new Error('CDP 命令无响应（' + method + '，已等待 ' + Math.round(timeoutMs / 1000) + ' 秒）'));
+    }, timeoutMs);
+    if (timer.unref) timer.unref();
+    const settle = (fn) => (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    cdp.pending.set(id, { resolve: settle(resolve), reject: settle(reject) });
+    try {
+      cdp.ws.send(JSON.stringify({ id, method, params }));
+    } catch (e) {
+      settled = true;
+      clearTimeout(timer);
+      cdp.pending.delete(id);
+      reject(e);
+    }
   }).catch((e) => {
     // "the tab is inactive"：Electron 窗口失焦/最小化/被遮挡时页面 lifecycle 变 inactive，
     // CDP 命令（尤其 Input.*、Page.captureScreenshot、Page.reload）会被拒绝。
     // 自动激活页面后重试一次，避免外部调用方暴露这个错误。
     if (_retry < 1 && /inactive/i.test(String((e && e.message) || e))) {
-      return cdpActivatePage().then(() => cdpSend(method, params, _retry + 1));
+      return cdpActivatePage().then(() => cdpSend(method, params, _retry + 1, timeoutMs));
     }
     throw e;
   });
@@ -3090,6 +3114,12 @@ async function connectCdp() {
     ws.onclose = () => {
       cdp.connected = false;
       cdp.ws = null;
+      // ⭐ 断连必须 reject 所有在途命令（2026-12-15 真实故障）：否则 /api/switch
+      //    await 的那条 Runtime.evaluate 永不结算 ⇒ 切号闸门永久占用 ⇒ 之后每次切号都报
+      //    「已有会话同步在进行」，重启客户端（daemon 没重启）也救不回来。
+      const pending = Array.from(cdp.pending.values());
+      cdp.pending.clear();
+      for (const p of pending) { try { p.reject(new Error('CDP 连接已断开')); } catch (_) {} }
       if (pendingReloadInjection) settlePendingReloadInjection(pendingReloadInjection, false);
       log('[cdp] 连接已断开，5 秒后重连');
     };
@@ -4653,6 +4683,29 @@ let automationAccountSwitchTail = Promise.resolve();
 // 与本地原有闸门的关系是**取并集**，不是替换：automationAccountSwitchGuarded 继续负责
 // 「还原前等回合跑完」，这里新增的是「切号 ↔ 同步」互斥位，两者在同一个入口里串起来。
 let accountSwitchInProgress = false;
+// ⭐ 闸门自愈三件套（2026-12-15 真实故障）：那天预同步成功后 /api/switch 卡在一条
+//    永不回 ACK 的 Runtime.evaluate 上，闸门被占 26 分钟不释放，重启客户端（daemon 仍在）
+//    也救不回来，之后每次切号都报「已有会话同步在进行」。现在占用带时刻 + token：
+//    超硬上限的新调用者直接判定上一轮异常退出并接管；迟到的 release 靠 token 挡住。
+let accountSwitchGateAt = 0;
+let accountSwitchGateToken = 0;
+// 15 分钟 > 预同步硬上限(10 分钟) + 切号收尾，正常流程绝不会误伤。
+const ACCOUNT_SWITCH_GATE_MAX_MS = 15 * 60 * 1000;
+/** 强制释放陈旧闸门；返回是否真的释放了。 */
+function forceReleaseAccountSwitchGate(reason) {
+  if (!accountSwitchInProgress) return false;
+  accountSwitchInProgress = false;
+  accountSwitchGateAt = 0;
+  log('[switch-gate] 强制释放陈旧切号闸门：' + String(reason || ''));
+  return true;
+}
+/** 占用超硬上限即视为上一轮异常退出（只在新调用者进来时惰性判定，不起定时器）。 */
+function clearStaleAccountSwitchGate() {
+  if (!accountSwitchInProgress) return false;
+  const heldMs = Date.now() - accountSwitchGateAt;
+  if (heldMs < ACCOUNT_SWITCH_GATE_MAX_MS) return false;
+  return forceReleaseAccountSwitchGate('占用 ' + Math.round(heldMs / 60000) + ' 分钟，判定为上一轮异常退出');
+}
 // 入向同步失败屏障：UI 历史 30 分钟就过期了，但「这个账号上次同步失败」必须一直记到
 // 下一次成功为止 —— 否则失败的作业在 worker 停下之后队列变空，会静默变成「允许切号」。
 const accountSyncFailures = new Map();
@@ -4682,10 +4735,18 @@ function recordAccountSyncResult(job) {
   }
 }
 function assertAccountSwitchIdle() {
+  clearStaleAccountSwitchGate();
   if (accountSwitchInProgress) throw new Error('账号正在切换，请稍后重试');
   if (autoCopyWorkerRunning || autoCopyQueue.length || sessionCopyLocks.size) throw new Error('会话同步尚未完成，请稍后切换账号');
   accountSwitchInProgress = true;
-  return () => { accountSwitchInProgress = false; };
+  accountSwitchGateAt = Date.now();
+  const token = ++accountSwitchGateToken;
+  return () => {
+    // 陈旧强制释放后，旧流程迟到的 release 绝不能清掉新一轮的占用。
+    if (token !== accountSwitchGateToken || !accountSwitchInProgress) return;
+    accountSwitchInProgress = false;
+    accountSwitchGateAt = 0;
+  };
 }
 function automationSwitchProgress(options, phase, job = null) {
   if (!options || typeof options.onProgress !== 'function') return;
@@ -4723,6 +4784,7 @@ async function acquireAutomationAccountSwitch(options) {
   const budget = options && options.restore ? AUTOMATION_RESTORE_LOCK_MAX_MS : AUTOMATION_SWITCH_LOCK_MAX_MS;
   for (;;) {
     if (options && typeof options.isCancelled === 'function' && options.isCancelled()) throw new Error('任务已停止');
+    clearStaleAccountSwitchGate(); // 与手动切号同一套自愈口径，别让自动路干等 5 分钟
     const busy = accountSwitchInProgress || autoCopyWorkerRunning || autoCopyQueue.length || sessionCopyLocks.size;
     if (!busy) {
       // 必须看「最近一次入向同步的结果」，而不只是「队列空」：
@@ -6644,6 +6706,13 @@ function startAutomationRun(task, event = null) {
     appendRunLog('account:checkin:' + (result.skipped ? 'skipped' : result.ok ? 'success' : 'failed'));
     if (cdp.connected) cdpSend('Runtime.evaluate', { expression: "window.dispatchEvent(new CustomEvent('workdaddy:accounts-updated'))" }).catch(() => {});
     return result;
+  }, accountActivate: async (account, detail) => {
+    // 连续登录：未活跃才发一次最小云端会话；不切号、不碰 renderer。
+    const result = await activateAccountForGrowth(account, detail);
+    appendRunLog('account:activate:' + (result.alreadyActive ? 'skipped' : result.activated ? 'success' : 'failed'));
+    if (result.ok !== true) throw new Error('会话已发起，但今日仍未记录为活跃');
+    if (cdp.connected) cdpSend('Runtime.evaluate', { expression: "window.dispatchEvent(new CustomEvent('workdaddy:accounts-updated'))" }).catch(() => {});
+    return result;
   }, httpRequest: automationHttpRequest, domAction: (op, locator, detail) => ['dom.click','dom.type','dom.clear','dom.press'].includes(op) ? withInput(() => automationDomAction(op, locator, { ...detail, isCancelled })) : automationDomAction(op, locator, { ...detail, isCancelled }), sessionSendCurrent, sessionWaitReply, getState: runScopedState, setState: setRunState, isCancelled, notifyToast: async (level, message, detail) => { const result = await runNotifier.show(level, message, detail); appendRunLog('notify:toast:' + level); return result; }, notifySession: async () => { throw new Error('主账号会话通知尚未启用，请先验证 WorkBuddy 会话 API'); }, log: appendRunLog, limitProbe: () => readLimitBanner(), modelGet: () => readLiveModel(), modelSet: (modelId) => withInput(() => setLiveModel(modelId)), limitFailover: (detail) => withInput(async () => {
     const wasPanelOpen = await automationPanelIsOpen().catch(() => false);
     // 切号前的账号必须在这里抓：core 成功返回时 currentAccount() 已经是新账号了
@@ -6679,7 +6748,7 @@ function startAutomationRun(task, event = null) {
     .finally(async () => {
       // Include cached/skipped results and refresh once after the whole run so an
       // earlier account snapshot cannot leave the open panel with stale badges.
-      if (task.id === 'daily-account-checkin' && cdp.connected) {
+      if ((task.id === 'daily-account-checkin' || task.id === 'daily-account-activate') && cdp.connected) {
         cdpSend('Runtime.evaluate', { expression: "window.dispatchEvent(new CustomEvent('workdaddy:accounts-updated'))" }).catch(() => {});
       }
       try { await runNotifier.cleanup(); } finally { releaseRenderer(); resumeAutomationAfterNavigation(run); }
@@ -10145,6 +10214,8 @@ function requestSwitchFlowCancel() {
   //    典型场景：切号其实**已经成功**（旧代码忘了落 done，状态停在 syncing），用户点「关闭并中止」
   //    时若还要等兜底，就会觉得按钮没反应而反复点（用户实测「点两次才关」）。
   if (switchFlowRunners === 0) {
+    // 没有消费者 ⇒ 闸门也不会有人释放，顺手收掉（typeof 守卫让既有切片测试无需注入新符号）。
+    if (typeof forceReleaseAccountSwitchGate === 'function') forceReleaseAccountSwitchGate('用户关闭弹窗（无活跃流程）');
     setSwitchFlowPhase('cancelled', { reason: '用户取消（当时没有进行中的切号流程）' });
     log('[switch-flow] 用户请求取消：无活跃流程 ⇒ 立刻收尾');
     return { ok: true, phase: 'cancelled', note: '已关闭（当时没有进行中的切号流程）', jobId: job ? job.id : '' };
@@ -10159,6 +10230,8 @@ function requestSwitchFlowCancel() {
     try {
       if (!switchFlowState || !switchFlowState.active) return;      // 已收尾 ⇒ 不用管
       if (String(switchFlowState.phase || '') !== expectPhase) return; // 阶段变了 ⇒ 流程还活着，交给它自己收尾
+      // 阶段 1.2 秒没变 ⇒ 原流程已卡死，闸门不会有人释放 ⇒ 一并收掉，用户可立刻重试切号。
+      if (typeof forceReleaseAccountSwitchGate === 'function') forceReleaseAccountSwitchGate('用户关闭弹窗（流程无响应）');
       setSwitchFlowPhase('cancelled', { reason: '用户取消（无活跃流程，已强制收尾）' });
       log('[switch-flow] 兜底强制取消：置标记后 1.2 秒仍无人消费（流程已异常退出）');
     } catch (_) {}
@@ -10280,6 +10353,9 @@ async function preSyncBeforeSwitch(fromUid, toUid, meta) {
     const reason = '已有会话同步在进行，暂不能切号（请等它完成后再试）';
     setSwitchFlowPhase('failed', { error: reason });
     log('[switch-flow] 预同步未开始：' + String((busy && busy.message) || busy));
+    // ⭐ 这次 return 在下面的主 try/finally **之外**：不显式退出会让 switchFlowRunners
+    //    每次失败都 +1 永不归零 ⇒ 取消弹窗永远走「有活跃流程」分支，兜底判断失真。
+    leaveRunner();
     return { ok: false, error: reason };
   }
   let job = null;
@@ -14493,9 +14569,11 @@ function accountSwitchThemeExpression(targetUid) {
 async function preserveAccountSwitchTheme(targetUid) {
   if (!PROFILE.capabilities.theme || !cdp.connected) return false;
   try {
+    // ⭐ 第 4 参是 daemon 侧的协议超时：页面内 params.timeout=1500 只管 JS 执行，
+    //    渲染器不回 ACK 时必须靠这 5 秒上限收口，否则切号流程永远卡在这一步。
     const result = await cdpSend('Runtime.evaluate', {
       expression: accountSwitchThemeExpression(targetUid), returnByValue: true, awaitPromise: true, timeout: 1500,
-    });
+    }, 0, 5000);
     return !!(result && !result.exceptionDetails && result.result && result.result.value && result.result.value.prepared);
   } catch (_) {
     // 外观迁移失败不阻断登录文件切换；不输出账号配置、皮肤资源或 CDP 异常内容。
@@ -16388,6 +16466,48 @@ function decryptLegacyExport(b64, password) {
   const decipher = crypto.createDecipheriv('aes-256-gcm', exportSecretKey(password || EXPORT_PASSPHRASE, EXPORT_KDF_SALT), iv);
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
+}
+
+/**
+ * 补今日「连续登录」活跃（供 /api/growth/activate 与自动化 op account.activate 共用）。
+ *
+ * 口径：先查 heatmap 的 is_active；当天已活跃 ⇒ 零请求跳过。未活跃才用该账号备份里的
+ * token 发一次最小云端会话（默认「你好」/ deepseek-r1），再复查一次确认真的被记为活跃。
+ * 全程不写当前 auth 文件、不走 CDP、不切号 —— 所以不会撞会话同步，也不会打断用户当前对话。
+ */
+async function activateAccountForGrowth(account, detail) {
+  const uid = String((account && account.uid) || '').trim();
+  if (!uid) throw new Error('没有可用账号');
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw new Error('uid 格式无效');
+  const file = accountBackupFile(uid);
+  if (!fs.existsSync(file)) throw new Error('账号备份不存在');
+  const parsed = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(file, 'utf8')));
+  const token = wdCompatAuthToken(parsed.auth);
+  if (!token) throw new Error('备份中无 accessToken');
+  const before = await fetchGrowthTodayActive(token, { apiHost: PROFILE.apiHost });
+  if (before.is_active) return { ok: true, uid, activated: false, alreadyActive: true, ...before };
+  const opts = detail && typeof detail === 'object' ? detail : {};
+  const created = await activateGrowthAccount(token, {
+    apiHost: PROFILE.apiHost,
+    prompt: opts.prompt,
+    model: opts.model,
+    purpose: 'growth-activate',
+  });
+  let after = before;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    after = await fetchGrowthTodayActive(token, { apiHost: PROFILE.apiHost });
+    if (after.is_active || attempt === 2) break;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  log(`[growth] 账号 ${uid} 已通过独立会话发起活跃探测（active=${after.is_active}）`);
+  return {
+    ok: after.is_active === true,
+    uid,
+    activated: after.is_active === true,
+    alreadyActive: false,
+    conversationId: created.conversationId,
+    ...after,
+  };
 }
 
 function handleApiRoute(req, res) {
@@ -18747,22 +18867,11 @@ function handleApiRoute(req, res) {
       if (!uid) return json(res, 400, { ok: false, error: '缺少 uid' });
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return json(res, 400, { ok: false, error: 'uid 格式无效' });
       try {
-        const file = accountBackupFile(uid);
-        if (!fs.existsSync(file)) return json(res, 404, { ok: false, error: '账号备份不存在' });
-        const j = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(file, 'utf8')));
-        const tk = wdCompatAuthToken(j.auth);
-        if (!tk) return json(res, 400, { ok: false, error: '备份中无 accessToken' });
-        const before = await fetchGrowthTodayActive(tk, { apiHost: PROFILE.apiHost });
-        if (before.is_active) return json(res, 200, { ok: true, uid, activated: false, alreadyActive: true, ...before });
-        const created = await activateGrowthAccount(tk, { apiHost: PROFILE.apiHost });
-        let after = before;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          after = await fetchGrowthTodayActive(tk, { apiHost: PROFILE.apiHost });
-          if (after.is_active || attempt === 2) break;
-          await new Promise((resolve) => setTimeout(resolve, 500));
-        }
-        log(`[growth] 账号 ${uid} 已通过独立会话发起活跃探测（active=${after.is_active}）`);
-        return json(res, 200, { ok: true, uid, activated: after.is_active, alreadyActive: false, conversationId: created.conversationId, ...after });
+        // 与自动化 op account.activate 共用同一份实现（别两处各写一遍走样）。
+        // 路由的历史契约是「HTTP 200 + ok:true」，即使发起后仍未记为活跃也如此；
+        // 自动化入口改成抛错，让 logic.catch / 运行台账能如实看到失败。
+        const result = await activateAccountForGrowth({ uid });
+        return json(res, 200, Object.assign({}, result, { ok: true }));
       } catch (e) {
         log(`[growth] 账号 ${uid} 独立会话活跃失败: ${e.message}`);
         return json(res, 500, { ok: false, error: e.message });
@@ -20812,6 +20921,12 @@ function handleApiRoute(req, res) {
           }
         }
         if (sourceUid !== uid) await preserveAccountSwitchTheme(uid);
+        // ⭐ 用户中途点了「关闭并中止」⇒ 即使这条 await 迟到才恢复，也不能再动登录文件。
+        if (switchFlowCancelRequested) {
+          const stopped = new Error('用户已取消切号');
+          stopped.statusCode = 409;
+          throw stopped;
+        }
         // ⭐ 阶段推进：进入「切号中」。**手动切号路径此前从不置这个阶段** —— 后果是弹窗全程写着
         //    「正在同步会话 · 请勿操作」（用户实测：切号其实早就成功，弹窗还写着同步中）。
         //    放在 reload 之前，这样 reload 后新页面重建弹窗时读到的是「切号中」，不会退回「同步中」。
@@ -20871,7 +20986,7 @@ function handleApiRoute(req, res) {
                 '}' +
                 'return best;' +
                 '})()';
-              const t = await cdpSend('Runtime.evaluate', { expression: titleExpr, returnByValue: true });
+              const t = await cdpSend('Runtime.evaluate', { expression: titleExpr, returnByValue: true }, 0, 5000);
               sourceSessionTitle = String((t && t.result && t.result.value) || '').trim();
               if (sourceSessionTitle) log('[switch] 会话聚焦来源=' + (carriedSessionId ? 'id(已过所有权校验)' : 'dom-selected') + ' title=' + JSON.stringify(sourceSessionTitle.slice(0, 60)));
             }
@@ -21443,7 +21558,7 @@ updateDebug('daemon-start', { authFile: currentAuthFile(), dataDir: DATA_DIR, ap
 for (const preset of (PROFILE.capabilities.lite ? [] : [
   'close-buddy-popups.json',
   ...(PROFILE.capabilities.accounts ? ['keep-accounts-active.json'] : []),
-  ...(PROFILE.id === 'workbuddy-cn' ? ['buddy-travel.json', 'daily-account-checkin.json'] : []),
+  ...(PROFILE.id === 'workbuddy-cn' ? ['buddy-travel.json', 'daily-account-checkin.json', 'daily-account-activate.json'] : []),
 ])) {
   try {
     const result = installBuiltinTask(DATA_DIR, path.join(__dirname, 'builtin/automations', preset));

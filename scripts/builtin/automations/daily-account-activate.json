@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "id": "daily-account-activate",
+  "revision": 1,
+  "name": "循环账号自动补连续登录",
+  "description": "用各账号 token 查今日活跃，未活跃才发一句「你好」的最小云端会话（默认 deepseek-r1），不切换当前账号；当天已活跃则零请求。每小时、客户端加载和打开面板时检查，一天最多一次。会消耗少量积分。",
+  "enabled": false,
+  "trigger": {
+    "type": "clientLoaded",
+    "types": ["clientLoaded", "panelOpened"],
+    "oncePerNavigation": true
+  },
+  "schedule": { "type": "interval", "minutes": 60 },
+  "variables": {},
+  "steps": [
+    {
+      "op": "account.forEach",
+      "accounts": "all",
+      "switch": false,
+      "steps": [
+        {
+          "op": "logic.catch",
+          "steps": [
+            { "op": "account.activate", "saveAs": "activate" }
+          ],
+          "onError": []
+        }
+      ]
+    }
+  ],
+  "onSuccess": [],
+  "onFailure": []
+}

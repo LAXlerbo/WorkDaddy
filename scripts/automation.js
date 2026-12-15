@@ -46,6 +46,7 @@ const CAPABILITIES = [
   { id: 'account.forEach', zh: '循环账号', en: 'Iterate accounts', descriptionZh: '对全部或指定账号依次执行步骤；switch:true 会真实切换登录账号，等待会话同步成功后再执行步骤，并在循环结束后安全恢复原账号；V3 支持 prepare 只读准备与 condition 切换前筛选。', descriptionEn: 'Run steps for all or selected accounts; switch:true physically switches the logged-in account, waits for successful session sync before executing steps, and safely restores the original account. V3 supports read-only prepare steps and a condition evaluated before switching.', example: { op: 'account.forEach', accounts: 'all', switch: true, steps: [] } },
   { id: 'account.status', zh: '查询账号状态', en: 'Read account status', descriptionZh: '查询今日签到、今日活跃和积分等只读状态。', descriptionEn: 'Read check-in, activity, and credit status.', example: { op: 'account.status', fields: ['checkin.today', 'activity.today'] } },
   { id: 'account.checkin', zh: '账号静默签到', en: 'Check in as account', descriptionZh: '使用循环账号的 token 签到，不切换客户端。当天已确认签到时跳过所有请求；返回 ok、skipped、code 等状态。', descriptionEn: 'Check in using the context account token without switching accounts. Confirmed daily records skip all requests. Returns ok, skipped and code.', example: { op: 'account.checkin', saveAs: 'checkin' } },
+  { id: 'account.activate', zh: '补今日连续登录', en: 'Activate today growth streak', descriptionZh: '用账号 token 查今日活跃（heatmap），未活跃才发一次最小云端会话（默认「你好」/ deepseek-r1），不切号、不动当前页面；已活跃则零请求。会消耗少量积分，返回 ok、activated、alreadyActive。', descriptionEn: 'Check today activity via the account token; send one minimal cloud conversation only when inactive (default "hi" / deepseek-r1). No account switch, no renderer input. Returns ok, activated and alreadyActive.', example: { op: 'account.activate', saveAs: 'activate' } },
   { id: 'limit.probe', zh: '探测模型限流', en: 'Probe model rate limit', descriptionZh: '读取输入框上方的限流横幅（.rate-limit-info-banner / .cb-input-banner--error 等），返回 { hit, count, hits }。只读。注意：限流提示不在消息流里，不要在 .cr-message-list 上找。', descriptionEn: 'Read the rate-limit banner above the composer and return { hit, count, hits }. Read-only. The banner is NOT inside the message list.', example: { op: 'limit.probe', saveAs: 'limit' } },
   { id: 'model.get', zh: '读取当前模型', en: 'Read current model', descriptionZh: '读取当前会话正在使用的模型 id。', descriptionEn: 'Read the model id currently used by the active conversation.', example: { op: 'model.get', saveAs: 'model' } },
   { id: 'model.set', zh: '设置当前模型', en: 'Set current model', descriptionZh: '把当前选中的会话（含新建任务页草稿）切到指定模型。作用对象是「当前选中的会话控制器」，所以要换会话时请先用 session.open 选中目标会话，再执行本步。用于换号后保持同一个模型继续跑。', descriptionEn: 'Switch the currently selected conversation (including a New Task draft) to a given model. It acts on the selected conversation controller, so call session.open first when targeting another conversation.', example: { op: 'model.set', modelId: 'deepseek-v4.1-flash' } },
@@ -667,6 +668,7 @@ function capabilityText(language = 'zh') {
     '触发器：manual 仅手动运行；pageReady 在首次打开、导航完成或账号切换后的页面刷新完成后运行。pageReady 默认同一次页面导航只触发一次；pageLoaded 同样覆盖页面加载（包括切换刷新）；accountSwitched 仅账号切换；clientLoaded 仅 daemon 连接已加载客户端时触发（兼容名，不建议新任务使用）。组合事件同一导航只执行一次。',
     '组合触发：trigger.types:["clientLoaded","panelOpened"] 可多选，存在时替代 trigger.type；空数组仅手动。schedule:{type:"interval",minutes:60} 每小时触发（1–10080 分钟）；也支持 {type:"daily",time:"09:00"}、{type:"weekly",days:[1,2,3,4,5],time:"09:00"}（0=周日）、{type:"monthly",day:15,time:"09:00"}、{type:"once",at:"2026-12-01T09:00"}。均为电脑本地时区，每月不存在的日期跳过，指定时间任务不会重复，可与事件组合；enabled:false 停止所有自动触发。自动任务不提供立即运行；需要测试时在编辑器清空自动触发条件并关闭定时，再手动运行。运行中的同一任务不会重入，错过的定时不会补跑。POST /api/automations/events {type:"panelOpened"} 在面板从关闭变为打开时调用，需标准本地 API 认证。',
     '签到：account.checkin 使用循环账号的 token，先检查本地今日已验证记录，成功则跳过（包括 token 刷新）；失败返回 ok:false，单账号异常可用 logic.catch 捕获。无需 switch:true。',
+    '连续登录：account.activate 用账号 token 查今日活跃（heatmap），未活跃才发一次最小云端会话（默认「你好」/ deepseek-r1），不切号、不碰当前页面；当天已活跃零请求。会消耗少量积分，失败可用 logic.catch 捕获。',
     '通用步骤字段：op 必填；saveAs 可把该步骤返回值保存到 {{vars.<name>}}；每个步骤的返回值也会覆盖 {{step.*}}。嵌套步骤仍按顺序执行。',
     '模板变量：V2 提供 {{runtime.time.iso}}、{{runtime.time.epochMs}}、{{runtime.time.localDate}}、{{runtime.run.id}}、{{runtime.trigger.type}}；并兼容 {{now}}、{{event.type}}、{{account.uid}}、{{vars.name}}、{{response.json}}、{{step.*}}。对象与数组递归展开模板；完整字符串模板保留原始数值/对象/数组类型，混合文本模板会转成字符串。',
     '条件运算符：equals、notEquals、contains、matches、truthy、falsy、gt、gte、lt、lte。matches 的 right 是正则表达式字符串。',
@@ -692,6 +694,7 @@ function capabilityText(language = 'zh') {
     'Limits: 200 tasks; 200 steps per group; nesting depth 12; 100 repeat iterations; 10 retry attempts; 300 seconds per wait. Never store tokens, cookies, or passwords in a task.',
     'Triggers: manual only runs on demand; pageReady runs after initial load, navigation, or the page refresh following an account switch. pageReady runs once per navigation by default; pageLoaded includes all page loads; accountSwitched only matches switches; clientLoaded is a legacy connection-only trigger. Combined events run once per navigation.',
     'Combined triggers: trigger.types:["clientLoaded","panelOpened"] overrides trigger.type. Empty types means manual only. schedule:{type:"interval",minutes:60} adds an interval of 1–10080 minutes. Also supported: {type:"daily",time:"09:00"}, {type:"weekly",days:[1,2,3,4,5],time:"09:00"} (0=Sunday), {type:"monthly",day:15,time:"09:00"}, {type:"once",at:"2026-12-01T09:00"}. All use local computer time; nonexistent month dates and missed slots are skipped, and calendar slots are not repeated after restart. Only tasks without automatic triggers or a schedule can run manually. Disabled tasks do not auto-run; running tasks skip overlapping triggers. POST /api/automations/events {type:"panelOpened"} requires local API authentication. account.checkin uses the context account token and skips all requests for a confirmed daily check-in; use logic.catch to handle individual account errors.',
+    'Growth streak: account.activate checks today activity via the account token (heatmap) and sends one minimal cloud conversation only when inactive (default "hi" / deepseek-r1). No account switch and no renderer input; already-active accounts issue zero requests. It uses a few credits; use logic.catch per account.',
     'Common step fields: op is required; saveAs stores the returned value at {{vars.<name>}}; each result also replaces {{step.*}}. Nested steps execute sequentially.',
     'Template values: V2 provides {{runtime.time.iso}}, {{runtime.time.epochMs}}, {{runtime.time.localDate}}, {{runtime.run.id}}, and {{runtime.trigger.type}}; {{now}}, {{event.type}}, {{account.uid}}, {{vars.name}}, {{response.json}}, and {{step.*}} remain compatible. Objects and arrays recursively resolve templates.',
     'Condition operators: equals, notEquals, contains, matches, truthy, falsy, gt, gte, lt, lte. matches treats right as a regular-expression string.',
@@ -1065,6 +1068,19 @@ async function executeTask(taskInput, options = {}) {
       if (typeof options.accountCheckin !== 'function') throw new Error('账号签到能力不可用');
       const account = ctx.account || (typeof options.currentAccount === 'function' ? await options.currentAccount() : null);
       const result = await options.accountCheckin(account);
+      if (step.saveAs) ctx.vars[String(step.saveAs)] = result;
+      return result;
+    }
+    if (op === 'account.activate') {
+      if (typeof options.accountActivate !== 'function') throw new Error('账号连续登录能力不可用');
+      const account = ctx.account || (typeof options.currentAccount === 'function' ? await options.currentAccount() : null);
+      const rawPrompt = resolveValue(step.prompt, ctx);
+      const rawModel = resolveValue(step.model, ctx);
+      const result = await options.accountActivate(account, {
+        prompt: rawPrompt === undefined || rawPrompt === null ? undefined : String(rawPrompt),
+        model: rawModel === undefined || rawModel === null ? undefined : String(rawModel),
+      });
+      ctx.activate = result;
       if (step.saveAs) ctx.vars[String(step.saveAs)] = result;
       return result;
     }

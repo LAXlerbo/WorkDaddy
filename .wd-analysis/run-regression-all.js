@@ -66,6 +66,8 @@ const SUITES = [
   ['test-zh-reasoning.js', 29],  // 2026-09-29 中文思考开关（写入官方「全局自定义指令」settings.personalization.customPrompt）：vm 真跑纯函数 —— 块形状（起止标记精确包裹/首句直接思考指令/豁免代码命令路径/留语言出口）+ strip 安全性（空输入安全/无块不动/标记残缺不误删）+ ⭐ 开→关往返逐字节恢复用户内容 + 幂等（重复开启只一个块）+ ⭐ 与「决策弹窗」段共存互不干扰 + 两侧接线（daemon 两路由/启动刷新/关空时删键；inject 可见开关 + 失败回滚 UI 勾选态）
   ['test-api-gateway.js', 137],  // 2026-09-30 反代网关集成（sidecar）：checksums 解析 + 凭证桥（毫秒→秒/realm 推断/缺字段拒绝/uid 清洗防穿越）+ config 三条安全默认（listen 锁回环 / api_key 非空强制 / 定时任务全关）+ 纯 JS zip 自解压（stored+deflate / zip slip 拒绝 / 非法压缩法拒绝 / 真实官方包 sha256 与 checksums 一致且解出 PE 头）+ 状态不落 api_key + 目录布局 + 模型闭环（id/name 加前缀让同名共存 / 重复注册幂等 / 裸 id 撞车由 occupied 保护 / 撤销后用户条目逐字节恢复 / 接线 bili 后剥包裹前缀再判同源（否则 5 条已注册全判 absent、应用时多造一份副本））
   ['test-switch-presync.js', 73],
+  ['test-switch-hang-recovery.js', 30],  // 2026-12-15 切号卡死→闸门永久占用：CDP 协议层超时/断连 reject + 闸门 token 陈旧自愈 + 取消即释放 + runner 泄漏
+  ['test-account-activate.js', 20],  // 2026-12-15 连续登录自动补活跃：account.activate op 真跑 + 路由/端口共用实现 + 内置任务安装与 i18n
   ['test-skill-refs.js', 11],
   ['test-audit-fixes.js', 21],
   ['test-official-schedule.js', 20],
