@@ -17,6 +17,36 @@
 > ⚠️ **版本断层**：v1.9.2 – v1.9.7 的条目尚未回填（那几版只打了 tag 未补文档）。
 > 需要时用 `git log v1.9.1..v1.9.7 --oneline` 还原。**跨版本的完整清单以 [`docs/DONE-TODO.md`](docs/DONE-TODO.md) 为准**，本文件只管「某一版改了什么」。
 
+## v1.11.7 —— 2026-12-15
+
+以下功能、修复和配套测试均落地于 `fb76731`。
+
+**主题**：修复「切号同步卡住 → 之后再也不能切号」的死锁链；并把「连续登录（当天完成一次对话才算活跃）」接进自动化，与静默签到互补。
+
+> 真机取证（`daemon.log` 2026-12-15 07:54–08:30）：预同步 2.4 秒成功后，闸门移交给 `/api/switch`，
+> 随后 **26 分钟没有任何日志** —— 卡在 `preserveAccountSwitchTheme` 的 `Runtime.evaluate` 上。
+> `params.timeout=1500` 只限制页面内 JS，**渲染器不回 ACK 时 daemon 依然永远 await**；
+> 用户点「关闭并中止」只收掉弹窗，闸门无人释放；重启客户端（daemon 没重启）后
+> 每次切号都报「已有会话同步在进行，暂不能切号」，且失败分支还泄漏一个 runner。
+
+### 新增功能
+
+- **`account.activate` 自动化步骤**：用账号 token 先查 `/activity/growth/heatmap` 的 `is_active`，查到当天已活跃时不再发起新会话；未活跃才发一次最小云端会话（默认「你好」/ `deepseek-r1`），再复查确认被记为活跃。全程不切号、不走 CDP、不碰当前页面，不会撞会话同步；单账号失败可用 `logic.catch` 捕获。步骤可选 `prompt` / `model`，返回值支持 `saveAs`。
+- **内置任务「循环账号自动补连续登录」**（`daily-account-activate`，**默认关闭**）：触发节奏与签到一致（客户端加载 / 打开面板 / 每 60 分钟检查）。若活跃状态迟迟未更新，后续检查可能再次发起会话。因为会消耗少量积分，需在「自动化」页手动打开开关；添加后 daemon 运行结束会通知面板刷新账号徽标。
+- `/api/growth/activate` 与新 op **共用同一份 `activateAccountForGrowth()` 实现**，路由继续返回 200 + `ok:true`（历史契约不变），自动化侧未激活则抛错，运行台账能如实记录失败。
+
+### 缺陷修复
+
+- **⭐⭐ 切号永久卡死**：`cdpSend()` 新增协议层超时（默认 30 秒，可逐调用覆盖），`ws.onclose` 把在途命令全部 reject；外观迁移与会话标题读取两处显式收窄到 5 秒。渲染器不回 ACK 或客户端重启断连时，切号流程不再永久挂住。
+- **⭐⭐ 陈旧闸门自愈**：`accountSwitchInProgress` 带占用时刻与 token；超过 15 分钟（> 预同步 10 分钟上限）即由新调用者判定上一轮异常退出并接管，迟到 release 靠 token 挡住，不会误清新闸门。手动 / 自动切号与 `/api/switch` 失败后都能自行恢复。
+- **⭐ 取消弹窗立即解锁**：`关闭并中止` 的两条收尾路径（无活跃流程 / 1.2 秒兜底）顺手释放陈旧闸门，用户可立刻重试；迟到的 CDP 回填在真正 `switchTo` 之前检查取消标记，不会在用户取消后偷偷换号。
+- **runner 泄漏**：`preSyncBeforeSwitch()` 闸门忙的早退分支在主 `try/finally` 之外，补显式 `leaveRunner()`；此前每次失败都让 `switchFlowRunners` +1 永不归零，取消流程的「有无活跃消费者」判断因此失真。
+
+### 工程与文档
+
+- 新增 `.wd-analysis/test-switch-hang-recovery.js`（30 项，切片真跑 CDP 超时 / 断连 reject / 闸门 token 自愈）与 `.wd-analysis/test-account-activate.js`（20 项，真跑 `executeTask` + 接线守卫），均进全量回归。
+- 中英文案进词典；版本号四处真相源统一到 **1.11.7**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（→ `release-1.11.7-20261215-switch-and-streak-r1`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。
+
 ## v1.11.6 —— 2026-12-09
 
 **主题**：面板视觉全面对齐腾讯 WorkBuddy 企业信任风格并定为品牌绿；三角色联合走查一次性收口配色、浮层令牌、无障碍与窄屏布局。
