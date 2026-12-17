@@ -74,7 +74,7 @@ const SUITES = [
   ['test-official-schedule.js', 20],
   ['test-upstream-1211.js', 26],
   ['test-launcher-privilege.js', 26],
-  ['test-mac-launcher-plist.js', 6],  // 2026-12-07 Mac plist 路径陈旧守卫：app 改名/重装后版本相同也不重启 daemon ⇒ 旧 __dirname 注入 ENOENT ⇒ FAB 消失。断言路径比较 + PLIST_STALE=1 + 检测顺序
+  ['test-mac-launcher-plist.js', 10],  // 2026-12-07 Mac plist 路径陈旧守卫（M1–M6）+ 2026-12-17 在线但未注册时的 launchd 托管自愈（M7–M10）
   ['test-codebuddy-launcher-identity.js', 9],  // 2026-10-22 CodeBuddy 启动入口（方案A 直跑 node 启动器）：A 进程身份白名单认识 "codebuddy cn.exe"（缺它 ⇒ Expected executable is not a WorkBuddy-family binary，重启客户端那步直接崩，实测复现）+ 反向两条（外来 exe / 带路径分隔符的进程名仍拒）+ B start-codebuddy.cmd 纯 CRLF 且清 ELECTRON_RUN_AS_NODE（否则 --remote-debugging-port 变 bad option exit 9，实测前后对照）+ NODE_OPTIONS + WBSWITCH_NATIVE_LAUNCHER（原生发现只认 WorkBuddy 名字）+ 内置 node + profile 绑定 + C 能力表自洽（cdp / nativeComposer / enhance:false / binaryNames 对齐）
   ['test-codebuddy-lite-mode.js', 32],  // 2026-10-22 CodeBuddy 轻量版 + 注入健壮性：A daemon 漏导入 selectIdeTargets（每次 ideSyncScan 抛 ReferenceError ⇒ IDE 主窗口从未注入，实测 8 次/40 秒）+ B 全局错误钩子同类节流（CodeBuddy 的 AutomationBridge 失败 13 秒抛出 2870 条 unhandledrejection，250 条/秒，日志涨到 3.7MB）+ C 轻量版（codebuddy 两个 profile 标 lite，只摘 theme/automations/pc 页签且不碰 pane 容器；daemon 不装内置任务、不调度）+ D 行尾与语法
   ['test-codebuddy-inject-wait.js', 37],  // 2026-10-23 「一堆注入报错」：A /api/inject 把「主连接未就绪」当失败（launcher 每秒一条，30 条刷屏）⇒ manual 注入先主动等主连接 8s + 失败后 20s 冷却（不许每次重试都硬耗 8s）+ B CodeBuddy 主 target agentManager.html 是懒创建的（不开 AI 面板就没有），而 IDE 通道 workbench.html 早已注入成功（实测 [cdp-ide] IDE 浮层已注入）⇒ ideChannelMounted 成立即返回 mounted:true，不再误报失败 + B-2 状态页不再误报「调试端口不可达，请一键恢复」+ C launcher 单次请求超时 5s→12s、重试 24 次递增退避（前 6 次 1s 后 3s）、进度日志只在第 1 次与 5 的倍数打印 + D 真跑 injectRetryDelay 与 waitForManualCdpReady 冷却语义 + E 行尾与语法

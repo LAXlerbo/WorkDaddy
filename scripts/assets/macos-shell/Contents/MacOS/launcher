@@ -275,6 +275,17 @@ if [ "$STATUS_UP" = "1" ] && { [ -z "$RUNNING_VERSION" ] || [ "$RUNNING_VERSION"
   RUNNING_VERSION=""
   RUNNING_BUILD_ID=""
 fi
+# 1b) 托管自愈：daemon 在线且版本/构建/plist 都匹配，但 launchd 服务未注册
+#     （典型来源：上次 bootstrap 失败走了下面的 nohup 兜底，或实例是手动拉起的）。
+#     只补注册，不杀现有实例：注册后 launchd 首个子进程会因单实例锁立即退出，
+#     等现有实例退出，KeepAlive 自动接管。不补注册的话该进程一死就没人拉起。
+if [ "$STATUS_UP" = "1" ] && ! launchctl print "gui/$(id -u)/${LABEL}" >/dev/null 2>&1; then
+  echo "[$(date -u +%FT%TZ)] daemon 在线但 launchd 服务未注册，补注册以恢复托管"
+  write_plist
+  if ! launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null; then
+    launchctl kickstart "gui/$(id -u)/${LABEL}" 2>/dev/null || true
+  fi
+fi
 # 无 daemon 运行 → 用内置代码拉起（重建 plist 指向内置，再 bootstrap；失败则 nohup 兜底）
 if [ "$STATUS_UP" = "0" ]; then
   write_plist
