@@ -173,6 +173,7 @@ const SUITES = [
   // 到期 alpha 反转、积分归属富悬浮与 P2 反馈闭环。含纯函数真跑（alpha / fold）。
   ['test-panel-source-sync.js', 6],  // 2026-12-16 面板源码拆分到 panel-src/{js,ui}；inject.js 为生成物且必须同步
   ['test-panel-overview.js', 15],  // 今日账号摘要、同步进展与临期积分
+  ['test-tooltip.js', 23],  // 统一悬浮提示：title 接管/还原、i18n、Esc、切页、滚动收起
   ['test-panel-ux-phase2.js', 75],  // 2026-12-08 补 Bug1 切号强制关限流弹窗/uid 不串号（F1-F10）+ Bug2 Phase2 文案 i18n（G1-G10）：55 → 75
   // 2026-12-08 自动接管防无限循环专项：全池限流首轮即停、切号 0 次、双向窗口与 tried 去重。
   ['test-failover-loop-guard.js', 20],

@@ -1,0 +1,3 @@
+/* 统一悬浮提示：面板内浮层，跟随语义主题，窄屏不裁切。 */
+.wbs-title-tip{position:fixed;z-index:2147483640;box-sizing:border-box;max-width:min(320px,calc(100vw - 16px));padding:7px 10px;border-radius:var(--wbx-r-control,8px);border:1px solid var(--wbx-hairline,#E1E7EF);background:var(--wbx-surface,#fff);color:var(--wbx-text,#0F1722);box-shadow:var(--wbx-shadow-popover,0 12px 32px rgba(15,23,34,.14));font:400 var(--wbx-fs-meta,12px)/1.55 var(--wbx-font-body,-apple-system,sans-serif);white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;opacity:1;transition:opacity var(--wbx-dur-fast,120ms) var(--wbx-ease,cubic-bezier(.4,0,.2,1))}
+.wbs-title-tip[hidden]{display:none}

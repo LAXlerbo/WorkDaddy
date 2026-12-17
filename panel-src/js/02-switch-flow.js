@@ -1793,3 +1793,5 @@
       if (sessionsTab) sessionsTab.classList.add('active');
       if (sessionsPane) sessionsPane.classList.add('active');
     }
+    // 统一悬浮提示：把原生 title 接到面板内主题浮层，离开还原。
+    try { initTitleTips(root, registerDisposer, wbsTranslateString); } catch (_) {}
