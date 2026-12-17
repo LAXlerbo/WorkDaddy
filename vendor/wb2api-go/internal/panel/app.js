@@ -532,6 +532,7 @@ function renderAccounts(list) {
         '<button class="xs ghost" data-a="balance" data-u="' + esc(s.uid) + '"' + (s.enterprise ? ' title="刷新企业版已分配额度（上游 get-enterprise-user-usage）"' : '') + '>' + (s.enterprise ? '额度' : '余额') + '</button>' +
         (s.enterprise ? '' :
           '<button class="xs ghost" data-a="tasks" data-u="' + esc(s.uid) + '">任务</button>') +
+        '<button class="xs ghost" data-a="health" data-u="' + esc(s.uid) + '" title="三步权威健康检查：积分 → 模型目录 → 真实对话（只诊断，不改账号状态）">体检</button>' +
         (frozen ? '<button class="xs primary" data-a="revive" data-u="' + esc(s.uid) + '">解冻</button>'
                 : (s.paused ? '<button class="xs primary" data-a="resume" data-u="' + esc(s.uid) + '">恢复选号</button>'
                             : '<button class="xs ghost" data-a="pause" data-u="' + esc(s.uid) + '" title="' + (s.enterprise ? '退出选号，但照常保活 / 刷新额度' : '退出选号，但照常签到 / 活跃上报 / 保活 / 刷新余额') + '">暂停选号</button>')) +
@@ -847,6 +848,7 @@ $('accBody').addEventListener('click', async ev => {
   const b = ev.target.closest('button[data-a]');
   if (!b) return;
   const u = b.dataset.u, a = b.dataset.a;
+  if (a === 'health') { openHealth(u); return; }
   if (a === 'remove' && !confirm('移除账号将删除池状态与 auths/ 下的凭证文件，且不可恢复。确认移除？')) return;
   if (a === 'disable' && !confirm('禁用后该账号不再参与选号（保号任务默认也跳过），需手动解冻才能恢复。若只是想临时让位、仍要保号，请改用「暂停选号」。确认禁用？')) return;
   b.disabled = true;
@@ -2071,6 +2073,66 @@ $('taskBody').addEventListener('click', async ev => {
   } catch (e) { toast(e.message, 'err'); }
   finally { loadTasks(); }
 });
+
+/* ── 账号健康检查（POST /panel/api/accounts/{uid}/health）─────────────
+   三步：积分 → 模型目录 → 一次最小真实对话；只诊断，不改账号状态
+   （不禁用、不冷却）。「含真实对话」勾选时才做第三步（会消耗极少量积分）；
+   取消即 ?chat=0 只读探测，界面如实标注「已跳过真实对话」。 */
+let healthUID = null;
+function healthStepLabel(name) {
+  if (name === 'credits') return '积分';
+  if (name === 'models') return '模型目录';
+  if (name === 'chat') return '真实对话';
+  return String(name || '—');
+}
+function healthRowsHtml(steps) {
+  const list = Array.isArray(steps) ? steps : [];
+  if (!list.length) return '<tr><td colspan="4"><div class="empty">没有检查步骤结果</div></td></tr>';
+  return list.map(s => {
+    const ok = !!(s && s.ok);
+    const ms = s && Number.isFinite(Number(s.ms)) ? Number(s.ms) + ' ms' : '—';
+    const detail = ok ? ((s && s.detail) || '') : ((s && (s.error || s.detail)) || '');
+    return '<tr><td>' + esc(healthStepLabel(s && s.name)) + '</td>' +
+      '<td><span class="tag ' + (ok ? 'ok' : 'bad') + '">' + (ok ? '通过' : '失败') + '</span></td>' +
+      '<td class="num">' + esc(ms) + '</td>' +
+      '<td>' + (detail ? esc(detail) : '—') + '</td></tr>';
+  }).join('');
+}
+function healthSummaryText(d, chatRequested) {
+  const steps = (d && Array.isArray(d.steps)) ? d.steps : [];
+  const passed = steps.filter(s => s && s.ok).length;
+  let text = (d && d.healthy ? '健康：' : '异常：') + passed + ' / ' + steps.length + ' 步通过';
+  if (!chatRequested) text += '；已跳过真实对话（只读检查）';
+  return text;
+}
+function openHealth(uid) {
+  healthUID = uid;
+  $('healthWho').textContent = uid.slice(0, 16);
+  $('healthVeil').classList.add('on');
+  loadHealth();
+}
+function closeHealth() { $('healthVeil').classList.remove('on'); healthUID = null; }
+async function loadHealth() {
+  if (!healthUID) return;
+  const st = $('healthState'), tb = $('healthTable');
+  const wantChat = !$('healthChat') || $('healthChat').checked;
+  st.hidden = false;
+  st.className = 'state';
+  st.innerHTML = '<span class="dots">检查中</span>';
+  tb.hidden = true;
+  try {
+    const d = await api('accounts/' + encodeURIComponent(healthUID) + '/health' + (wantChat ? '' : '?chat=0'), { method: 'POST' });
+    st.className = 'state ' + (d && d.healthy ? 'ok' : 'err');
+    st.textContent = healthSummaryText(d, wantChat);
+    $('healthBody').innerHTML = healthRowsHtml(d && d.steps);
+    tb.hidden = false;
+  } catch (e) {
+    st.className = 'state err';
+    st.textContent = '检查失败：' + e.message;
+  }
+}
+$('btnHealthClose').onclick = closeHealth;
+$('btnHealthRetry').onclick = loadHealth;
 
 /* ── 任务中心：开学季 + 全账号扫描/队列 ──────────────────────────── */
 // 开学季任务单元：✓ 已领（绿）｜◐ x/y 进行中（琥珀）｜○ 未做（灰）

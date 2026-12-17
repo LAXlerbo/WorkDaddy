@@ -2143,6 +2143,32 @@ svg .frc { fill: var(--ink-4); font-size: 9.5px; }
   </div>
 </div>
 
+<!-- 账号健康检查 -->
+<div class="veil" id="healthVeil">
+  <div class="dlg" style="width:760px">
+    <header>
+      <h3>账号健康检查 <span class="hint" id="healthWho"></span></h3>
+      <div class="hint">三步：积分 → 模型目录 → 一次最小真实对话。只诊断，不禁用、不冷却；真实对话会消耗极少量积分。</div>
+    </header>
+    <div class="body">
+      <div class="state" id="healthState"><span class="dots">检查中</span></div>
+      <div class="tbl-wrap">
+        <table class="acc md" id="healthTable" hidden>
+          <thead><tr><th>步骤</th><th>结果</th><th class="num">耗时</th><th>详情</th></tr></thead>
+          <tbody id="healthBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <footer>
+      <label class="hint" style="display:flex;align-items:center;gap:6px;margin-right:auto;cursor:pointer">
+        <input type="checkbox" id="healthChat" checked> 含真实对话（会消耗极少量积分）
+      </label>
+      <button id="btnHealthRetry">重新检查</button>
+      <button class="primary" id="btnHealthClose">关闭</button>
+    </footer>
+  </div>
+</div>
+
 <!-- 开学季券码 -->
 <div class="veil" id="vcVeil">
   <div class="dlg">
