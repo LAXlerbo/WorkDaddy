@@ -201,7 +201,8 @@ function loadConf() {
   } catch (_) { /* 首次运行没有配置文件，用默认值 */ }
 }
 
-function saveConf(patch) {
+function saveConf(patch, strict = false) {
+  const previous = { ...state };
   if (patch && typeof patch === 'object') {
     if (patch.enabled !== undefined) state.enabled = !!patch.enabled;
     if (patch.intervalMs !== undefined) {
@@ -304,17 +305,19 @@ function saveConf(patch) {
       tempSweep: state.tempSweep, tempSweepDays: state.tempSweepDays,
       tempSweepIntervalMs: state.tempSweepIntervalMs,
     }, null, 2));
-  } catch (e) { CFG.log(`[ck-memory] 保存配置失败: ${e.message}`); }
+  } catch (e) {
+    Object.assign(state, previous);
+    CFG.log(`[ck-memory] 保存配置失败: ${e.message}`);
+    if (strict) throw e;
+  }
   return state;
 }
 
 function atomicWrite(file, text) {
   const tmp = file + '.tmp-' + process.pid;
   fs.writeFileSync(tmp, text, 'utf8');
-  try { fs.renameSync(tmp, file); } catch (_) {
-    try { fs.unlinkSync(file); } catch (__) {}
-    fs.renameSync(tmp, file);
-  }
+  // Never unlink a good configuration if the replacement cannot be committed.
+  fs.renameSync(tmp, file);
 }
 
 /* ================= SQLite ================= */
@@ -1460,7 +1463,7 @@ function setBind(sid, pid) {
   if (changed) saveBind();
   // 换会话的瞬间把它排进索引队列 —— 这才是「点开会话就该有条记忆」的实现。
   // ⚠️ 只在「真的换了」时做，2 秒一次的心跳续约不重复处理。
-  if (switched) enqueueAutoFollow(s);
+  if (switched && state.enabled) enqueueAutoFollow(s);
   return true;
 }
 
@@ -1681,9 +1684,14 @@ function sessionList(opts) {
 
 /** 面板里点「删除索引」：只删这一条会话的行，源 transcript 一个字都不动。 */
 function dropSession(db, sid) {
-  const n = purgeSession(db, sid);
-  try { db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid); } catch (_) {}
-  return n;
+  db.exec('SAVEPOINT ck_drop');
+  try {
+    const n = purgeSession(db, sid);
+    db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid);
+    db.exec('RELEASE ck_drop');
+    invalidateDfCache();
+    return n;
+  } catch (e) { db.exec('ROLLBACK TO ck_drop; RELEASE ck_drop'); throw e; }
 }
 
 function getSession(db, sid) {
@@ -1718,10 +1726,12 @@ function purgeSession(db, sid) {
       const sql = `DELETE FROM seg_fts WHERE rowid IN (${chunk.map(() => '?').join(',')})`;
       try { db.prepare(sql).run(...chunk); } catch (_) {
         const one = db.prepare('DELETE FROM seg_fts WHERE rowid = ?');
-        for (const id of chunk) { try { one.run(id); } catch (__) {} }
+        for (const id of chunk) one.run(id);
       }
     }
   }
+  // SQLite may reuse row ids. A missing source is preferable to an unrelated quote.
+  db.prepare('UPDATE fact SET src_seg_id=0 WHERE sid=? AND src_seg_id>0').run(sid);
   db.prepare('DELETE FROM seg WHERE sid = ?').run(sid);
   return ids.length;
 }
@@ -1729,7 +1739,8 @@ function purgeSession(db, sid) {
 /** 清空全库索引（FTS 用 delete-all，比逐行快几个数量级） */
 function purgeAll(db) {
   try { db.exec("INSERT INTO seg_fts(seg_fts) VALUES('delete-all')"); }
-  catch (_) { try { db.exec('DELETE FROM seg_fts'); } catch (__) {} }
+  catch (_) { db.exec('DELETE FROM seg_fts'); }
+  db.exec('UPDATE fact SET src_seg_id=0 WHERE src_seg_id>0');
   db.exec('DELETE FROM seg');
   db.exec('DELETE FROM sessions');
 }
@@ -1757,14 +1768,7 @@ function ingestSession(db, target, opts) {
   }
 
   const rebuild = offset === 0;
-  if (rebuild && prev) {
-    // ⚠️⚠️ 这一步不能省，而且必须真的生效。早先两个连环坑：
-    //    ① 写成 `prev = o.force ? null : getSession(...)` ⇒ force 时跳过删除 ⇒ 整库翻倍；
-    //    ② 修了 ① 之后仍然翻倍 —— 因为 FTS 表是 contentless 的，DELETE 直接报错，
-    //       而外面套着 `catch (_) {}` 把异常吞了 ⇒ 删除"看起来执行了"其实没有。
-    //       实测 25599 条被堆到 102339 条。现在表已改为普通 FTS5，且不再吞异常。
-    purgeSession(db, target.sid);
-  }
+  // Read first. Replacing old segments and writing the new index share a savepoint.
 
   let buf = '';
   try {
@@ -1773,7 +1777,7 @@ function ingestSession(db, target, opts) {
       const len = Math.max(0, target.size - offset);
       if (len > 0) {
         const b = Buffer.allocUnsafe(len);
-        fs.readSync(fd, b, 0, len, offset);
+        if (fs.readSync(fd, b, 0, len, offset) !== len) throw new Error('会话文件已变化，请刷新重试');
         buf = b.toString('utf8');
       }
     } finally { fs.closeSync(fd); }
@@ -1803,8 +1807,11 @@ function ingestSession(db, target, opts) {
   const bumpDup = db.prepare('UPDATE seg SET dup = COALESCE(dup,1) + 1, last_ts = ? WHERE id = ?');
   let merged = 0;
 
-  db.exec('BEGIN');
+  db.exec('SAVEPOINT ck_ingest');
   try {
+    const links = rebuild && prev ? db.prepare(`SELECT f.id, s.h FROM fact f JOIN seg s
+      ON s.sid=f.sid AND s.id=f.src_seg_id WHERE f.sid=? AND s.h<>''`).all(target.sid) : [];
+    if (rebuild && prev) purgeSession(db, target.sid);
     for (const line of lines) {
       const s = line.trim();
       if (!s) continue;
@@ -1835,6 +1842,7 @@ function ingestSession(db, target, opts) {
       seq++;
       if (row.ts) { if (!firstTs || row.ts < firstTs) firstTs = row.ts; if (row.ts > lastTs) lastTs = row.ts; }
     }
+    if (rebuild && prev && Number(prev.n_seg) > 0 && !seq) throw Error('未读到完整对话，已保留原索引');
     // 回合收尾。
     // ⚠️⚠️ 两种情况必须分开，实测踩过：
     //   全量导入（rebuild）时如果只做增量收尾，只会标出「最后一个回合」的结论，
@@ -1849,12 +1857,19 @@ function ingestSession(db, target, opts) {
       src_path: target.path, byte_off: consumed, file_size: target.size,
       n_seg: seq, first_ts: firstTs, last_ts: lastTs,
     });
-    db.exec('COMMIT');
+    if (links.length) {
+      const attach = db.prepare('UPDATE fact SET src_seg_id=? WHERE sid=? AND id=?');
+      for (const link of links) {
+        const row = findDup.get(target.sid, link.h);
+        if (row) attach.run(row.id, target.sid, link.id);
+      }
+    }
+    db.exec('RELEASE ck_ingest');
     // ⚠️⚠️⚠️ 必须在 COMMIT 之后清：提交前清掉的话，若事务回滚，缓存里留下的是
     //   一份「读得到刚回滚掉的行」的 df ⇒ 拒答判据会放行一个其实不存在的话题。
     invalidateDfCache();
   } catch (e) {
-    try { db.exec('ROLLBACK'); } catch (_) {}
+    try { db.exec('ROLLBACK TO ck_ingest; RELEASE ck_ingest'); } catch (_) {}
     return { added: 0, error: e.message };
   }
 
@@ -2861,7 +2876,7 @@ function factDialog(db, sid, fromSeq, toSeq, cap) {
   }
   return {
     text: lines.join('\n'), n: lines.length,
-    lastSeq: rows.length ? Number(rows[rows.length - 1].seq) : toSeq,
+    lastSeq: src.length ? src[src.length - 1].seq : fromSeq,
     firstId: rows.length ? Number(rows[0].id) : 0,
     src: src,
   };
@@ -2880,11 +2895,10 @@ function factDialog(db, sid, fromSeq, toSeq, cap) {
  *   所以真正来源那一行的覆盖率会明显高于其他行。覆盖率相同则取靠后的
  *   （结论通常出现在后面那句，而不是问题那一句）。
  *
- * ⚠️ 覆盖率全为 0 时**不硬凑**：退回 firstId，宁可粗也不写错的来源。
+ * 覆盖率全为 0 时不生成关联，不能把本批第一句话当成来源。
  */
 function bestSrcSeg(item, srcList) {
   if (!srcList || !srcList.length) return 0;
-  if (srcList.length === 1) return srcList[0].id;
   const gramsOf = (s) => {
     const out = new Set();
     for (const m of String(s || '').match(/[\u4e00-\u9fa5]+/g) || []) {
@@ -2895,7 +2909,7 @@ function bestSrcSeg(item, srcList) {
     return out;
   };
   const g = gramsOf(item.text);
-  if (!g.size) return srcList[0].id;
+  if (!g.size) return 0;
   let best = null;
   let bestCov = 0;
   for (const s of srcList) {
@@ -2905,7 +2919,7 @@ function bestSrcSeg(item, srcList) {
     const cov = hit / g.size;
     if (cov >= bestCov) { bestCov = cov; best = s; }   // >= ⇒ 覆盖率相同时取靠后的
   }
-  return best && bestCov > 0 ? best.id : srcList[0].id;
+  return best && bestCov > 0 ? best.id : 0;
 }
 
 /**
@@ -2922,7 +2936,7 @@ async function extractFacts(sid, opts) {
   let prog = null;
   try { prog = db.prepare('SELECT * FROM factq WHERE sid = ?').get(sid); } catch (_) {}
   const fromSeq = o.fromSeq !== undefined ? Number(o.fromSeq)
-    : (prog ? Number(prog.last_seq || -1) : -1);
+    : Number(prog?.last_seq ?? -1);
 
   // 找到当前最大 seq。要抽的区间是 (fromSeq, maxSeq]
   let maxSeq = -1;
@@ -2946,7 +2960,8 @@ async function extractFacts(sid, opts) {
 
   const dlg = factDialog(db, sid, fromSeq, maxSeq, o.cap || 12000);
   if (dlg.n < 2) {
-    // 只有一两条不构成一个回合，跳过（但把进度推过去，免得卡住）
+    // Keep an unfinished turn pending until the reply arrives.
+    if (dlg.n === 1) return { ok: true, added: 0, n: 0, why: 'too-few' };
     try {
       db.prepare('INSERT INTO factq(sid,last_seq,last_at,n_fact,n_call,err) VALUES(?,?,?,?,?,?) ' +
         'ON CONFLICT(sid) DO UPDATE SET last_seq=excluded.last_seq')
@@ -2961,6 +2976,11 @@ async function extractFacts(sid, opts) {
   const prompt = factPrompt(dlg.text, Number(state.factGuard) || 8);
 
   const r = await callFactModel(Object.assign({}, ep, { model: model }), prompt, o);
+  // The transcript can be removed or rebuilt while a model response is in flight.
+  const fresh = factDialog(db, sid, fromSeq, maxSeq, o.cap || 12000);
+  if (fresh.text !== dlg.text || fresh.src.some((s,i) => s.id !== dlg.src[i]?.id || s.seq !== dlg.src[i]?.seq)) {
+    return { ok:false, added:0, n:0, why:'会话索引已变化，请重新提炼' };
+  }
   if (!r.ok) {
     try {
       db.prepare('INSERT INTO factq(sid,last_seq,last_at,n_fact,n_call,err) VALUES(?,?,?,?,?,?) ' +
@@ -2990,7 +3010,7 @@ async function extractFacts(sid, opts) {
       db.prepare('INSERT INTO factq(sid,last_seq,last_at,n_fact,n_call,err) VALUES(?,?,?,?,?,?) ' +
         'ON CONFLICT(sid) DO UPDATE SET last_seq=excluded.last_seq, last_at=excluded.last_at, ' +
         'n_fact=COALESCE(factq.n_fact,0)+excluded.n_fact, n_call=COALESCE(factq.n_call,0)+1, err=excluded.err')
-        .run(sid, maxSeq, now, added, 1, '');
+        .run(sid, dlg.lastSeq, now, added, 1, '');
       db.exec('COMMIT');
     } catch (e) {
       try { db.exec('ROLLBACK'); } catch (_) {}
@@ -3996,7 +4016,8 @@ function timeline(sid, limit) {
 function stats() {
   const db = open();
   const base = {
-    available: available(), enabled: state.enabled, intervalMs: state.intervalMs,
+    available: !!db, enabled: state.enabled, intervalMs: state.intervalMs, factExtract: !!state.factExtract,
+    memoryUiVersion: 45, sqliteMissing: !available(), consolidate: !!state.consolidate,
     dbFile: dbFile(), dbBytes: 0, segments: 0, sessions: 0, from: '', to: '',
     active: null,
   };
@@ -4369,6 +4390,7 @@ function nextFactSession(db) {
   if (!cand.length) return null;
 
   const stmtProg = db.prepare('SELECT last_seq, last_at, err FROM factq WHERE sid = ?');
+  const stmtReply = db.prepare("SELECT 1 FROM seg WHERE sid=? AND seq>? AND kind='assistant' AND COALESCE(pri,0)>=1 AND COALESCE(noise,0)=0 LIMIT 1");
   const stmtMax = db.prepare('SELECT COALESCE(MAX(seq),-1) m FROM seg WHERE sid = ?');
   const stmtTurn = db.prepare(
     "SELECT COUNT(*) c FROM seg WHERE sid=? AND seq>? AND kind='user' AND COALESCE(noise,0)=0"
@@ -4383,11 +4405,12 @@ function nextFactSession(db) {
       maxSeq = Number(stmtMax.get(sid).m);
     } catch (_) { continue; }
     if (maxSeq < 0) continue;                                  // 还没索引
-    const from = prog ? Number(prog.last_seq || -1) : -1;
+    const from = Number(prog?.last_seq ?? -1);
     if (maxSeq <= from) continue;                              // 已经抽到最新
     let turns = 0;
     try { turns = Number(stmtTurn.get(sid, from).c) || 0; } catch (_) {}
     if (turns <= 0) continue;                                  // 只有我的输出，没有新需求
+    if (turns === 1 && !stmtReply.get(sid, from)) continue;    // 未完成回合不能一直占用队首
     const waited = Date.now() - Number(prog ? prog.last_at || 0 : 0);
     // 攒够回合就抽；攒不够就看等多久（与 extractFacts 里的判断一致）
     const ready = turns >= Number(state.factBatchTurns || 6) || waited >= Number(state.factMaxWaitMs || 600000);
@@ -4531,7 +4554,8 @@ function logConsol(db, runId, op, sid, factId, before, after, why) {
       after ? JSON.stringify(after) : null,
       String(why || '').slice(0, 500));
   } catch (e) {
-    CFG.log('[ck-memory] 整理日志写入失败（该条将不可回滚）: ' + e.message);
+    CFG.log('[ck-memory] 整理日志写入失败，撤销本次变更: ' + e.message);
+    throw e;
   }
 }
 
@@ -4574,7 +4598,7 @@ function consolEnt(db, runId, opts) {
     const extra = have.filter((h) => !wantNorms.has(String(h.norm)));
     if (!missing.length && !extra.length) continue;
 
-    const before = { ents: have.map((h) => ({ ent: h.ent, norm: h.norm })) };
+    const before = { fingerprint: normHash(text), ents: have.map((h) => ({ ent: h.ent, norm: h.norm })) };
     // ⚠️ 直接调 indexFactEnts 而不是在这里重写一遍插入逻辑：
     //   实体索引只有一处实现（先 DELETE 再 INSERT），复用它才不会出现两套规则。
     indexFactEnts(db, String(r.sid || ''), id, text);
@@ -4693,6 +4717,8 @@ function applyMergeCandidate(db, keepId, dropId, opts) {
   const a = factSnapshot(db, Number(keepId));
   const b = factSnapshot(db, Number(dropId));
   if (!a || !b) return { ok: false, why: '事实不存在（可能已被删除）' };
+  if ((o.sid && o.sid !== a.sid) || (o.keepText !== undefined && o.keepText !== a.text) ||
+      (o.dropText !== undefined && o.dropText !== b.text)) return { ok:false, why:'事实已变化，请重新扫描' };
   if (Number(a.valid_to) || Number(b.valid_to)) {
     return { ok: false, why: '其中一条已经失效，无需再合并' };
   }
@@ -5032,14 +5058,23 @@ function rollbackConsol(db, runId) {
     let before = null;
     try { before = r.before ? JSON.parse(r.before) : null; } catch (_) {}
     if (!before) { errs.push('#' + r.id + ' 无快照'); continue; }
+    db.exec('SAVEPOINT ck_undo');
     try {
+      const actual = factSnapshot(db, Number(r.fact_id));
+      const after = JSON.parse(r.after || 'null');
+      if (!actual || actual.sid !== r.sid || !after || (before.text != null && before.text !== actual.text) ||
+          (before.fingerprint && before.fingerprint !== normHash(actual.text))) throw Error('事实已变化，未回滚');
       if (r.op === 'ent-fill') {
+        const keys = arr => JSON.stringify(arr.map(e => [e.norm, e.ent]).sort());
+        const current = db.prepare('SELECT ent, norm FROM ent WHERE fact_id=?').all(r.fact_id);
+        if (keys(current) !== keys(after.ents)) throw Error('实体链接已变化，未回滚');
         // 实体：直接按 before 快照重建（先清后插，与 indexFactEnts 同路径）
         const sid = String(before.sid || r.sid || '');
         db.prepare('DELETE FROM ent WHERE fact_id = ?').run(Number(r.fact_id));
         const ins = db.prepare('INSERT OR REPLACE INTO ent(sid,fact_id,ent,norm,n) VALUES(?,?,?,?,?)');
         for (const e of before.ents || []) ins.run(sid, Number(r.fact_id), e.ent, e.norm, 1);
       } else {
+        if (['valid_to','vt_reason','conf'].some(k => actual[k] !== after[k])) throw Error('事实状态已变化，未回滚');
         db.prepare('UPDATE fact SET valid_to = ?, vt_reason = ?, conf = ? WHERE id = ?')
           .run(before.valid_to === undefined ? null : before.valid_to,
             before.vt_reason === undefined ? null : before.vt_reason,
@@ -5047,8 +5082,10 @@ function rollbackConsol(db, runId) {
             Number(r.fact_id));
       }
       db.prepare('UPDATE consol_log SET undone = 1 WHERE id = ?').run(Number(r.id));
+      db.exec('RELEASE ck_undo');
       n++;
     } catch (e) {
+      db.exec('ROLLBACK TO ck_undo; RELEASE ck_undo');
       errs.push('#' + r.id + ' ' + e.message.slice(0, 80));
     }
   }
@@ -5346,8 +5383,8 @@ async function tempSweep(reason) {
   /* 可用空间在**父目录**上取前后差值：逐个 profile 取会把「另一个 profile 同时在写」
    * 算进差值里，误差比一次性前后差更大。 */
   const base = tempBase();
-  const free0 = await fsFree(base);
   tempSweepBusy = true;
+  const free0 = await fsFree(base);
   let removed = 0, failed = 0;
   const t0 = Date.now();
   try {
@@ -5425,6 +5462,18 @@ function tempTick(reason) {
   tempSweep(reason).catch((e) => CFG.log(`[ck-memory] 临时文件清理异常: ${e.message}`));
 }
 
+// Retain a single delayed first run for each worker, including settings restarts.
+const starts = new Map();
+function cancelStart(name) {
+  clearTimeout(starts.get(name));
+  starts.delete(name);
+}
+function scheduleStart(name, delay, work) {
+  cancelStart(name);
+  const handle = setTimeout(() => { starts.delete(name); work(name); }, delay);
+  handle.unref?.();
+  starts.set(name, handle);
+}
 function startTempTimer() {
   if (!state.tempSweep) {
     if (tempTimer) { clearInterval(tempTimer); tempTimer = null; }
@@ -5434,7 +5483,7 @@ function startTempTimer() {
   readTempSweepState();
   // 启动后先等 90 秒：daemon 刚起来时索引器与抽取都在跑，清理要扫上万条目，
   // 挤在一起会让面板首屏变慢（用户第一印象）。
-  setTimeout(() => tempTick('temp-startup'), 90000);
+  scheduleStart('temp-startup', 90000, tempTick);
   tempTimer = setInterval(() => tempTick('temp-tick'), 3600000);
   if (tempTimer.unref) tempTimer.unref();
   CFG.log('[ck-memory] 临时文件清理已启动，探测间隔 3600000ms（实际间隔 ' +
@@ -5463,7 +5512,7 @@ function startAll() {
    *   抽取自己会看 factExtract，不需要 enabled 替它把关。
    */
   if (available() && state.factExtract && !factTimer) {
-    setTimeout(() => factTick('fact-startup'), 20000);
+    scheduleStart('fact-startup', 20000, factTick);
     factTimer = setInterval(() => factTick('fact-tick'), 60000);
     if (factTimer.unref) factTimer.unref();
     CFG.log('[ck-memory] 事实抽取已启动，探测间隔 60000ms' +
@@ -5482,7 +5531,7 @@ function startAll() {
    *   整理要扫全表，挤在一起会让面板首屏变慢（用户第一印象）。
    */
   if (available() && state.consolidate && !consolTimer) {
-    setTimeout(() => consolTick('consol-startup'), 60000);
+    scheduleStart('consol-startup', 60000, consolTick);
     consolTimer = setInterval(() => consolTick('consol-tick'), 600000);
     if (consolTimer.unref) consolTimer.unref();
     CFG.log('[ck-memory] 后台整理已启动，探测间隔 600000ms（实际间隔 ' +
@@ -5499,13 +5548,14 @@ function startAll() {
   if (!available() || !state.enabled) return;
   if (timer) return;
   // 首次索引延后，别和 daemon 启动抢 IO
-  setTimeout(() => tick('startup'), 6000);
+  scheduleStart('startup', 6000, tick);
   timer = setInterval(() => tick('tick'), state.intervalMs);
   if (timer.unref) timer.unref();
   CFG.log(`[ck-memory] 索引器已启动，间隔 ${state.intervalMs}ms`);
 }
 
 function stopAll() {
+  for (const name of starts.keys()) cancelStart(name);
   if (timer) { clearInterval(timer); timer = null; }
   if (factTimer) { clearInterval(factTimer); factTimer = null; }
   if (consolTimer) { clearInterval(consolTimer); consolTimer = null; }
@@ -5514,23 +5564,37 @@ function stopAll() {
 }
 
 function restartTimer() {
+  for (const name of starts.keys()) cancelStart(name);
   if (timer) { clearInterval(timer); timer = null; }
   if (factTimer) { clearInterval(factTimer); factTimer = null; }
   if (consolTimer) { clearInterval(consolTimer); consolTimer = null; }
   if (tempTimer) { clearInterval(tempTimer); tempTimer = null; }
-  // 临时清理与索引开关无关：关掉自动索引时也要能把它恢复回来
-  // （否则「改一次配置」就把清理定时器永久弄没了，而且日志里一句话都没有）
-  if (state.enabled) startAll(); else startTempTimer();
+  // startAll gates each worker separately. A settings change must not stop extraction.
+  startAll();
 }
 
 /* ================= HTTP API ================= */
 
-function readBody(req, cb) {
-  let raw = '';
-  let done = false;
-  req.on('data', (c) => { raw += c; if (raw.length > 1e6) { try { req.destroy(); } catch (_) {} } });
-  req.on('end', () => { if (done) return; done = true; let o = {}; try { o = raw ? JSON.parse(raw) : {}; } catch (_) { o = {}; } cb(o); });
-  req.on('error', () => { if (!done) { done = true; cb({}); } });
+function readBody(req, res, cb) {
+  // An invalid request must never become {} (the full-library rebuild command).
+  let raw = '', done = false;
+  function reject() {
+    if (done) return;
+    done = true;
+    send(res, 400, { ok:false, error:'请求内容不完整，请刷新重试' });
+  }
+  req.setEncoding?.('utf8');
+  req.on('data', c => { if (!done && (raw += c).length > 1e6) reject(); });
+  req.on('end', () => {
+    if (done) return;
+    let body;
+    try { body = JSON.parse(raw); } catch (_) { return reject(); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return reject();
+    if (Object.hasOwn(body, 'sid') && (typeof body.sid !== 'string' || !/^[A-Za-z0-9_-]{6,64}$/.test(body.sid))) return reject();
+    done = true;
+    cb(body);
+  });
+  req.on('error', reject);
 }
 
 function send(res, code, obj) {
@@ -5557,10 +5621,41 @@ function isIndexed(sid) {
   try { return !!db.prepare('SELECT 1 FROM sessions WHERE sid = ?').get(sid); } catch (_) { return false; }
 }
 
+function persistSettings(res, patch) {
+  try { return saveConf(patch, true); }
+  catch (e) {
+    send(res, 500, { ok: false, error: '保存配置失败：' + e.message });
+    return null;
+  }
+}
+
 function handleApi(req, res, pathname) {
   const sub = String(pathname || '').replace(/^\/api\/ck-memory\/?/, '').replace(/\/+$/, '');
   const method = (req.method || 'GET').toUpperCase();
 
+  // The host panel can mount successfully even when the optional memory extension fails.
+  // Keep the local diagnostic free of conversation identifiers, titles and content.
+  if (sub === 'mounted' && method === 'POST') {
+    return readBody(req, res, body => {
+      if (body.revision !== '45') return send(res, 409, {ok:false, error:'记忆面板版本不一致'});
+      const automatic = ['enabled','autoInject','factExtract','consolidate','tempSweep'].filter(k => state[k]);
+      let database = 'new';
+      if (fs.existsSync(dbFile())) {
+        let probe;
+        try {
+          const { DatabaseSync } = loadSqlite();
+          probe = new DatabaseSync(dbFile(), { readOnly:true });
+          probe.prepare('SELECT id FROM seg LIMIT 0').all();
+          probe.prepare('SELECT rowid FROM seg_fts LIMIT 0').all();
+          probe.prepare('SELECT id FROM fact LIMIT 0').all();
+          database = 'readable';
+        } catch (_) { database = 'unavailable'; }
+        finally { probe?.close(); }
+      }
+      CFG.log(`[ck-memory] mounted ui=45 pid=${process.pid} node=${process.version} sqlite=${available()} database=${database} automatic=${automatic.join(',') || 'off'}`);
+      return send(res, 200, {ok:true});
+    });
+  }
   if (sub === 'status' && method === 'GET') {
     return send(res, 200, { ok: true, stats: stats(), lastRun, lastBackfill });
   }
@@ -5586,7 +5681,7 @@ function handleApi(req, res, pathname) {
   }
 
   if (sub === 'tempsweep' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       if (body && body.run) {
         if (tempSweepBusy) return send(res, 200, { ok: true, busy: true, last: lastTempSweep });
         tempSweep('manual')
@@ -5594,10 +5689,10 @@ function handleApi(req, res, pathname) {
           .catch((e) => send(res, 200, { ok: false, error: e.message, last: lastTempSweep }));
         return;
       }
-      saveConf({ tempSweep: body && body.tempSweep, tempSweepDays: body && body.tempSweepDays });
+      if (!persistSettings(res, { tempSweep: body && body.tempSweep, tempSweepDays: body && body.tempSweepDays })) return;
       // 关掉时立刻停表，开开时立刻挂上；不用等下一轮配置重载
       if (state.tempSweep) startTempTimer();
-      else if (tempTimer) { clearInterval(tempTimer); tempTimer = null; }
+      else if (tempTimer) { cancelStart('temp-startup'); clearInterval(tempTimer); tempTimer = null; }
       return send(res, 200, {
         ok: true,
         config: { tempSweep: !!state.tempSweep, tempSweepDays: state.tempSweepDays },
@@ -5611,15 +5706,18 @@ function handleApi(req, res, pathname) {
   }
 
   if (sub === 'config' && method === 'POST') {
-    return readBody(req, (body) => {
-      const next = saveConf(body);
+    return readBody(req, res, (body) => {
+      const next = persistSettings(res, body);
+      if (!next) return;
       restartTimer();
       // 开关一变就顺手把 hook 校准一次：用户关掉自动注入时不必去动 settings.json，
       // 运行时判断 autoInject 就够了；但打开时若 hook 没注册，就永远收不到调用。
-      if (body && body.autoInject !== undefined) {
-        try { ensureHookConfig(); } catch (_) {}
+      let warning = '';
+      if (body && body.autoInject) {
+        try { const hook = ensureHookConfig(); if (!hook.ok) warning = hook.reason || 'hook'; }
+        catch (_) { warning = 'hook'; }
       }
-      return send(res, 200, { ok: true, config: Object.assign({}, next) });
+      return send(res, 200, { ok: true, config: Object.assign({}, next), warning });
     });
   }
 
@@ -5661,14 +5759,14 @@ function handleApi(req, res, pathname) {
    * ⚠️ 静默失败，绝不因为 sid 格式不对就报错刷屏 —— 面板每 2 秒打一次。
    */
   if (sub === 'bind' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const okBind = setBind(body.sid, body.pid);
       return send(res, 200, { ok: true, accepted: okBind, bind: bindInfo() });
     });
   }
 
   if (sub === 'search' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const t = apiSid(body.sid);
       if (!t) return send(res, 200, { ok: true, hits: [], note: '未定位到当前会话' });
       if (t.explicit && !isIndexed(t.sid)) {
@@ -5748,8 +5846,8 @@ function handleApi(req, res, pathname) {
     const u = new URL('http://x' + (req.url || '/'));
     const sid = String(u.searchParams.get('sid') || '').trim();
     const lim = Math.min(Math.max(Number(u.searchParams.get('limit')) || 80, 1), 500);
-    const all = u.searchParams.get('all') === '1';
-    const r = entityList(sid, { limit: lim, crossSid: !sid });
+    const all = u.searchParams.get('all') === '1' || u.searchParams.get('expired') === '1';
+    const r = entityList(sid, { limit: lim, crossSid: !sid, liveOnly: !all });
     return send(res, 200, { ok: true, sid: sid, items: r.items || [], crossSid: !sid });
   }
 
@@ -5764,10 +5862,24 @@ function handleApi(req, res, pathname) {
     return send(res, 200, { ok: true, ent: ent, norm: normEnt(ent), items: r.items || [] });
   }
 
+  // A segment id is not a conversation sequence number. Never substitute a search hit.
+  if (sub === 'fact-source' && method === 'GET') {
+    const db = open();
+    if (!db) return send(res, 503, { ok: false, error: 'SQLite 不可用' });
+    const q = new URL(req.url, 'http://localhost').searchParams;
+    try {
+      const row = db.prepare(`SELECT s.id, s.sid, s.seq, s.ts, s.role, s.text FROM fact f
+        JOIN seg s ON s.sid = f.sid AND s.id = f.src_seg_id
+        WHERE f.id = ? AND f.sid = ? AND f.src_seg_id = ? AND s.kind IN ('user','assistant')`)
+        .get(Number(q.get('id')), String(q.get('sid') || ''), Number(q.get('seg')));
+      return send(res, 200, { ok: true, item: row ? { ...row, time: fmtTs(row.ts) } : null });
+    } catch (e) { return send(res, 500, { ok: false, error: e.message }); }
+  }
+
   /** 事实列表 / 搜索。GET ?q=&limit=&expired=1&sid= */
   if (sub === 'facts' && method === 'GET') {
     const db = open();
-    if (!db) return send(res, 200, { ok: true, items: [], stats: factStats() });
+    if (!db) return send(res, 503, { ok: false, error: 'SQLite 不可用' });
     const u = new URL('http://x' + (req.url || '/'));
     const sid = String(u.searchParams.get('sid') || '').trim();
     const q = String(u.searchParams.get('q') || '').trim();
@@ -5800,7 +5912,7 @@ function handleApi(req, res, pathname) {
 
   /** 手动触发抽取。POST { sid?, force? } —— 面板「立即提炼」按钮走这里。 */
   if (sub === 'fact-extract' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const t = apiSid(body.sid);
       if (!t) return send(res, 200, { ok: false, why: '未定位到会话' });
       if (factBusy) return send(res, 200, { ok: false, why: '已有抽取在跑，稍候' });
@@ -5819,24 +5931,34 @@ function handleApi(req, res, pathname) {
 
   /** 标记失效 / 恢复 / 删除一条事实。POST { id, action: 'expire'|'restore'|'delete' } */
   if (sub === 'fact-mark' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const db = open();
       if (!db) return send(res, 500, { ok: false, error: 'SQLite 不可用' });
       const id = Number(body.id);
       if (!(id > 0)) return send(res, 400, { ok: false, error: 'id 无效' });
       const act = String(body.action || 'expire');
       try {
+        if (!['delete','restore','expire'].includes(act)) return send(res, 400, { ok:false, error:'action 无效' });
+        if (body.sid || body.expectedText !== undefined) {
+          const actual = db.prepare('SELECT sid, text FROM fact WHERE id=?').get(id);
+          if (!actual || (body.sid && actual.sid !== body.sid) || (body.expectedText !== undefined && actual.text !== body.expectedText)) {
+            return send(res, 409, { ok:false, error:'事实已变化，请刷新再操作' });
+          }
+        }
         if (act === 'delete') {
           // ⚠️⚠️ 删事实只删这一行 + FTS 行 + 实体行，**绝不动 seg 原文**（原文是这个库的本体）
           const row = db.prepare('SELECT text FROM fact WHERE id = ?').get(id);
           if (!row) return send(res, 200, { ok: true, changed: 0, note: '不存在' });
-          db.prepare('DELETE FROM fact_fts WHERE rowid = ?').run(id);
-          // ⚠️⚠️⚠️ 实体行必须一起删。不删的话就会出现「这条事实已经不在了，
-          //   但搜 7863 仍然能通过 ent 表把它算进命中数」—— 计数虚高、结果为空，
-          //   是最难追的一类不一致（删了看着成功，检索侧却仍当它存在）。
-          try { db.prepare('DELETE FROM ent WHERE fact_id = ?').run(id); } catch (_) {}
-          const r = db.prepare('DELETE FROM fact WHERE id = ?').run(id);
-          CFG.log(`[ck-memory] 删除事实 #${id}：${String(row.text).slice(0, 50)}`);
+          let r;
+          db.exec('BEGIN IMMEDIATE');
+          try {
+            db.prepare('DELETE FROM fact_fts WHERE rowid = ?').run(id);
+            db.prepare('DELETE FROM ent WHERE fact_id = ?').run(id);
+            db.prepare('DELETE FROM consol_log WHERE fact_id = ?').run(id);
+            r = db.prepare('DELETE FROM fact WHERE id = ?').run(id);
+            db.exec('COMMIT');
+          } catch (e) { db.exec('ROLLBACK'); throw e; }
+          CFG.log(`[ck-memory] 删除事实 #${id}`);
           return send(res, 200, { ok: true, changed: Number(r.changes) || 0, action: act });
         }
         const now = Date.now();
@@ -5853,20 +5975,17 @@ function handleApi(req, res, pathname) {
 
   /** 清空事实层（不动原文）。POST {} —— 面板「清空事实」按钮。 */
   if (sub === 'fact-clear' && method === 'POST') {
-    return readBody(req, () => {
+    return readBody(req, res, () => {
       const db = open();
       if (!db) return send(res, 500, { ok: false, error: 'SQLite 不可用' });
       try {
         const n = Number(db.prepare('SELECT COUNT(*) c FROM fact').get().c) || 0;
-        db.exec('DELETE FROM fact');
-        db.exec('DELETE FROM fact_fts');
-        db.exec('DELETE FROM factq');
-        // ⚠️ 实体行必须一起清（理由同 fact-mark 里那条：残留会让检索侧以为事实还在）
-        try { db.exec('DELETE FROM ent'); } catch (_) {}
-        // ⚠️⚠️ 整理日志也必须一起清：它记的 fact_id 全都失效了，
-        //   留着的话「回滚上次整理」会去改一批已经不存在的行（改不到，但不报错），
-        //   而用户会以为回滚成功了。日志的意义是「能真的撤回去」，撤不了就该清掉。
-        try { db.exec('DELETE FROM consol_log'); } catch (_) {}
+        if (factBusy) return send(res, 409, { ok:false, error:'正在提炼，请稍后重试' });
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          db.exec('DELETE FROM fact_fts; DELETE FROM factq; DELETE FROM ent; DELETE FROM consol_log; DELETE FROM fact');
+          db.exec('COMMIT');
+        } catch (e) { db.exec('ROLLBACK'); throw e; }
         CFG.log(`[ck-memory] 清空事实层：${n} 条（seg 原文一行未动；整理日志一并清空）`);
         return send(res, 200, { ok: true, dropped: n });
       } catch (e) { return send(res, 500, { ok: false, error: e.message }); }
@@ -5882,7 +6001,7 @@ function handleApi(req, res, pathname) {
    * ⚠️ 回滚**同样要落日志**（CFG.log 里有），破坏性操作留痕是硬约束。
    */
   if (sub === 'consolidate' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const rb = String(body.rollback || '').trim();
       if (rb) {
         const db = open();
@@ -5928,14 +6047,14 @@ function handleApi(req, res, pathname) {
 
   /** 人工确认合并一对。POST { keep, drop } —— 会重新校验，不信任前端传来的判断。 */
   if (sub === 'consolidate-merge' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const db = open();
       if (!db) return send(res, 500, { ok: false, error: 'SQLite 不可用' });
       const keep = Number(body.keep), drop = Number(body.drop);
       if (!(keep > 0) || !(drop > 0) || keep === drop) {
         return send(res, 400, { ok: false, why: 'keep / drop 无效（必须是两个不同的正数 id）' });
       }
-      try { return send(res, 200, applyMergeCandidate(db, keep, drop, {})); }
+      try { return send(res, 200, applyMergeCandidate(db, keep, drop, { sid:body.sid, keepText:body.keepText, dropText:body.dropText })); }
       catch (e) { return send(res, 500, { ok: false, why: e.message }); }
     });
   }
@@ -5962,7 +6081,7 @@ function handleApi(req, res, pathname) {
   }
 
   if (sub === 'recent' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const t = apiSid(body.sid);
       if (!t) return send(res, 200, { ok: true, items: [] });
       if (t.explicit && !isIndexed(t.sid)) {
@@ -5974,7 +6093,7 @@ function handleApi(req, res, pathname) {
   }
 
   if (sub === 'timeline' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const t = apiSid(body.sid);
       if (!t) return send(res, 200, { ok: true, items: [] });
       if (t.explicit && !isIndexed(t.sid)) {
@@ -5990,7 +6109,7 @@ function handleApi(req, res, pathname) {
 
   // 加入 / 移出「自动跟踪」（只影响建索引，不影响查询范围）
   if (sub === 'follow' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       // 批量：面板「把大会话都加上」一次搞定，不用一条条点
       if (Array.isArray(body.sids)) {
         const set = new Set(state.follow || []);
@@ -6001,14 +6120,14 @@ function handleApi(req, res, pathname) {
           if (body.on === false) { if (set.delete(sid)) n++; }
           else if (!set.has(sid)) { set.add(sid); n++; }
         }
-        saveConf({ follow: Array.from(set) });
+        if (!persistSettings(res, { follow: Array.from(set) })) return;
         return send(res, 200, { ok: true, changed: n, followed: state.follow.slice() });
       }
       const sid = String(body.sid || '').trim();
       if (!/^[A-Za-z0-9_-]{6,64}$/.test(sid)) return send(res, 400, { ok: false, error: 'sid 不合法' });
       const set = new Set(state.follow || []);
       if (body.on === false) set.delete(sid); else set.add(sid);
-      saveConf({ follow: Array.from(set) });
+      if (!persistSettings(res, { follow: Array.from(set) })) return;
       return send(res, 200, { ok: true, followed: state.follow.slice() });
     });
   }
@@ -6018,7 +6137,7 @@ function handleApi(req, res, pathname) {
   //   与单条 drop 完全同一套动作（删 seg + 删 sessions 行 + 退出跟踪队列），
   //   只是循环执行并汇总条数 —— 单条删一条条点太慢，20 条就要点 20 次。
   if (sub === 'dropMany' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const db = open();
       if (!db) return send(res, 503, { ok: false, error: 'SQLite 不可用' });
       const list = Array.isArray(body.sids) ? body.sids : [];
@@ -6036,11 +6155,14 @@ function handleApi(req, res, pathname) {
           const n = dropSession(db, sid);
           removed += n;
           if (n > 0) { hit++; done.push(sid); }
-        } catch (_) { /* 单条失败不影响其余 */ }
-        // 删了就别再跟踪，否则下一轮又被回填回来
+        } catch (_) { continue; }
         if (set.delete(sid)) followChanged = true;
       }
-      if (followChanged) saveConf({ follow: Array.from(set) });
+      let warning = '';
+      if (followChanged) {
+        try { saveConf({ follow: Array.from(set) }, true); }
+        catch (_) { warning = 'follow-save'; }
+      }
       // ⚠️ 删除是破坏性操作，必须落日志：一旦「记忆怎么没了」说不清，
       //    就只能靠猜（本轮就踩过 —— 面板显示 6 条、库里只剩 2 条，
       //    当时删除路径一句日志都没有，根本没法追是哪一次调用干的）。
@@ -6049,12 +6171,12 @@ function handleApi(req, res, pathname) {
         CFG.log('[ck-memory] 删除记忆（批量）' + done.length + ' 条会话 / ' + removed +
           ' 行：' + done.map((x) => x.slice(0, 8)).join(','));
       }
-      return send(res, 200, { ok: true, removed, dropped: hit, sids: done });
+      return send(res, 200, { ok: true, removed, dropped: hit, sids: done, warning });
     });
   }
 
   if (sub === 'drop' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const db = open();
       if (!db) return send(res, 503, { ok: false, error: 'SQLite 不可用' });
       const sid = String(body.sid || '').trim();
@@ -6063,19 +6185,20 @@ function handleApi(req, res, pathname) {
       try { n = dropSession(db, sid); } catch (e) { return send(res, 500, { ok: false, error: e.message }); }
       // 删了就别再跟踪，否则下一轮又被回填回来
       const set = new Set(state.follow || []);
-      if (set.delete(sid)) saveConf({ follow: Array.from(set) });
+      if (set.delete(sid) && !persistSettings(res, { follow: Array.from(set) })) return;
       CFG.log('[ck-memory] 删除记忆 ' + sid.slice(0, 8) + ' / ' + n + ' 行（单条接口）');
       return send(res, 200, { ok: true, removed: n });
     });
   }
 
   if (sub === 'index' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const db = open();
       if (!db) return send(res, 503, { ok: false, error: 'SQLite 不可用' });
       const t = apiSid(body.sid);
       if (!t) return send(res, 404, { ok: false, error: '未定位到当前会话' });
-      const target = findSessionFile(t.sid) || findActiveSession({ fresh: true });
+      if (body.sid && !t.explicit) return send(res, 400, { ok: false, error: 'sid 不合法' });
+      const target = findSessionFile(t.sid, { fresh: true });
       if (!target) return send(res, 404, { ok: false, error: '找不到会话文件' });
       // 默认只补新增（几十 KB，毫秒级）；要全量重来用 force，别让「索引一次」变成 5 秒卡顿
       const r = ingestSession(db, target, { force: !!body.force });
@@ -6087,14 +6210,14 @@ function handleApi(req, res, pathname) {
   }
 
   if (sub === 'rebuild' && method === 'POST') {
-    return readBody(req, (body) => {
+    return readBody(req, res, (body) => {
       const db = open();
       if (!db) return send(res, 503, { ok: false, error: 'SQLite 不可用' });
       const t = apiSid(body.sid);
       try {
         if (t && t.explicit) {
           // 只重建这一条：别把其它会话的索引一起清掉
-          const f = findSessionFile(t.sid);
+          const f = findSessionFile(t.sid, { fresh: true });
           if (!f) return send(res, 404, { ok: false, error: '找不到会话文件' });
           const r = ingestSession(db, f, { force: true });
           return send(res, 200, {
@@ -6103,20 +6226,31 @@ function handleApi(req, res, pathname) {
           });
         }
         // 不带 sid：清空后重建「当前会话 + 所有跟踪的会话」
-        purgeAll(db);
+        if (body.sid) return send(res, 400, { ok: false, error: 'sid 不合法' });
         const seen = [];
         const act = findActiveSession({ fresh: true });
         if (act) seen.push(act);
         for (const sid of (state.follow || [])) {
           const f = findSessionFile(sid);
+          if (!f && isIndexed(sid)) return send(res, 409, { ok:false, error:'部分跟踪会话文件不可用，原索引已保留' });
           if (f && !seen.some((x) => x.sid === f.sid)) seen.push(f);
         }
+        if (!seen.length) return send(res, 409, { ok: false, error: '未找到可重建的会话，原索引已保留' });
         let added = 0, total = 0;
-        for (const f of seen) {
-          const r = ingestSession(db, f, {});
-          added += r.added || 0;
-          total += r.total || 0;
-        }
+        db.exec('BEGIN IMMEDIATE');
+        try {
+          const targets = new Set(seen.map(f => f.sid));
+          for (const old of db.prepare('SELECT sid FROM sessions').all()) {
+            if (!targets.has(old.sid)) dropSession(db, old.sid);
+          }
+          for (const f of seen) {
+            const r = ingestSession(db, f, { force: true });
+            if (r.error) throw new Error(r.error);
+            added += r.added || 0;
+            total += r.total || 0;
+          }
+          db.exec('COMMIT');
+        } catch (e) { db.exec('ROLLBACK'); throw e; }
         // 重建会先删掉全部旧页再重写，不收缩的话空闲页会一直堆着（实测 122MB → 56MB）
         try { db.exec('VACUUM'); } catch (_) {}
         return send(res, 200, { ok: true, added, total, sessions: seen.length });
@@ -6130,8 +6264,11 @@ function handleApi(req, res, pathname) {
     const db = open();
     if (!db) return send(res, 503, { ok: false, error: 'SQLite 不可用' });
     try {
-      purgeAll(db);
-      db.exec('VACUUM');
+      db.exec('BEGIN IMMEDIATE');
+      try { purgeAll(db); db.exec('COMMIT'); }
+      catch (e) { db.exec('ROLLBACK'); throw e; }
+      invalidateDfCache();
+      try { db.exec('VACUUM'); } catch (_) {}
     } catch (e) { return send(res, 500, { ok: false, error: e.message }); }
     return send(res, 200, { ok: true });
   }

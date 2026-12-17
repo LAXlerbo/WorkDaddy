@@ -1,0 +1,175 @@
+/* Panel foundation, tokens, FAB, composer surfaces */
+.wbs-root{position:fixed;right:22px;bottom:22px;z-index:2147483647;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;color:#1f1f1f;-webkit-font-smoothing:antialiased}
+.wbs-root,.wbs-status-popover,.wbs-credit-summary-popover,#wbs-token-stats-modal{--wbs-primary:#22c55e;--wbs-primary-rgb:34,197,94;--wbs-primary-ink:#22c55e;--wbs-primary-soft:rgba(34,197,94,.09);--wbs-primary-soft-hover:rgba(34,197,94,.14)}
+html[data-wbs-theme-id="dark"] .wbs-root,html[data-wbs-theme-id="dark"] .wbs-status-popover,html[data-wbs-theme-id="dark"] .wbs-credit-summary-popover,html[data-wbs-theme-id="dark"] #wbs-token-stats-modal,html[data-wbs-theme-id="cyber-purple"] .wbs-root,html[data-wbs-theme-id="cyber-purple"] .wbs-status-popover,html[data-wbs-theme-id="cyber-purple"] .wbs-credit-summary-popover,html[data-wbs-theme-id="cyber-purple"] #wbs-token-stats-modal,html[data-wbs-theme-id="nebula"] .wbs-root,html[data-wbs-theme-id="nebula"] .wbs-status-popover,html[data-wbs-theme-id="nebula"] .wbs-credit-summary-popover,html[data-wbs-theme-id="nebula"] #wbs-token-stats-modal{--wbs-primary:#22c55e;--wbs-primary-rgb:34,197,94;--wbs-primary-ink:#4ade80;--wbs-primary-soft:rgba(34,197,94,.12);--wbs-primary-soft-hover:rgba(34,197,94,.18)}
+.wbs-daily-rings,.wbs-status-popover{--wbs-ring-growth:var(--wbs-primary-ink);--wbs-ring-rewards:var(--wbs-primary-ink);--wbs-ring-cat:var(--wbs-primary-ink);--wbs-tip-credit:var(--wbs-primary-ink);--wbs-liquid-fill:var(--wbs-primary);--wbs-liquid-bg:color-mix(in srgb,var(--wbs-primary) 12%,var(--wb-bg-secondary,#f6f7f8));--wbs-liquid-ink:color-mix(in srgb,var(--wbs-primary-ink) 72%,var(--wb-color-text-primary,#1f1f1f))}
+.wbs-root.wbs-no-stash .wbs-stash-inline{display:none !important}
+/* `hidden` 属性必须始终生效：本插件大量用 el.hidden = true/false 控制显隐， */
+/* 但只要元素自己的类规则里写了 display（如 .wbs-sess-bbtn{display:inline-flex}）， */
+/* author 样式就会盖掉 UA 的 [hidden]{display:none}，按钮「藏不住」（空间页「重新扫描」踩过）。 */
+.wbs-root [hidden]{display:none !important}
+.wbs-fork-button{display:flex;flex:0 0 24px;align-items:center;justify-content:center;width:24px;height:24px;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:transparent;color:var(--wb-icon-secondary,rgba(0,0,0,.7));cursor:pointer;transition:color .15s ease,background-color .15s ease}
+.wbs-fork-button:hover{background:var(--wb-bg-hover,rgba(0,0,0,.06));color:var(--wb-color-text-primary,#1f1f1f)}
+.wbs-fork-button:focus-visible{outline:2px solid var(--wbs-primary,#22c55e);outline-offset:2px}
+.wbs-fork-button:disabled{opacity:.45;cursor:default}
+html.cb-dark .wbs-fork-button,html[data-theme="dark"] .wbs-fork-button,body[data-vscode-theme-name*="dark" i] .wbs-fork-button{color:var(--wb-icon-secondary,rgba(255,255,255,.7))}
+html.cb-dark .wbs-fork-button:hover,html[data-theme="dark"] .wbs-fork-button:hover,body[data-vscode-theme-name*="dark" i] .wbs-fork-button:hover{color:var(--wb-color-text-primary,#f2f3f5);background:var(--wb-bg-hover,rgba(255,255,255,.1))}
+/* 会话消息索引：跟随官方消息视口定位，tooltip 使用主题感知的毛玻璃表面 */
+.wbs-message-nav-root{position:fixed;width:24px;z-index:1000;pointer-events:none;user-select:none;-webkit-user-select:none;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--wb-color-text-primary,#1f1f1f)}
+.wbs-message-nav-rail{display:flex;width:24px;height:100%;box-sizing:border-box;flex-direction:column;align-items:center;justify-content:flex-start;gap:0;overflow:hidden;padding:6px 0;border:1px solid transparent;border-radius:8px;background:color-mix(in srgb,var(--wb-bg-popover,#fff) 16%,transparent);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:auto;touch-action:none;cursor:pointer;scrollbar-width:none;transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease,backdrop-filter .18s ease}
+.wbs-message-nav-rail:hover,.wbs-message-nav-rail:focus-within{border-color:color-mix(in srgb,var(--wb-border-subtle,#d9dadd) 72%,transparent);background:var(--wb-bg-popover,#fff);box-shadow:0 5px 18px rgba(24,28,36,.10)}
+.wbs-message-nav-rail::-webkit-scrollbar{display:none}
+.wbs-message-nav-marker{display:flex;width:22px;height:var(--wbs-message-nav-marker-height,12px);min-height:var(--wbs-message-nav-marker-height,12px);box-sizing:border-box;flex:0 0 var(--wbs-message-nav-marker-height,12px);align-items:center;justify-content:center;padding:0;border:1px solid transparent;border-radius:4px;background:color-mix(in srgb,var(--wb-bg-popover,#fff) 10%,transparent);color:var(--wb-icon-secondary,#72757d);cursor:pointer;outline:none;transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,backdrop-filter .18s ease}
+.wbs-message-nav-marker:hover,.wbs-message-nav-marker:focus-visible{border-color:var(--wb-border-subtle,rgba(20,24,32,.14));background:color-mix(in srgb,var(--wb-bg-hover,rgba(0,0,0,.06)) 82%,var(--wb-bg-popover,#fff));color:var(--wb-color-text-primary,#1f1f1f);box-shadow:0 3px 10px rgba(24,28,36,.10)}
+.wbs-message-nav-marker:focus-visible{box-shadow:0 0 0 2px color-mix(in srgb,var(--wbs-primary,#22c55e) 62%,transparent),0 3px 10px rgba(24,28,36,.10)}
+.wbs-message-nav-dot{display:block;width:5px;height:min(2px,var(--wbs-message-nav-marker-height,12px));border-radius:2px;background:currentColor;opacity:.62;transition:width .18s ease,opacity .18s ease}
+.wbs-message-nav-marker:hover .wbs-message-nav-dot,.wbs-message-nav-marker:focus-visible .wbs-message-nav-dot{width:11px;opacity:.82}
+.wbs-message-nav-marker.is-active .wbs-message-nav-dot{width:14px;opacity:1}
+.wbs-message-nav-tooltip{position:absolute;width:var(--wbs-message-nav-tooltip-max,300px);max-height:80vh;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:transparent transparent;padding:10px 11px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:8px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);box-shadow:0 12px 34px rgba(20,24,32,.18);pointer-events:none;opacity:0;transform:translateY(-50%) translateX(3px);transition:opacity .18s ease,transform .18s ease}
+.wbs-message-nav-tooltip.is-left{right:calc(100% + 10px)}.wbs-message-nav-tooltip.is-right{left:calc(100% + 10px)}
+.wbs-message-nav-tooltip::-webkit-scrollbar{width:6px}.wbs-message-nav-tooltip::-webkit-scrollbar-track,.wbs-message-nav-tooltip::-webkit-scrollbar-thumb{background:transparent}.wbs-message-nav-tooltip::-webkit-scrollbar-thumb{border-radius:6px}.wbs-message-nav-tooltip.is-scrolling{scrollbar-color:var(--wb-icon-secondary,#72757d) transparent}.wbs-message-nav-tooltip.is-scrolling::-webkit-scrollbar-thumb{background:var(--wb-icon-secondary,#72757d)}
+.wbs-message-nav-tooltip.is-visible{opacity:1;transform:translateY(-50%) translateX(0)}
+/* ⚠️ [2026-10-01 吸纳上游 1.2.10] prompt 仍是 4 行截断（保持）， */
+/* 但 **response 不能再 line-clamp** —— 它现在装的是 Markdown 渲染结果（可能 2 万字）， */
+/* 截成 6 行就白升级了。改为块级 + 由 tooltip 容器负责滚动。 */
+.wbs-message-nav-prompt{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;word-break:break-word;letter-spacing:0;-webkit-line-clamp:4;font-size:12px;font-weight:600;line-height:1.55;color:var(--wb-color-text-primary,#1f1f1f)}
+.wbs-message-nav-response{display:block;min-width:0;overflow-wrap:anywhere;margin-top:7px;padding-top:7px;border-top:1px solid var(--wb-border-subtle,rgba(20,24,32,.12));font-size:11px;font-weight:400;line-height:1.55;color:var(--wb-color-text-secondary,#5f626a)}
+/* Markdown 渲染结果的排版（标题收敛字号、代码块横滚、表格横滚、引用条） */
+.wbs-message-nav-response>:first-child{margin-top:0}.wbs-message-nav-response>:last-child{margin-bottom:0}
+.wbs-message-nav-response p{margin:0 0 8px}
+.wbs-message-nav-response :is(h1,h2,h3,h4,h5,h6){margin:12px 0 6px;font-size:12px;line-height:1.45;font-weight:650;color:var(--wb-color-text-primary)}
+.wbs-message-nav-response h1{font-size:14px}.wbs-message-nav-response h2{font-size:13px}
+.wbs-message-nav-response :is(ul,ol){margin:6px 0;padding-left:20px}
+.wbs-message-nav-response li{margin:3px 0}.wbs-message-nav-response li>p{margin:0}
+.wbs-message-nav-response blockquote{margin:8px 0;padding:2px 8px;border-left:3px solid var(--wb-border-default);color:var(--wb-color-text-secondary)}
+.wbs-message-nav-response code{padding:1px 3px;border-radius:3px;background:var(--wb-bg-tertiary);font:10.5px/1.55 var(--wb-font-code-family,monospace)}
+.wbs-message-nav-response pre{max-width:100%;box-sizing:border-box;margin:8px 0;padding:8px;overflow-x:auto;border:1px solid var(--wb-border-subtle);border-radius:6px;background:var(--wb-bg-tertiary);white-space:pre;overscroll-behavior:contain}
+.wbs-message-nav-response pre code{padding:0;background:transparent}
+.wbs-message-nav-response table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;margin:8px 0;overscroll-behavior:contain}
+.wbs-message-nav-response :is(th,td){padding:4px 7px;border:1px solid var(--wb-border-default);min-width:45px}
+.wbs-message-nav-response th{background:var(--wb-bg-tertiary);font-weight:600}
+.wbs-message-nav-response a{color:var(--wbs-primary-ink,var(--wb-color-text-primary));text-decoration:underline}
+.wbs-message-nav-response hr{border:0;border-top:1px solid var(--wb-border-subtle);margin:10px 0}
+.wbs-message-nav-response input[type="checkbox"]{width:11px;height:11px;margin:0 4px 0 0;accent-color:var(--wb-button-primary-bg);pointer-events:none}
+.wbs-message-nav-highlight{animation:wbs-message-nav-highlight .7s ease-out}
+@keyframes wbs-message-nav-highlight{0%{box-shadow:0 0 0 3px color-mix(in srgb,var(--wbs-primary,#22c55e) 48%,transparent)}100%{box-shadow:0 0 0 8px transparent}}
+/* WorkBuddy 内置引用 tooltip 复用快捷短语的气泡风格，长文本在气泡内滚动 */
+.sq-tooltip-wrapper{width:max-content!important;max-width:calc(100vw - 24px)!important;padding:0!important;border:1px solid color-mix(in srgb,var(--wb-border-subtle,#ececec) 65%,transparent)!important;border-radius:8px!important;background:var(--wb-bg-popover,#fff)!important;box-shadow:0 6px 20px rgba(0,0,0,.16)!important;color:var(--wb-color-text-primary,#1f1f1f)}
+.sq-tooltip-wrapper .sq-popover,.sq-tooltip-wrapper .sq-image-preview{width:max-content;max-width:min(240px,calc(100vw - 24px));max-height:min(48vh,240px);box-sizing:border-box;padding:5px 11px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.sq-tooltip-wrapper .sq-popover__row--title,.sq-tooltip-wrapper .sq-image-preview__title-row{display:none!important}
+.sq-tooltip-wrapper .sq-popover__locate-btn,.sq-tooltip-wrapper .sq-image-preview__locate-fab{display:none!important}
+.sq-tooltip-wrapper .sq-popover__row--selection{align-items:flex-start}
+.sq-tooltip-wrapper .sq-popover__preview{display:block;max-height:min(44vh,220px);overflow-x:hidden;overflow-y:auto;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;text-overflow:clip;scrollbar-width:thin}
+html.cb-dark .sq-tooltip-wrapper{background:var(--wb-bg-popover,#202126)!important;border-color:color-mix(in srgb,var(--wb-border-subtle,#ececec) 65%,transparent)!important;color:var(--wb-color-text-primary,#f2f3f5)}
+/* 复用 WorkBuddy 官方 InputContextTag 的消息图标与关闭图标，仅修正 sceneTag 的 hover 覆盖规则。 */
+.slate-selection-quote-sceneTag._hasCloseIcon:hover [class*="iconContainer"],.slate-selection-quote-sceneTag__readOnly._hasCloseIcon:hover [class*="iconContainer"]{visibility:hidden!important}
+.wbs-selection-quote-btn{position:fixed;z-index:1000;display:none;align-items:center;justify-content:center;min-width:64px;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.18));border-radius:8px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);box-shadow:0 7px 18px rgba(20,24,32,.2);cursor:pointer;outline:none;font:inherit;font-size:12px;line-height:1;white-space:nowrap;transition:background .15s,border-color .15s,box-shadow .15s;color-scheme:light}
+.wbs-selection-quote-btn:hover,.wbs-selection-quote-btn:focus-visible{background:color-mix(in srgb,var(--wb-bg-hover,#f3f3f3) 86%,transparent);border-color:var(--wb-border-default,#d5d5d5);box-shadow:0 8px 20px rgba(20,24,32,.2),inset 0 1px 0 rgba(255,255,255,.35)}
+html.cb-dark .wbs-selection-quote-btn,html[data-theme="dark"] .wbs-selection-quote-btn,body[data-vscode-theme-name*="dark" i] .wbs-selection-quote-btn{background:color-mix(in srgb,var(--wb-bg-popover,#202126) 70%,transparent);border-color:var(--wb-border-subtle,rgba(255,255,255,.16));color:var(--wb-color-text-primary,#f2f3f5);box-shadow:0 8px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08);color-scheme:dark}
+html.cb-dark .wbs-selection-quote-btn:hover,html.cb-dark .wbs-selection-quote-btn:focus-visible,html[data-theme="dark"] .wbs-selection-quote-btn:hover,html[data-theme="dark"] .wbs-selection-quote-btn:focus-visible,body[data-vscode-theme-name*="dark" i] .wbs-selection-quote-btn:hover,body[data-vscode-theme-name*="dark" i] .wbs-selection-quote-btn:focus-visible{background:color-mix(in srgb,var(--wb-bg-hover,#303238) 84%,transparent);border-color:var(--wb-border-subtle,rgba(255,255,255,.2));box-shadow:0 9px 24px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.08)}
+html.cb-dark .wbs-message-nav-rail,html[data-theme="dark"] .wbs-message-nav-rail,body[data-vscode-theme-name*="dark" i] .wbs-message-nav-rail{background:color-mix(in srgb,var(--wb-bg-popover,#202126) 14%,transparent);border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.cb-dark .wbs-message-nav-rail:hover,html.cb-dark .wbs-message-nav-rail:focus-within,html[data-theme="dark"] .wbs-message-nav-rail:hover,html[data-theme="dark"] .wbs-message-nav-rail:focus-within,body[data-vscode-theme-name*="dark" i] .wbs-message-nav-rail:hover,body[data-vscode-theme-name*="dark" i] .wbs-message-nav-rail:focus-within{background:var(--wb-bg-popover,#202126);border-color:var(--wb-border-subtle,rgba(255,255,255,.12));box-shadow:0 6px 20px rgba(0,0,0,.28)}
+html.cb-dark .wbs-message-nav-tooltip,html[data-theme="dark"] .wbs-message-nav-tooltip,body[data-vscode-theme-name*="dark" i] .wbs-message-nav-tooltip{background:color-mix(in srgb,var(--wb-bg-popover,#202126) 70%,transparent);border-color:var(--wb-border-subtle,rgba(255,255,255,.14));color:var(--wb-color-text-primary,#f2f3f5);box-shadow:0 14px 38px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.08)}
+/* 毛玻璃主题下移出即隐藏底色与模糊，鼠标点击留下的焦点不会让背景常驻。 */
+html[data-wbs-theme-id="nebula"] .wbs-message-nav-rail:not(:hover){background:transparent;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-wbs-theme-id="nebula"] .wbs-message-nav-marker:not(:hover){background:transparent;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-wbs-theme-id="nebula"] .wbs-message-nav-marker:not(:hover):not(:focus-visible){box-shadow:none}
+@media (prefers-reduced-motion:reduce){.wbs-message-nav-marker,.wbs-message-nav-dot,.wbs-message-nav-tooltip{transition:none!important}.wbs-message-nav-highlight{animation:none!important}}
+/* 机器人沿用 2 倍绘制尺寸，脸部变化不改变拖动热区与停靠坐标。 */
+.wbs-fab-settings{container:robot-settings / inline-size}
+.wd-bot-samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 4px;margin:8px 0 14px;--wbs-robot-shell:var(--wb-button-primary-bg,#136b52);--wbs-robot-eye:var(--wb-button-primary-fg,#fff)}
+@container robot-settings (max-width:290px){
+  .wbs-fab-settings .wd-bot-samples{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .wbs-fab-settings .wd-bot-samples>span{grid-column:span 2;min-width:0;overflow-wrap:anywhere}
+  .wbs-fab-settings .wd-bot-samples>span:nth-child(4){grid-column:2 / span 2}
+  .wbs-fab-settings .wbs-robot-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.wd-bot-samples>span{display:grid;justify-items:center;align-content:start;gap:5px;min-width:44px;font:400 var(--wbx-fs-meta,12px)/1.4 var(--wbx-font-body,system-ui);color:var(--wbx-text-secondary);text-align:center}
+.wd-bot-samples svg{color:var(--wbs-robot-shell);fill:currentColor;filter:drop-shadow(0 1px 2px rgba(0,0,0,.18))}
+.wd-bot-samples[data-wbs-robot-style="white"]{--wbs-robot-shell:#fff;--wbs-robot-eye:#111}
+.wd-bot-samples[data-wbs-robot-style="black"]{--wbs-robot-shell:#111;--wbs-robot-eye:#fff}
+.wd-bot-samples[data-wbs-robot-style="glass"]{--wbs-robot-shell:color-mix(in srgb,var(--wbx-text) 12%,var(--wbx-surface));--wbs-robot-eye:var(--wbx-text)}
+.wbs-fab[data-wbs-robot-style="theme"],.wbs-root[data-wbs-robot-style="theme"] .wbs-automation-stop{--wbs-robot-shell:var(--wb-button-primary-bg,#136b52);--wbs-robot-eye:var(--wb-button-primary-fg,#fff);--wbs-robot-rim:var(--wb-border-subtle,transparent)}
+.wbs-fab[data-wbs-robot-style="black"]{--wbs-robot-shell:#111;--wbs-robot-eye:#fff;--wbs-robot-rim:rgba(255,255,255,.14)}
+.wbs-fab[data-wbs-robot-style="glass"]{--wbs-robot-shell:color-mix(in srgb,var(--wb-bg-popover,#fff) 42%,transparent);--wbs-robot-eye:transparent;--wbs-robot-blur:blur(14px) saturate(1.3);--wbs-robot-rim:color-mix(in srgb,var(--wb-color-text-primary,#222) 18%,transparent)}
+.wbs-fab[data-wbs-robot-style="white"]{--wbs-robot-shell:#fff;--wbs-robot-eye:#111;--wbs-robot-rim:rgba(255,255,255,.55)}
+.wbs-fab{--wbs-robot-shell:#111;--wbs-robot-eye:#fff;--wbs-robot-blur:none;--wbs-robot-rim:rgba(255,255,255,.55);position:fixed;right:22px;bottom:22px;z-index:2147483647;transform:scale(0.5);transform-origin:bottom right;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;will-change:transform;transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.wbs-fab-health-dot{position:absolute;top:-5px;left:-5px;width:14px;height:14px;border-radius:50%;background:#8b8f98;border:2px solid #141416;box-shadow:0 1px 3px rgba(0,0,0,.5);z-index:3}
+.wbs-fab-health-dot.running{background:#4da3ff}.wbs-fab-health-dot.blocked{background:#ffb03a}.wbs-fab-health-dot.error{background:#ef6262}.wbs-fab-health-dot.suspected{background:#f08a3c}.wbs-fab-health-dot.stopped{background:#9ca3af}
+.wbs-health-status{display:none;align-items:center;min-height:18px;padding:2px 7px;border-radius:999px;font-size:10px;line-height:14px;white-space:nowrap;color:var(--wb-color-text-secondary,#666);background:var(--wb-bg-tertiary,#f2f2f2)}
+.wbs-health-status.running,.wbs-health-status.blocked,.wbs-health-status.error,.wbs-health-status.suspected,.wbs-health-status.stopped{display:inline-flex}
+.wbs-health-status.running{color:#2369a8;background:rgba(77,163,255,.14)}.wbs-health-status.blocked{color:#9a5b00;background:rgba(255,176,58,.18)}.wbs-health-status.error{color:#a52828;background:rgba(239,98,98,.16)}.wbs-health-status.suspected{color:#9a4d0a;background:rgba(240,138,60,.17)}.wbs-health-status.stopped{color:var(--wb-color-text-secondary,#666)}
+html.cb-dark .wbs-health-status.running,html[data-theme="dark"] .wbs-health-status.running{color:#b9dcff;background:rgba(77,163,255,.22)}html.cb-dark .wbs-health-status.blocked,html[data-theme="dark"] .wbs-health-status.blocked{color:#ffd58d;background:rgba(255,176,58,.24)}html.cb-dark .wbs-health-status.error,html[data-theme="dark"] .wbs-health-status.error{color:#ffb3b3;background:rgba(239,98,98,.25)}html.cb-dark .wbs-health-status.suspected,html[data-theme="dark"] .wbs-health-status.suspected{color:#ffc18d;background:rgba(240,138,60,.24)}
+/* 休眠状态仍由天线顶部圆点提示。 */
+.wbs-fab.hidden{display:none}
+.wbs-fab .click{position:relative;transition:transform .22s cubic-bezier(.22,1,.36,1)}
+.wbs-fab .click > span:not(.wbs-fab-antenna){display:none}
+.wbs-fab .button.shadow{display:none}
+.wbs-fab .button{position:relative;left:0;top:0;transform:none;cursor:pointer;border:0;background:var(--wbs-robot-shell);box-shadow:inset 0 2px 0 var(--wbs-robot-rim),0 8px 10px rgba(0,0,0,.12);backdrop-filter:var(--wbs-robot-blur);-webkit-backdrop-filter:var(--wbs-robot-blur);border-radius:22px;display:flex;align-items:center;justify-content:center;width:82px;height:64px;box-sizing:content-box;padding:0;margin:0;outline:none;transition:box-shadow .2s}
+/* 贴消息队列时（queue 上方）保持纯色背景（与默认黑色一致，逻辑保留） */
+.wbs-fab.fab--solid .button{background:var(--wbs-robot-shell)}
+.wbs-fab .button:before,.wbs-fab .button:after{display:none}
+.wbs-fab .button.up{z-index:2}
+/* 只遮罩玻璃面层，眼睛直接透出背景；天线和点击区域保持完整。 */
+.wbs-robot-masks{position:absolute;pointer-events:none}
+.wbs-fab .wd-bot-face{display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--wbs-robot-eye);overflow:visible}
+.wbs-fab .wd-bot-face path{fill:none;stroke:currentColor;transform-box:fill-box;transform-origin:center}
+.wbs-fab[data-wbs-robot-style="glass"] .button{background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.wbs-fab[data-wbs-robot-style="glass"] .button:before{content:"";display:block;position:absolute;inset:0;border-radius:inherit;background:var(--wbs-robot-shell);box-shadow:inset 0 2px 0 var(--wbs-robot-rim);backdrop-filter:var(--wbs-robot-blur);-webkit-backdrop-filter:var(--wbs-robot-blur);mask:url("#wbs-robot-face-mask");pointer-events:none}
+/* Use a static cutout plus a translucent tint for contrast over a flat backdrop. */
+.wbs-fab[data-wbs-robot-style="glass"] .wd-bot-face{color:var(--wb-color-text-primary,#222);opacity:.75}
+.wbs-fab[data-wbs-robot-style="glass"] .wd-bot-face path{animation:none}
+.wbs-fab-antenna{position:absolute;left:50%;top:-14px;width:6px;height:16px;transform:translateX(-50%);border-radius:6px;background:var(--wbs-robot-shell);pointer-events:none}
+.wbs-fab-antenna-dot{position:absolute;left:50%;top:-18px;width:10px;height:10px;transform:translateX(-50%);border-radius:50%;background:var(--wbs-robot-shell);pointer-events:none;z-index:4}
+/* 禁止休眠时绿/琥珀呼吸，关闭后恢复官网机器人天线色。 */
+#wbs-fab-sleep-light{transition:background .25s,box-shadow .25s}
+#wbs-fab-sleep-light.sleep-on{background:rgba(46,229,157,.85);box-shadow:0 0 8px 2px rgba(46,229,157,.85);transition:background-color .18s,box-shadow .18s}
+#wbs-fab-sleep-light.sleep-until-done{background:rgba(255,176,58,.85);box-shadow:0 0 8px 2px rgba(255,176,58,.85);transition:background-color .18s,box-shadow .18s}
+@keyframes wbs-robot-blink{0%,42%,46%,86%,90%,94%,100%{transform:scaleY(1)}44%,88%,92%{transform:scaleY(.18)}}
+@keyframes wd-bot-look{0%,20%,100%{transform:translateX(0)}38%,54%{transform:translateX(-5px)}72%,80%{transform:translateX(4px)}}
+@keyframes wd-bot-greet{0%{transform:translateY(3px) scaleY(.55)}65%{transform:translateY(-2px) scaleY(1.12)}100%{transform:none}}
+@keyframes wd-bot-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(3px)}}
+.wbs-fab:where(:not([data-wbs-robot-style="glass"])[data-wbs-face="idle"]) .wd-bot-eyes{animation:wbs-robot-blink 8.4s linear infinite}
+.wbs-fab:where(:not([data-wbs-robot-style="glass"])[data-wbs-face="busy"]) .wd-bot-eyes{animation:wd-bot-look 2.8s ease-in-out infinite}
+.wbs-fab:where(:not([data-wbs-robot-style="glass"])[data-wbs-face="hello"]) .wd-bot-eyes{animation:wd-bot-greet .28s ease-out}
+.wbs-fab:where(:not([data-wbs-robot-style="glass"])[data-wbs-face="rest"]) .wd-bot-face path{animation:wd-bot-breathe 3.6s ease-in-out infinite}
+.wbs-fab.is-quiet .wd-bot-face path{animation:none}
+.wbs-fab:hover{transform:scale(0.5)}
+.wbs-fab:active{transform:scale(0.5) translate(2px,2px)}
+.wbs-fab.is-quiet{transform:translateX(var(--wbs-fab-quiet-shift,59px)) scale(0.5)}
+.wbs-fab.is-quiet .click{transform:rotate(-90deg)}
+.wbs-fab.is-quiet .wbs-fab-health-dot{visibility:hidden}
+.wbs-fab.is-quiet .wbs-fab-antenna,.wbs-fab.is-quiet .wbs-fab-antenna-dot{visibility:hidden}
+.wbs-fab .button:focus-visible{outline:3px solid var(--wbs-primary,#22c55e);outline-offset:5px}
+@media(prefers-reduced-motion:reduce){.wbs-fab,.wbs-fab .click,.wbs-fab .button,.wbs-fab .wd-bot-face path{animation:none!important;transition:none!important}}
+html:is([data-wbs-motion="lite"],[data-wbs-motion="turbo"]) .wbs-fab.is-snapping{transition:none!important}
+.wbs-fab.is-dragging{cursor:grabbing;transition:none !important}
+.wbs-fab.is-dragging .click{transition:none}
+.wbs-fab.is-dragging .button{cursor:grabbing}
+.wbs-fab.is-snapping{transition:right .56s cubic-bezier(.22,1.35,.36,1),bottom .56s cubic-bezier(.22,1.35,.36,1)}
+/* 面板：毛玻璃主题（半透明 + 模糊，背景图透出） */
+/* 毛玻璃让官方按钮底色透明；面板内的选中态、开关和操作按钮仍需深色主题的对比色。 */
+html[data-wbs-theme-id="nebula"] .wbs-panel,html[data-wbs-theme-id="nebula"] .wbs-modal,html[data-wbs-theme-id="nebula"] .wbs-account-note-popover,html[data-wbs-theme-id="nebula"] .wbs-status-popover,html[data-wbs-theme-id="nebula"] .wbs-credit-rotation-notice{--wb-button-primary-bg:var(--wb-palette-white-90);--wb-button-primary-fg:var(--wb-bg-primary)}
+/* 响应式宽度：min() 让默认宽度随视口收缩，小屏/分屏不再溢出；保留 max-width 兜底 */
+/* （拖拽缩放会写入内联 width，min() 不拦内联值，故两者不冲突）。 */
+.wbs-panel{position:absolute;right:0;bottom:0;width:min(720px,94vw);max-width:94vw;height:650px;max-height:calc(100vh - 110px);background:var(--wbx-surface);border:var(--wbx-hairline-w) solid var(--wbx-hairline);border-radius:var(--wbx-r-panel);box-shadow:var(--wbx-shadow-panel);display:none;flex-direction:column;overflow:hidden;backdrop-filter:none;-webkit-backdrop-filter:none;color:var(--wbx-text);font-family:var(--wbx-font-body)}
+.wbs-panel.show{display:flex}
+/* 英文文案更长：英文面板额外加宽，同样随视口收缩 */
+html[data-wbs-language="en"] .wbs-panel{width:min(880px,94vw)}
+/* EN 下固定宽度 label 容易溢出：phone/credit/token 列的 label 释放为自适应宽度 */
+html[data-wbs-language="en"] .wbs-phone-cell .wbs-lbl,html[data-wbs-language="en"] .wbs-credit-left .wbs-lbl{width:auto;max-width:84px}
+html[data-wbs-language="en"] .wbs-token-cell .wbs-lbl{width:auto;max-width:96px}
+/* 语言切换 Segmented：复用主题/会话页的分段外观（theme-seg 容器 + sess-seg-btn 按钮） */
+.wbs-language-card .wbs-settings-row{justify-content:space-between}
+.wbs-language-card .wbs-pcard-title{margin-bottom:0}
+.wbs-lang-seg{flex:0 0 auto;width:max-content;max-width:100%;min-width:max-content;margin-bottom:0}
+.wbs-lang-seg .wbs-sess-seg-btn{padding:var(--wbx-s2) var(--wbx-s1)}
+.wbs-head{display:flex;align-items:center;justify-content:space-between;padding:var(--wbx-s4) calc(var(--wbx-s4) + var(--wbx-s1)/2) var(--wbx-s3);border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline);background:var(--wbx-surface);color:var(--wbx-text)}
+.wbs-head-left{display:flex;align-items:center;gap:9px;min-width:0}
+.wbs-brand{display:inline-flex;align-items:center;max-width:100%;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;user-select:none}.wbs-brand:focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:4px}.wbs-brand-copy{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:0}
+.wbs-title-wrap{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.wbs-title-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;min-width:0}
+.wbs-title{font-family:var(--wbx-font-display);font-size:var(--wbx-fs-panel-title);line-height:1.35;font-weight:600;letter-spacing:-.01em;color:var(--wbx-text);white-space:nowrap;user-select:none}
+.wbs-root.wbs-panel-light,[data-wbs-appearance="light"]{color-scheme:light;--wb-bg-primary:#fff;--wb-bg-secondary:#fff;--wb-bg-tertiary:#f2f2f2;--wb-bg-popover:#fff;--wb-bg-input:#fff;--wb-bg-hover:#f5f5f5;--wb-bg-active:#eee;--wb-border-subtle:#f0f0f0;--wb-border-default:#e5e5e5;--wb-border-hover:#ccc;--wb-border-strong:#ccc;--wb-color-text-primary:#1f1f1f;--wb-color-text-secondary:#666;--wb-color-text-tertiary:#999;--wb-icon-secondary:#666;--wb-icon-tertiary:#999;--wb-button-primary-bg:#1f1f1f;--wb-button-primary-fg:#fff;--wb-button-primary-bg-hover:#333;--wb-button-primary-bg-disabled:#eee;--wb-button-primary-fg-disabled:#999}
+.wbs-panel-light .wbs-panel{background:var(--wb-bg-popover);color:var(--wb-color-text-primary)}
+.wbs-version-line{margin:0;color:var(--wbx-text-muted);font-size:var(--wbx-fs-version);font-weight:400;line-height:1.3;letter-spacing:0;font-variant-numeric:tabular-nums;font-family:var(--wbx-font-micro);white-space:nowrap}

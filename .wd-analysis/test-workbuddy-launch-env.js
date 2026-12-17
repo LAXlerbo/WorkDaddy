@@ -26,8 +26,11 @@ function codeOnly(src) {
 }
 
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'wd-launch-env-'));
-const CN = { id: 'workbuddy-cn', dataRoot: 'C:\\Users\\x\\.workbuddy', customTarget: false };
-const AI = { id: 'workbuddy-ai', dataRoot: 'C:\\Users\\x\\.workbuddy-ai', customTarget: false };
+// The win32 branch uses the host path module. Keep the same fixture on Windows,
+// but use native absolute test paths on POSIX so isAbsolute and basename are meaningful.
+const fixtureHome = process.platform === 'win32' ? 'C:\\Users\\x' : tmpDir();
+const CN = { id: 'workbuddy-cn', dataRoot: path.join(fixtureHome, '.workbuddy'), customTarget: false };
+const AI = { id: 'workbuddy-ai', dataRoot: path.join(fixtureHome, '.workbuddy-ai'), customTarget: false };
 
 // ===== A. 隔离语义 =====
 test('A1 TEMP 指向 <dataDir>/client-tmp/<profileId>', () => {

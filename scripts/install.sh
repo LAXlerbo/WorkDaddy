@@ -27,14 +27,8 @@ fi
 UI_PORT="${WBSWITCH_PORT:-$DEFAULT_UI_PORT}"
 CDP_PORT="${WBSWITCH_CDP_PORT:-}"
 
-# 找一个可用的 node（优先 PATH，其次本用户 managed runtime）
-NODE=""
-for c in \
-  "$(command -v node 2>/dev/null || true)" \
-  "$HOME/.workbuddy/binaries/node/versions/current/bin/node" \
-  "$HOME/.nvm/versions/node/"*/bin/node; do
-  if [ -n "$c" ] && [ -x "$c" ]; then NODE="$c"; break; fi
-done
+. "$DIR/scripts/mac-node-runtime.sh"
+NODE="$(find_node)"
 if [ -z "$NODE" ]; then
   echo "错误: 未找到 node，请先安装 Node.js"; exit 1
 fi

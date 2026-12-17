@@ -1,0 +1,62 @@
+/* Computer & About use one scroll area and the same settings rhythm as Appearance. */
+.wbs-panel.wbs-primary-nav>.wbs-body:has(>:is([data-pane="pc"],[data-pane="about"]).active){padding:0;overflow:hidden}
+.wbs-panel.wbs-primary-nav .wbs-pane:is([data-pane="pc"],[data-pane="about"]){min-width:0;gap:0;padding:0;background:var(--wbx-surface);container:system / inline-size}
+.wbs-panel .wd-system{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding:var(--wd-pad);font:400 var(--wd-meta)/1.5 var(--wbx-font-body);color:var(--wbx-text)}
+.wbs-panel .wd-system [hidden]{display:none}
+.wbs-panel .wd-system :is(h3,b){display:block;margin:0;padding:0;color:var(--wbx-text);font:550 var(--wbx-fs-card-title)/1.45 var(--wbx-font-body)}
+.wbs-panel .wd-system strong{color:var(--wbx-text);font:600 var(--wbx-fs-panel-title)/1.4 var(--wbx-font-body)}
+.wbs-panel .wd-system small{display:block;font:400 var(--wd-meta)/1.45 var(--wbx-font-body);margin-top:var(--wbx-s1);color:var(--wd-sub)}
+.wd-system-row,.wd-system-message,.wd-version,.wd-product,.wd-system footer{display:flex;align-items:center;justify-content:space-between;gap:var(--wbx-s3)}
+.wd-system-row{min-height:36px;padding:var(--wbx-s3) 0}
+.wd-system-row>label:first-child{flex:1;min-width:0;cursor:pointer}
+.wd-system-row:has(input:disabled)>label:first-child{cursor:default}
+.wd-system-row:has(input:disabled) .wbs-switch{opacity:.6}
+.wd-system-message{flex-wrap:wrap;gap:var(--wbx-s1);color:var(--wd-sub);margin-top:var(--wbx-s2)}
+.wbs-panel .wd-system :is(a,summary,button):focus-visible,.wd-system :is(.wd-power-choice,.wbs-switch):has(input:focus-visible){outline:2px solid var(--wd-ink);outline-offset:2px}
+.wd-system .wbs-switch{flex:none;border-radius:var(--wbx-r-control)}
+.wd-power{position:relative;isolation:isolate;background:var(--wd-hero);border-radius:var(--wd-r);overflow:hidden;padding:var(--wd-pad);min-height:62px;display:flex;align-items:center}
+.wd-power>div{max-width:67%}
+.wd-power .wd-scene{position:absolute;inset:0 0 0 auto;height:100%;width:73%;color:var(--wd-forest);z-index:-1;pointer-events:none}
+.wbs-panel .wd-power h3{color:var(--wd-ink);font-size:var(--wd-meta);margin-bottom:var(--wbx-s1)}
+.wd-system #wbs-sleep-modes{margin:var(--wbx-s3) 0}
+.wd-power-choice{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:var(--wbx-s3);padding:var(--wbx-s3);color:var(--wd-sub);border-radius:var(--wbx-r-control);cursor:pointer}
+.wd-power-choice+.wd-power-choice{margin-top:var(--wbx-s1)}
+.wd-power-choice:hover{background:var(--wd-wash)}
+.wd-power-choice:has(:checked){background:var(--wbx-accent-soft);color:var(--wd-ink)}
+.wbs-panel .wd-power-choice:has(:checked) b{color:var(--wd-ink)}
+.wd-power-choice:has(:disabled){cursor:default}
+.wbs-panel .wd-power-choice input{appearance:none;box-sizing:border-box;width:16px;height:16px;margin:0;cursor:inherit;border:1px solid var(--wd-sub);border-radius:50%;background:transparent}
+.wbs-panel .wd-power-choice input:checked{border:2px solid var(--wd-ink);background:var(--wd-ink);box-shadow:inset 0 0 0 2px var(--wbx-surface)}
+@media(forced-colors:active){.wbs-panel .wd-power-choice input{appearance:auto}}
+.wd-system #wbs-display-sleep-row,.wd-system>section,.wd-system footer{border-top:1px solid var(--wd-line)}
+.wd-product{justify-content:start;padding:var(--wbx-s1) 0 var(--wd-pad)}
+.wd-product img{flex:none;border-radius:var(--wbx-r-control)}
+.wd-product #wbs-about-ver,.wd-system footer span{color:var(--wd-sub);white-space:nowrap}
+.wd-system>section{padding-bottom:var(--wbx-s3)}
+.wd-system .wd-version{padding:var(--wbx-s1) 0;color:var(--wd-sub)}
+.wbs-panel .wd-version b{font-size:var(--wd-meta);font-variant-numeric:tabular-nums;text-align:end}
+.wbs-panel .wd-system .wd-system-action{min-height:32px;cursor:pointer;padding:var(--wbx-s1) var(--wbx-s3);font:550 var(--wbx-fs-btn)/1.4 var(--wbx-font-body);color:var(--wd-ink);background:var(--wbx-accent-soft);border:0;border-radius:var(--wbx-r-control);white-space:normal}
+.wbs-panel .wd-system .wd-system-action:hover:not(:disabled),.wbs-panel .wd-system #wbs-update-btn{background:var(--wd-ink);color:var(--wbx-on-accent)}
+.wbs-panel .wd-system .wd-system-action:disabled{cursor:default;opacity:.65}
+.wd-system #wbs-ver-status:not(:empty){margin-top:var(--wbx-s2);color:var(--wd-ink)}
+.wd-system #wbs-ver-status.is-error:not(:empty){color:var(--wbx-danger)}
+.wd-system #wd-plugin-update,.wd-system #wbs-upstream-tip{margin-top:var(--wbx-s2);padding:var(--wbx-s3);background:var(--wd-wash);border-radius:var(--wbx-r-control)}
+.wd-system #wbs-upstream-tip div+div{margin-top:var(--wbx-s2)}
+.wd-system #wbs-upstream-tip a{margin-inline-start:var(--wbx-s1)}
+.wd-system :is(.wbs-update-notes,#wbs-update-progress){white-space:pre-wrap;overflow-wrap:anywhere;color:var(--wd-sub);margin:var(--wbx-s2) 0;scrollbar-width:thin}
+.wd-system .wbs-update-notes{max-height:180px;overflow-y:auto}
+.wd-system #wbs-update-progress{max-height:10em;overflow-y:auto}
+.wd-system #wbs-update-bar{height:5px;background:var(--wbx-surface-sunken);border-radius:var(--wbx-r-control);overflow:hidden}
+.wd-system #wbs-update-bar-fill{display:block;height:100%;width:0;background:var(--wd-ink)}
+.wd-system>.wd-system-row{border-top:1px solid var(--wd-line);flex-wrap:wrap}
+.wbs-panel .wd-system .wbs-lang-seg{margin:0;min-width:0;width:164px;max-width:100%;flex:0 1 164px}
+.wbs-panel .wd-system .wd-look-sources button:not([aria-pressed="true"]):hover{color:var(--wbx-text);background:var(--wd-wash)}
+.wd-system #wbs-telemetry-card .wd-system-row{padding-bottom:var(--wbx-s1)}
+.wbs-panel .wd-system :is(a,summary){cursor:pointer;color:var(--wd-ink);font:500 var(--wd-meta)/1.5 var(--wbx-font-body);text-decoration:none}
+.wbs-panel .wd-system :is(a,summary):hover{text-decoration:underline;text-underline-offset:3px}
+.wd-system summary{padding:var(--wbx-s1) 0;width:fit-content}
+.wd-system footer{justify-content:start;flex-wrap:wrap;padding-top:var(--wbx-s2)}
+.wd-system footer a{display:inline-flex;align-items:center;gap:var(--wbx-s1);min-height:32px}
+.wd-system footer span{margin-left:auto}
+.wd-system #wbs-monitor-log-card{padding-top:var(--wbx-s3)}
+@container system (max-width:340px){.wd-system{--wd-pad:var(--wbx-s3)}.wd-power-choice{gap:var(--wbx-s2);padding:var(--wbx-s3) var(--wbx-s2)}.wd-power .wd-scene{width:61%}.wd-system-row{flex-wrap:wrap}.wd-system-row:has(.wbs-switch){flex-wrap:nowrap}.wd-product{gap:var(--wbx-s2)}.wd-system footer{column-gap:var(--wbx-s2)}}

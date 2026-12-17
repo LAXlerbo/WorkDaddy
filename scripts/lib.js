@@ -2240,6 +2240,62 @@ function deleteAccount(dataDir, uid, log = () => {}) {
 }
 
 /** 切换登录账号：把备份文件复制回登录信息文件（先校验 uid 匹配） */
+/**
+ * 官方 WorkBuddy 5.13+ 把认证存储从 CodeBuddyExtension 旧目录迁移到
+ * <WORKBUDDY_CONFIG_DIR>/auth/<authId>.info（迁移完成会留 .migrated 标记）。
+ * 官方 daemon 只读新路径：插件若只写旧路径，面板会显示新账号，但官方客户端
+ * 仍按旧账号运行——重启也没用。这里在切号成功后把**同一份原始字节**镜像过去：
+ * 绝不解密落盘（保留上游 5.6 加密信封），未迁移的客户端也不凭空造文件。
+ */
+function mirrorOfficialAuthStore(target, raw, log = () => {}) {
+  if (!ACTIVE_PROFILE.capabilities.accounts || !AUTH_FILE) return null;
+  const authName = path.basename(AUTH_FILE);
+  if (!safeAuthFileName(authName)) return null;
+  const configDir = String(process.env.WORKBUDDY_CONFIG_DIR || '').trim()
+    || (ACTIVE_PROFILE.dataRoot ? path.resolve(ACTIVE_PROFILE.dataRoot) : '');
+  if (!configDir) return null;
+  const officialDir = path.join(path.resolve(configDir), 'auth');
+  const official = path.join(officialDir, authName);
+  if (path.resolve(official) === path.resolve(target)) return null;
+  // 官方已迁移的判据：新路径已有文件或迁移标记；两者都无则不写。
+  let migrated = false;
+  try {
+    migrated = fs.existsSync(official) || fs.existsSync(official + '.migrated');
+  } catch (_) {}
+  if (!migrated) return null;
+  try {
+    fs.mkdirSync(officialDir, { recursive: true, mode: 0o700 });
+    const tmp = official + '.wbswitch.tmp';
+    fs.writeFileSync(tmp, raw, { mode: 0o600 });
+    fs.renameSync(tmp, official);
+    fs.chmodSync(official, 0o600);
+    retireLogoutMarker(log, official);
+    log('[switch] 已同步官方认证存储 ' + path.basename(officialDir) + '/' + authName);
+    return official;
+  } catch (e) {
+    // 沙箱 EPERM 与 target 写入同策略：macOS 委托 GUI 会话，其余平台如实报错。
+    if (!IS_MAC) throw new Error('同步官方认证文件失败(' + (e.code || '') + '): ' + String(e.message || e).slice(0, 200));
+    try {
+      const { execFileSync } = require('child_process');
+      const bridge = path.join(path.dirname(target), '.official-auth-bridge.tmp');
+      const officialQ = official.replace(/"/g, '\\"');
+      const tmpQ = (official + '.wbswitch.tmp').replace(/"/g, '\\"');
+      const bridgeQ = bridge.replace(/"/g, '\\"');
+      fs.writeFileSync(bridge, raw, { mode: 0o600 });
+      execFileSync('osascript', ['-e', 'do shell script "cp \\"' + bridgeQ + '\\" \\"' + tmpQ +
+        '\\" && mv \\"' + tmpQ + '\\" \\"' + officialQ +
+        '\\" && chmod 600 \\"' + officialQ + '\\" && rm -f \\"' + bridgeQ + '\\" && echo OK"'], {
+        timeout: 15000, stdio: 'pipe',
+      });
+      retireLogoutMarker(log, official);
+      log('[switch] 已通过系统授权同步官方认证存储');
+      return official;
+    } catch (e2) {
+      throw new Error('同步官方认证文件失败: ' + String(e2.message || e2).slice(0, 200));
+    }
+  }
+}
+
 function switchTo(dataDir, uid, log = () => {}) {
   if (!ACTIVE_PROFILE.capabilities.accounts) throw new Error(`${ACTIVE_PROFILE.name} 暂不支持账号切换`);
   migrateLegacyDataDir(dataDir, log);
@@ -2293,6 +2349,7 @@ function switchTo(dataDir, uid, log = () => {}) {
   }
   // Legacy call shape retained for source-compatible launchers: retireLogoutMarker(log);
   retireLogoutMarker(log, target);
+  const officialAuthFile = mirrorOfficialAuthStore(target, raw, log);
   updateMeta(dataDir, {
     uid: acct.uid,
     nickname: wdCompatText(acct.nickname),
@@ -2304,7 +2361,7 @@ function switchTo(dataDir, uid, log = () => {}) {
   });
   const switchName = wdCompatText(acct.nickname) || uid;
   log(`[switch] 已切换登录账号为 ${switchName} (${uid})`);
-  return { uid: acct.uid, nickname: wdCompatText(acct.nickname), uin: typeof acct.uin === 'string' || typeof acct.uin === 'number' ? acct.uin : '', authFile: target };
+  return { uid: acct.uid, nickname: wdCompatText(acct.nickname), uin: typeof acct.uin === 'string' || typeof acct.uin === 'number' ? acct.uin : '', authFile: target, officialAuthFile };
 }
 
 module.exports = {

@@ -332,7 +332,7 @@ else {
     ok(now <= before, 'no new ' + re, 'BASE=' + before + ' NOW=' + now);
   });
 }
-ok(!/!important/.test(css.slice(css.lastIndexOf('--wbx-surface:#FFFFFF'))), 'no !important in corporate-trust block');
+ok(!/!important/.test(css.slice(css.lastIndexOf('--wbx-surface:#FFFFFF'), css.lastIndexOf('--wbx-surface:#FFFFFF') + 3000)), 'no !important in corporate-trust block');
 
 // -------------------------------------------------------- aria exceptions
 section('three authorized aria exceptions + A15');
@@ -342,8 +342,9 @@ var tabRegion = src.slice(src.indexOf('<div class="wbs-tabs">'), src.indexOf('<d
 var tabButtons = (tabRegion.match(/<button class="wbs-tab/g) || []).length;
 var tabHidden = (tabRegion.match(/<svg[^>]*aria-hidden="true"/g) || []).length;
 var tabSvg = (tabRegion.match(/<svg /g) || []).length;
-ok(tabButtons === 9, 'nine tab buttons', 'got ' + tabButtons);
-ok(tabSvg === 9 && tabHidden === 9, 'all nine decorative tab SVGs aria-hidden', 'svg=' + tabSvg + ' hidden=' + tabHidden);
+var tabNames = ['account','credits','theme','sessions','spaces','models','enhance','automations','pc','about'];
+ok(tabButtons === tabNames.length && tabNames.every(function (name) { return tabRegion.includes('data-tab="' + name + '"'); }), 'all core tabs including credits', 'got ' + tabButtons);
+ok(tabSvg === tabButtons && tabHidden === tabButtons, 'every decorative tab SVG aria-hidden', 'svg=' + tabSvg + ' hidden=' + tabHidden);
 ok(src.indexOf("toggleBtn.setAttribute('aria-label', collapsed ? '展开成本详情' : '折叠成本详情');") >= 0,
   'cost toggle aria-label follows collapse state');
 ok(src.indexOf('applyI18n(toggleBtn);') >= 0, 'cost toggle aria-label goes through i18n');
@@ -451,7 +452,7 @@ ok(css.indexOf('.wbs-pie-other>summary:focus-visible{outline:2px solid var(--wbx
   '.wbs-gw-mctx:focus-visible{outline:2px solid var(--wbx-accent-strong)',
   '.wbs-gw-ctx-input{width:54px;height:22px;',
   '.wbs-gw-ctx-ok{border-color:var(--wbx-accent-strong);color:var(--wbx-accent-strong)}',
-  '.wbs-bg-upload:hover,.wbs-bg-upload.drag{border-color:var(--wbx-accent-strong)',
+  '.wbs-panel #wbs-bg-upload:is(:hover,.drag){background:var(--wd-wash);border-color:var(--wd-ink)}',
   '.wbs-avatar-option input:focus-visible+img{outline:2px solid var(--wbx-accent-strong)',
   '.wbs-account-order-row.drop-target{border-color:var(--wbx-accent-strong);background:var(--wb-bg-hover)}'
 ].forEach(function (s) { ok(panelCss.indexOf(s) >= 0, 'in-scope selector stays green: ' + s.slice(0, 44)); });

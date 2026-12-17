@@ -192,6 +192,87 @@ function sliceBetween(startAnchor, endAnchor, from, label) {
   ok(daemonSrc.indexOf("function cdpSend(method, params = {}, _retry = 0, timeoutMs = CDP_SEND_DEFAULT_TIMEOUT_MS)") > 0,
     'C6 cdpSend 默认超时参数已接线');
 
+  /* ================================================================
+   * D. 切号真生效：重启客户端 + 清除旧账号快照
+   * ================================================================ */
+  section('D. 切号真生效守卫');
+
+  const restartBlock = sliceBetween('async function restartWorkBuddyForAccountSwitch(', '\nasync function reloadWorkBuddyPage()', 0, 'restartWorkBuddyForAccountSwitch');
+  ok(restartBlock.includes("path.join(userDataDir, 'storage', 'skeleton', 'account-snapshot.json')"),
+    'D1 ⭐ 切号重启前清除 WorkBuddy 旧账号快照缓存');
+  ok(restartBlock.includes("JSON.stringify({ primary: snapshot })"), 'D2 ⭐ 首屏快照改写为目标账号，不只是删除旧缓存');
+  ok(restartBlock.includes('await relaunchWorkBuddy()'), 'D3 ⭐ 切号调用 launcher 重启客户端，而非仅 Page.reload');
+  ok(restartBlock.includes('await quitWorkBuddy()'), 'D4 ⭐ 重启前显式退出客户端（launcher 在 CDP 在线时只会幂等注入）');
+  ok(restartBlock.includes('safeClientRunning()'), 'D5 重启前等待旧进程退出，避免双实例');
+  ok(restartBlock.includes("/json/list"), 'D6 重启后等待 CDP 恢复，切号状态不会先于客户端就绪结束');
+
+  const switchBlock = daemonSrc.slice(switchAt);
+  const restartCall = switchBlock.indexOf('await restartWorkBuddyForAccountSwitch(uid)');
+  const reloadCall = switchBlock.indexOf('await reloadWorkBuddyPage()');
+  ok(restartCall > 0, 'D7 ⭐ 手动切号路径已接入重启函数');
+  ok(reloadCall === -1,
+    'D8 旧的 reloadWorkBuddyPage 不再用于切号生效路径', { restartCall, reloadCall });
+  ok(daemonSrc.includes('async function currentAccountWithPageCheck()')
+    && (daemonSrc.match(/current: currentAccount\(\)/g) || []).length === 0,
+    'D9 账号接口对账官方页面账号，不再无条件信任登录文件');
+  ok(restartBlock.includes('JSON.stringify({ primary: snapshot })')
+    && restartBlock.includes('String(acct.uid || \'\') === String(targetUid || \'\')'),
+    'D9b 首屏快照只在与登录文件一致时写目标账号，且不含凭据');
+  ok(normalize(fs.readFileSync(path.join(repo, 'scripts', 'inject.js'), 'utf8'))
+    .includes('data.current.pendingSwitch'),
+    'D10 面板对账号未真正生效显示明确提示');
+
+  const verify = new Function('currentAccount', 'cdp', 'cdpSend',
+    daemonSrc.slice(daemonSrc.indexOf('async function currentAccountWithPageCheck()'), daemonSrc.indexOf('function currentAccount() {')) + '\nreturn currentAccountWithPageCheck;');
+  const fileAccount = {uid:'a'};
+  const readPage = (uid, connected = true) => verify(() => fileAccount, {connected, ws:{readyState:1}}, async () => {
+    if (uid === null) throw new Error('unavailable');
+    return {result:{value:uid}};
+  })();
+  ok((await readPage('a')).pageVerified === true, 'D11 页面身份匹配才能标为当前使用中');
+  const mismatch = await readPage('b');
+  ok(mismatch.pendingSwitch && mismatch.pageUid === 'b' && !mismatch.pageVerified, 'D12 身份不匹配不能标为已核实');
+  for (const item of [['',true],[null,true],['a',false]]) {
+    const local = await readPage(...item);
+    ok(!local.pageVerified && !local.pendingSwitch && local.uid === 'a', 'D13 空身份、超时、断开时仅返回本地记录 '+JSON.stringify(item));
+  }
+  // Exercise the actual renderer projection, including promises, against synthetic values only.
+  async function clientResult(service, options = {}) {
+    const link = {connected:true,ws:{readyState:1}};
+    let reads = 0;
+    return verify(() => ++reads > 1 && options.moved ? {uid:'b'} : fileAccount, link, async (_, params) => {
+      if (options.timeout) throw new Error('CDP 命令无响应');
+      if (options.reconnect) link.ws = {readyState:1};
+      const value = new Function('window','return ' + params.expression)({__genieAccountService:service});
+      return {result:{value:params.awaitPromise ? await value : value}};
+    })();
+  }
+  for (const [service, opts, reason] of [
+    [{getAccount:()=>({uid:'a'})},{},'matched'],
+    [{getAccount:async()=>({uid:'a'})},{},'matched'],
+    [{getAccount:async()=>({uid:'b'})},{},'mismatch'],
+    [undefined,{},'service_unavailable'], [{},{},'getter_unavailable'],
+    [{getAccount:()=>null},{},'not_ready'], [{getAccount:()=>({uid:{}})},{},'invalid_identity'],
+    [{getAccount:()=>({uid:' '})},{},'empty_identity'],
+    [{getAccount:async()=>{throw new Error('private fixture');}},{},'client_error'],
+    [null,{timeout:true},'timeout'], [{getAccount:()=>({uid:'a'})},{moved:true},'local_changed'],
+    [{getAccount:()=>({uid:'a'})},{reconnect:true},'client_changed']
+  ]) {
+    const actual = await clientResult(service, opts);
+    const source = reason === 'matched' ? 'page' : ['mismatch','client_changed','local_changed'].includes(reason) ? 'none' : 'local';
+    ok(actual.identityReason === reason && actual.identitySource === source && actual.pageVerified === (reason === 'matched') &&
+      actual.pendingSwitch === (reason === 'mismatch') && !JSON.stringify(actual).includes('private fixture'),
+      'D14 客户端核实结果 ' + reason);
+  }
+  const localCheck = new Function('currentAccount','cdp','cdpSend','accountSwitchInProgress',
+    daemonSrc.slice(daemonSrc.indexOf('async function currentAccountWithPageCheck()'), daemonSrc.indexOf('function currentAccount() {')) + '\nreturn currentAccountWithPageCheck;');
+  const connected = {connected:true,ws:{readyState:1}};
+  const emptyPage = async()=>({result:{value:{reason:'not_ready'}}});
+  ok(await localCheck(()=>null,connected,emptyPage,false)() === null,'D15 无配置或配置不唯一时不推定当前账号');
+  ok((await localCheck(()=>fileAccount,connected,emptyPage,true)()).identitySource === 'none','D16 切号进行中不提前显示当前');
+  let localReads = 0;
+  ok((await localCheck(()=>++localReads===1 ? fileAccount : {uid:'b'},connected,emptyPage,false)()).identitySource === 'none','D17 页面为空且前后配置变化时不采信旧值');
+  ok((await readPage('a',false)).identitySource === 'none','D18 断线状态不能算本地确认');
   clearInterval(keepAlive);
   console.log('\n===== 结果：' + pass + ' 通过 / ' + failures.length + ' 失败 =====');
   if (failures.length) {

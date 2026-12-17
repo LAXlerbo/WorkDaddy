@@ -1,0 +1,27 @@
+/* Keep the session mask in its pane for the refresh guard, but position it against the panel. */
+.wbs-panel.wbs-primary-nav [data-pane="sessions"]:has(>.wd-decision[data-open]){position:static}
+/* Local decision surfaces only. Editors and viewport tools retain their own layout. */
+.wbs-panel.wbs-primary-nav .wbs-modal-mask.wd-decision{position:absolute;inset:0;box-sizing:border-box;padding:var(--wbx-s3);border-radius:inherit;background:color-mix(in srgb,var(--wbx-text) 12%,rgba(12,25,23,.32));z-index:2147483646}
+.wbs-panel .wd-decision .wbs-modal{box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-items:center;column-gap:var(--wbx-s2);width:min(400px,100%);max-width:100%;max-height:100%;overflow:hidden;background:var(--wbx-surface);border:1px solid var(--wd-line);border-radius:var(--wd-round);padding:var(--wbx-s4);box-shadow:var(--wbx-shadow-popover);font:400 var(--wbx-fs-tab)/1.6 var(--wbx-font-body);color:var(--wbx-text)}
+.wbs-panel .wd-decision-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:var(--wbx-r-control);background:var(--wbx-accent-soft);color:var(--wd-ink)}
+.wbs-panel .wd-destructive .wd-decision-icon{color:var(--wbx-danger);background:color-mix(in srgb,var(--wbx-danger) 10%,var(--wbx-surface))}
+.wbs-panel .wd-decision .wbs-modal-title{margin:0;font:600 var(--wbx-fs-panel-title)/1.4 var(--wbx-font-body);color:var(--wbx-text)}
+.wbs-panel .wd-decision .wbs-modal-body{grid-column:1/-1;margin:0;align-self:stretch;gap:var(--wbx-s2);padding-block:var(--wbx-s3) var(--wbx-s4);min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;color:var(--wd-sub);font:inherit}
+.wbs-panel .wd-decision .wbs-modal-body>*{flex:none;margin-block:0}
+.wbs-panel .wd-decision :is(.wd-decision-target,.wd-model-target,#wd-qp-preview){padding:var(--wbx-s2) var(--wbx-s3);background:var(--wd-wash);border-radius:var(--wbx-r-control);font:500 var(--wbx-fs-tab)/1.6 var(--wbx-font-body);color:var(--wbx-text);max-height:none;overflow:visible;white-space:pre-wrap}
+.wbs-panel .wd-decision .wd-scope-row{display:flex;justify-content:space-between;gap:var(--wbx-s2);align-items:baseline}
+.wd-scope-row>span:last-child{flex:none;color:var(--wd-sub);font-size:var(--wd-meta)}
+.wbs-panel .wd-decision .wbs-modal-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--wbx-s2);border-top:1px solid var(--wd-line);padding-top:var(--wbx-s3);justify-content:flex-end}
+.wbs-panel .wd-decision .wbs-modal-actions .wbs-modal-btn{min-width:68px;min-height:32px;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.4;padding:var(--wbx-s1) var(--wbx-s3);border:1px solid var(--wd-line);border-radius:var(--wbx-r-control);color:var(--wbx-text);background:var(--wbx-surface);font-size:var(--wbx-fs-btn)}
+.wbs-panel .wd-decision .wbs-modal-actions .wbs-modal-btn:hover:not(:disabled){background:var(--wbx-surface-sunken)}
+.wbs-panel .wd-decision .wbs-modal-actions .wbs-modal-btn.wbs-modal-ok{background:var(--wd-ink);color:var(--wbx-on-accent);border-color:transparent}
+.wbs-panel .wd-decision .wbs-modal-actions .wbs-modal-btn.wbs-modal-ok:hover:not(:disabled){background:var(--wbx-accent-strong-hover);color:var(--wbx-on-accent)}
+.wbs-panel .wd-decision.wd-destructive .wbs-modal-actions .wbs-modal-btn.wbs-modal-ok{background:color-mix(in srgb,var(--wbx-danger) 6%,var(--wbx-surface));color:var(--wbx-danger);border-color:color-mix(in srgb,var(--wbx-danger) 42%,var(--wbx-surface))}
+.wbs-panel .wd-decision.wd-destructive .wbs-modal-actions .wbs-modal-btn.wbs-modal-ok:hover:not(:disabled){background:color-mix(in srgb,var(--wbx-danger) 10%,var(--wbx-surface));color:color-mix(in srgb,var(--wbx-danger) 82%,var(--wbx-text));border-color:var(--wbx-danger)}
+.wbs-panel .wd-decision :is(.wd-decision-error,.wbs-sync-force-warn){color:var(--wbx-danger);font-size:var(--wbx-fs-tab);line-height:1.5}
+.wbs-panel .wd-decision :is(.wbs-modal-warn,.wbs-sync-label,.wbs-sync-check,.wbs-conflict-opt){color:var(--wbx-text);font-size:var(--wbx-fs-tab)}
+.wbs-panel .wd-decision :is(.wbs-modal-note,.wbs-sync-note,.wbs-conflict-opt em){color:var(--wd-sub);font:400 var(--wd-meta)/1.6 var(--wbx-font-body)}
+.wbs-panel .wd-decision .wbs-sess-select{max-width:100%;min-width:0;min-height:32px;color:var(--wbx-text);border:1px solid var(--wd-line);background:var(--wd-wash);border-radius:var(--wbx-r-control)}
+.wbs-panel .wd-decision input{accent-color:var(--wd-ink)}
+.wbs-panel .wd-decision :is(button,input,select):focus-visible{outline:2px solid var(--wd-ink);outline-offset:2px}
+@container hub (max-width:440px){.wbs-panel .wd-decision .wbs-modal{padding:var(--wbx-s3)}.wbs-panel .wd-decision .wbs-modal-title{font-size:var(--wbx-fs-card-title)}.wbs-panel .wd-decision .wbs-sync-row{align-items:stretch;flex-direction:column;gap:var(--wbx-s1)}.wbs-panel .wd-decision .wbs-sync-select{flex:auto;width:100%}}

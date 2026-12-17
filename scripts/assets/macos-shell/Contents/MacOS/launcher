@@ -138,18 +138,8 @@ if [ -z "$SCRIPTS_DIR" ] || [ ! -f "$SCRIPTS_DIR/daemon.js" ]; then
   exit 1
 fi
 
-# node 探测：PATH 优先，其次常见位置（含 nvm/homebrew/managed）
-find_node() {
-  if command -v node >/dev/null 2>&1; then echo "$(command -v node)"; return 0; fi
-  for c in \
-    "$HOME/.workbuddy/binaries/node/versions/"*/bin/node \
-    "$HOME/.nvm/versions/node/"*/bin/node \
-    /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do
-    # glob 展开可能多个，逐个试
-    for f in $c; do [ -x "$f" ] && { echo "$f"; return 0; }; done
-  done
-  return 1
-}
+# PATH 或按字典序找到的首个 Node 未必支持记忆库。
+. "$SCRIPTS_DIR/mac-node-runtime.sh"
 NODE_BIN="$(find_node)"
 notify() { osascript -e "display notification \"$2\" with title \"$1\" sound name \"Glass\"" >/dev/null 2>&1 || true; }
 
@@ -247,6 +237,9 @@ if [ -n "$STATUS_BODY" ]; then
   RUNNING_BUILD_ID="$(printf '%s' "$STATUS_BODY" | grep -o '"buildId":"[^"]*"' | head -1 | cut -d'"' -f4)"
 fi
 PLIST_STALE=0
+if [ -f "$PLIST" ] && ! grep -qF "<string>${NODE_BIN}</string>" "$PLIST" 2>/dev/null; then
+  PLIST_STALE=1
+fi
 if [ ! -f "$PLIST" ] || ! grep -q '<key>WBSWITCH_PROFILE</key>' "$PLIST" 2>/dev/null; then
   PLIST_STALE=1
 fi

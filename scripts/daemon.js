@@ -854,7 +854,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 //         CIM 查询加 -Filter 服务端过滤、周期性刷新 5s→15s）与 **1.2.41 失效卷保护**（会话工作目录巡检
 //         跳过卷已不存在的 cwd，同卷根只提示一次）；1.2.42–1.2.46 的「同步个性化」（persona 共享）
 //         **明确不吸纳**（用户判定对自己没用）。
-const DAEMON_VERSION = '1.11.7';
+const DAEMON_VERSION = '1.11.8';
 // 本「修改版」所基于的上游基线版本（原作者仓库 babygoton/WorkDaddy 的发布版本号）。
 // 「关于」页同时展示两个版本号：上游基线 + 本修改版；合并上游新版后由维护者手工更新此常量。
 //
@@ -915,7 +915,7 @@ const UPSTREAM_VERSION = '1.2.20';
 //         .wd-analysis/fixtures/session-sync.deltas.js 的 UPSTREAM_VERSION 已是 1.2.5），只有 daemon 这个常量漏更，
 //         导致「检查更新」把上游基线显示成 1.2.3、与代码事实不符。同步改了 README「与上游的差异」一节。
 //         ⚠️ 行为变化：semverCompare(原作者 latest, UPSTREAM_VERSION) 不再把 1.2.4/1.2.5 报成「上游有新版」。
-const DAEMON_BUILD_ID = 'release-1.11.7-20261215-switch-and-streak-r1';
+const DAEMON_BUILD_ID = 'release-1.11.8-20261216-account-local-r13';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
@@ -3623,6 +3623,78 @@ function reloadIdeWorkbenchWindows(reason) {
   }
   if (!scheduled) log(`[sessions-sync] 无已连接的 IDE 窗口可刷新(${reason})`);
   return scheduled > 0;
+}
+
+// 切号让新登录文件真正生效必须重启客户端：WorkBuddy 主进程在启动页面地址里
+// 固化了 accountSnapshot / wbSeedToken，Page.reload 只会沿用旧账号首屏快照。
+// 先确认旧进程退出、再经 launcher 拉起；等待 CDP 恢复，避免切号流程返回时
+// 官方页面仍停留在旧账号。
+async function restartWorkBuddyForAccountSwitch(targetUid) {
+  // 主进程会用缓存的 account-snapshot.json 给新窗口注入旧账号；留着它
+  // 即使重启也会先按旧账号 hydrate，因此切号时删除这份派生缓存。
+  const userDataDir = String(process.env.WORKBUDDY_CONFIG_DIR || '').trim()
+    || path.join(os.homedir(), String(process.env.WORKBUDDY_DATA_FOLDER_NAME || '.workbuddy').trim());
+  const snapshotFile = path.join(userDataDir, 'storage', 'skeleton', 'account-snapshot.json');
+  try {
+    if (fs.existsSync(snapshotFile)) {
+      fs.unlinkSync(snapshotFile);
+      log('[switch] 已清除 WorkBuddy 旧账号快照缓存，重启后从登录文件读取账号');
+    }
+  } catch (error) {
+    log(`[switch] 清除账号快照缓存失败: ${error.message}`);
+  }
+  // 让新进程首屏快照指向目标账号；内容只取本地已解密账号元数据，不写凭据。
+  try {
+    const authPath = currentAuthFile();
+    const parsed = authPath ? wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(authPath, 'utf8'))) : null;
+    const acct = parsed && (parsed.account || (Array.isArray(parsed.accounts) && parsed.accounts[0]));
+    if (acct && String(acct.uid || '') === String(targetUid || '')) {
+      const snapshot = {
+        version: 1,
+        uid: String(acct.uid),
+        nickname: wdCompatText(acct.nickname) || String(acct.uid),
+        type: String(acct.type || 'personal'),
+        editionType: String(acct.editionType || 'free'),
+        avatarUrl: typeof acct.avatarUrl === 'string' ? acct.avatarUrl : '',
+        isAdmin: acct.isAdmin === true,
+        oneidAccountId: String(acct.oneidAccountId || ''),
+        showDefaultPermission: acct.showDefaultPermission !== false,
+        savedAt: Date.now(),
+      };
+      fs.mkdirSync(path.dirname(snapshotFile), { recursive: true });
+      const temp = snapshotFile + '.wbswitch.tmp';
+      fs.writeFileSync(temp, JSON.stringify({ primary: snapshot }), { mode: 0o600 });
+      fs.renameSync(temp, snapshotFile);
+      log('[switch] 已将 WorkBuddy 首屏账号快照指向目标账号');
+    } else {
+      log('[switch] 目标账号与登录文件不一致，未改写首屏快照');
+    }
+  } catch (error) {
+    log(`[switch] 改写账号快照缓存失败: ${error.message}`);
+  }
+  // launcher 检测到 CDP 在线时只做幂等注入，不会重启；必须先显式退出。
+  await quitWorkBuddy();
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline && safeClientRunning()) {
+    await sleep(500);
+  }
+  if (safeClientRunning()) {
+    throw new Error('旧 WorkBuddy 进程未在 30 秒内退出，已停止重启以避免重复实例');
+  }
+  await relaunchWorkBuddy();
+  log('[switch] 已请求 WorkDaddy launcher 重启 WorkBuddy');
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${cdp.port}/json/list`, { signal: AbortSignal.timeout(1500) });
+      const list = await response.json();
+      if (Array.isArray(list) && list.some((item) => item && item.type === 'page')) {
+        log('[switch] WorkBuddy 重启后 CDP 已恢复');
+        return;
+      }
+    } catch (_) {}
+    await sleep(500);
+  }
+  log('[switch] 重启指令已发出，但 30 秒内未观察到 CDP 恢复，继续后台等待');
 }
 
 async function reloadWorkBuddyPage() {
@@ -7222,6 +7294,10 @@ async function injectWidget(reason, executionContextId) {
         if (reason === 'manual') throw new Error('注入后未检测到 WorkDaddy 组件（请检查 WorkBuddy 页面是否正常加载）');
       } else {
         log(`[cdp] 注入结果确认(${reason}): root=true widget=true url=${state.url}`);
+        // Check only on initial connection. Never use startup diagnostics as a cached match.
+        if (reason === 'connect' && PROFILE.capabilities.accounts) {
+          checkIdentityOnConnect().catch(() => log('[identity] startup=request_failed'));
+        }
       }
       return { result: r, mounted: Boolean(state && state.root && state.widget), state };
     })
@@ -12642,6 +12718,84 @@ async function openNewAutomationAgentTask(prompt) {
     }
     throw new Error('Agent 提示词未发送，请重试');
   } finally { automationAgentCreating = false; }
+}
+
+async function checkIdentityOnConnect() {
+  const socket = cdp.ws, generation = mainFrameNavigationSerial;
+  for (const delay of [0, 1000, 3000]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    if (socket !== cdp.ws || !cdp.connected || generation !== mainFrameNavigationSerial) return;
+    const info = await currentAccountWithPageCheck();
+    if (socket !== cdp.ws || generation !== mainFrameNavigationSerial) return;
+    const reason = info ? info.identityReason : 'no_local_account';
+    log('[identity] startup=' + reason + ' source=' + (info ? info.identitySource : 'none'));
+    if (!info || info.identitySource !== 'none' || !['local_changed','client_changed','switching'].includes(reason)) break;
+  }
+}
+
+// 本地唯一配置决定面板当前项。页面只做交叉检查，不能把本地结果算作页面核实成功。
+async function currentAccountWithPageCheck() {
+  const account = currentAccount();
+  const switching = () => typeof accountSwitchInProgress !== 'undefined' && accountSwitchInProgress;
+  const switchGeneration = typeof accountSwitchGateToken === 'number' ? accountSwitchGateToken : null;
+  const socket = cdp.ws;
+  const navigation = typeof mainFrameNavigationSerial === 'number' ? mainFrameNavigationSerial : null;
+  function finish(reason, pageUid) {
+    if (account && account.uid && reason !== 'disconnected' && (!cdp.connected || socket !== cdp.ws || !socket ||
+        socket.readyState !== 1 || (navigation !== null && navigation !== mainFrameNavigationSerial))) reason = 'client_changed';
+    const canCompare = account && account.uid && reason !== 'disconnected' && reason !== 'client_changed';
+    if (canCompare) {
+      if (switching() || (switchGeneration !== null && switchGeneration !== accountSwitchGateToken)) {
+        reason = 'switching';
+      } else {
+        const live = currentAccount();
+        if (!live || live.uid !== account.uid) reason = 'local_changed';
+      }
+    }
+    const local = canCompare && ['not_ready','empty_identity','service_unavailable','getter_unavailable',
+      'invalid_identity','timeout','client_error','request_failed'].includes(reason);
+    const identitySource = reason === 'matched' ? 'page' : local ? 'local' : 'none';
+    // Log only bounded reason codes. Never include identity data, URLs or exceptions.
+    if (typeof log === 'function' && currentAccountWithPageCheck.lastReason !== reason) {
+      currentAccountWithPageCheck.lastReason = reason;
+      log('[identity] result=' + reason);
+    }
+    if (!account) return null;
+    return { ...account, identitySource, identityReason: reason, pageVerified: reason === 'matched',
+      pendingSwitch: reason === 'mismatch', ...(reason === 'mismatch' ? { pageUid } : {}) };
+  }
+  if (!account || !account.uid) return finish('no_local_account');
+  if (!cdp.connected || !socket || socket.readyState !== 1) return finish('disconnected');
+  try {
+    // The same client getter may return a value or a Promise. Project only the UID.
+    const r = await cdpSend('Runtime.evaluate', {
+      expression: `(async function(){
+        try {
+          const service = window.__genieAccountService;
+          if (!service) return {reason:'service_unavailable'};
+          if (typeof service.getAccount !== 'function') return {reason:'getter_unavailable'};
+          const data = await service.getAccount();
+          if (data == null) return {reason:'not_ready'};
+          const uid = data.uid;
+          if (typeof uid !== 'string' && !Number.isSafeInteger(uid)) return {reason:'invalid_identity'};
+          return {uid:String(uid).trim()};
+        } catch (_) { return {reason:'client_error'}; }
+      })()`,
+      awaitPromise: true, returnByValue: true,
+    }, 0, 2000);
+    if (!r || r.exceptionDetails || !r.result) return finish('client_error');
+    const value = r.result.value;
+    if (value && typeof value === 'object' && value.reason) {
+      const reasons = ['service_unavailable','getter_unavailable','not_ready','invalid_identity','client_error'];
+      return finish(reasons.includes(value.reason) ? value.reason : 'invalid_identity');
+    }
+    const uid = typeof value === 'string' ? value : value && value.uid;
+    if (typeof uid !== 'string' || !uid.trim()) return finish('empty_identity');
+    const pageUid = uid.trim();
+    return finish(pageUid === String(account.uid) ? 'matched' : 'mismatch', pageUid);
+  } catch (e) {
+    return finish(/无响应|timed? ?out/i.test(String(e && e.message)) ? 'timeout' : 'request_failed');
+  }
 }
 
 function currentAccount() {
@@ -18256,6 +18410,16 @@ function handleApiRoute(req, res) {
       });
   }
 
+  // Same verification as the full list, without running a health sweep or reading usage again.
+  if (req.method === 'GET' && p === '/api/accounts' && url.searchParams.get('identity') === '1') {
+    return currentAccountWithPageCheck().then((current) => json(res, 200, {
+      ok: true, current: current ? {
+        uid: current.uid, pageVerified: current.pageVerified === true, pendingSwitch: !!current.pendingSwitch,
+        identityReason: current.identityReason, identitySource: current.identitySource,
+      } : null,
+    }));
+  }
+
   if (req.method === 'GET' && p === '/api/accounts') {
     const accounts = listAccountsWithRuntimeTokenCache();
     const cache = loadCheckinCache();
@@ -18302,11 +18466,11 @@ function handleApiRoute(req, res) {
             const withUsage = withLimits.map((account) => summaries[account.uid]
               ? Object.assign({}, account, { todayUsage: summaries[account.uid] })
               : account);
-            return json(res, 200, { ok: true, current: currentAccount(), primaryUid: primaryAccountStore.get(), accountOrder: getAccountOrder(DATA_DIR), accounts: withUsage });
+            return currentAccountWithPageCheck().then((current) => json(res, 200, { ok: true, current, primaryUid: primaryAccountStore.get(), accountOrder: getAccountOrder(DATA_DIR), accounts: withUsage }));
           })
           .catch((error) => {
             log('[credits-usage] 读取本地今日用量失败: ' + error.message);
-            return json(res, 200, { ok: true, current: currentAccount(), primaryUid: primaryAccountStore.get(), accountOrder: getAccountOrder(DATA_DIR), accounts: enriched });
+            return currentAccountWithPageCheck().then((current) => json(res, 200, { ok: true, current, primaryUid: primaryAccountStore.get(), accountOrder: getAccountOrder(DATA_DIR), accounts: enriched }));
           });
         });
       });
@@ -19828,11 +19992,12 @@ function handleApiRoute(req, res) {
   // 扫描结果：GET /api/space/scan/result
   //   优先返回内存里最近一次完整结果，否则回落到磁盘缓存 —— 面板打开时能秒出。
   if (req.method === 'GET' && p === '/api/space/scan/result') {
+    // Map 按创建顺序迭代；保留最近完成的完整结果，排除中断时产生的部分数据。
     let result = null;
-    if (activeSpaceScanJob && activeSpaceScanJob.result) result = activeSpaceScanJob.result;
-    if (!result) {
-      for (const job of spaceScanJobs.values()) {
-        if (job.result && job.status === 'done') { result = job.result; break; }
+    for (const job of spaceScanJobs.values()) {
+      if (job.status === 'done' && job.result && !job.result.cancelled &&
+          (!result || Number(job.result.finishedAt || 0) >= Number(result.finishedAt || 0))) {
+        result = job.result;
       }
     }
     if (!result) result = readSpaceScanCache();
@@ -20993,9 +21158,10 @@ function handleApiRoute(req, res) {
           } catch (_) { /* 读不到就跳过自动聚焦会话 */ }
           try {
             pendingAutomationAccountSwitch = { account: { uid: acct.uid, nickname: acct.nickname } };
-            await reloadWorkBuddyPage();
+            // 只刷新页面会沿用旧 accountSnapshot/wbSeedToken，官方客户端仍是旧账号。
+            await restartWorkBuddyForAccountSwitch(uid);
             reloaded = true;
-            log('[switch] 已通过 CDP 刷新 WorkBuddy 窗口');
+            log('[switch] 已重启 WorkBuddy 窗口使新账号生效');
             // 某些 renderer 不发送 Page.loadEventFired；刷新流程已返回且新页面已挂载时兜底。
             if (pendingAutomationAccountSwitch) {
               const switchEvent = pendingAutomationAccountSwitch;

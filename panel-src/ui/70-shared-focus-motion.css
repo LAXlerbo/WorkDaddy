@@ -1,0 +1,9 @@
+/* Shared focus, entrance and accessibility rules */
+/* The account search field has a single, inset focus indicator on its wrapper. */
+.wbs-panel.wbs-primary-nav .wd-find>input[type="search"]:focus{outline:none;box-shadow:none;border:0;background:transparent}
+.wbs-panel :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:2px}
+.wbs-panel :is(.wbs-ops-popover,.wbs-modal){animation:none;transform:translateY(0);transition:opacity var(--wbx-dur-pop) var(--wbx-ease-enter),transform var(--wbx-dur-pop) var(--wbx-ease-enter)}
+@starting-style{.wbs-panel :is(.wbs-ops-popover,.wbs-modal){opacity:0;transform:translateY(var(--wbx-shift))}}
+@media(max-width:340px){.wbs-tab span{white-space:normal;line-height:1.3}.wbs-tab{white-space:normal;text-overflow:clip;min-height:40px}.wbs-panel .wbs-sess-filters,.wbs-panel .wbs-sess-batchbar,.wbs-panel .wbs-model-batchbar{flex-wrap:wrap}.wbs-card .wbs-name,.wbs-card .wbs-info{min-width:0}.wbs-card :is(.wbs-val,.wbs-blur-val,.wbs-mask-val){text-align:right}.wbs-space-hero span{font-size:var(--wbx-fs-meta);white-space:normal;text-overflow:clip}.wbs-empty button,.wbs-auto-empty button,.wbs-space-empty button{min-height:var(--wbx-touch)}}
+@media(prefers-reduced-motion:reduce){.wbs-panel{--wbx-dur-fast:.01ms;--wbx-dur-base:.01ms;--wbx-dur-pop:.01ms;--wbx-shift:0px}}
+@media(prefers-reduced-motion:reduce){.wbs-panel *{animation-duration:.01ms;animation-iteration-count:1;transition-duration:.01ms}}

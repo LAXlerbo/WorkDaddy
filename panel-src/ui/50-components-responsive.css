@@ -1,0 +1,82 @@
+/* Shared component hierarchy and responsive rules */
+/* ===== 性能：动效降级（html[data-wbs-motion] 由 applyPerfMode 设置）===== */
+/* lite：只停纯装饰动画 —— 自家机器人表情动效+ 官方 shimmer/扫光（background-position，不可合成）。 */
+html[data-wbs-motion="lite"] .wbs-fab .wd-bot-face path,html[data-wbs-motion="lite"] .wbs-fab .button{animation:none!important;-webkit-animation:none!important}
+html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important;-webkit-animation:none!important}
+/* turbo：页面内所有 animation 静止（含加载转圈），仅保留 transition 以免交互失去反馈。 */
+html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation:none!important;-webkit-animation:none!important}
+/* ===== 按钮层级统一（2026-12-06）=====
+ * 旧状：mini-btn / sess-bbtn / model-action / modal-btn 全是「边框+白底+灰字」，
+ * 主次难分；wbs-logout-btn 还被定义两次（红危险 → 白边框覆盖）。
+ * 新层级：primary 实心 / secondary 浅底无框 / ghost 透明 / danger 红 / icon 透明底。
+ * 统一 token 挂 .wbs-root，所有按钮共用一套变量，深浅主题自动跟随。 * / */
+.wbs-root{--wbs-btn-primary:var(--wb-button-primary-bg,#1f1f1f);--wbs-btn-primary-fg:var(--wb-button-primary-fg,#fff);--wbs-btn-secondary:color-mix(in srgb,var(--wb-bg-secondary,#f2f2f2) 88%,transparent);--wbs-btn-secondary-fg:var(--wb-color-text-primary,#1f1f1f);--wbs-btn-quiet:transparent;--wbs-btn-quiet-fg:var(--wb-color-text-secondary,#666);--wbs-btn-radius:9px;--wbs-btn-h:28px}
+/* 次要按钮：浅底无边框 —— 消除满屏描边的根因 */
+.wbs-mini-btn,.wbs-sess-bbtn,.wbs-model-action,.wbs-dshops-btn,.wbs-modal-btn{border:1px solid transparent;background:var(--wbs-btn-secondary);color:var(--wbs-btn-secondary-fg);border-radius:var(--wbs-btn-radius);min-height:var(--wbs-btn-h);box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;font-size:12px;font-weight:500;line-height:1;padding:0 11px;cursor:pointer;transition:background .15s,color .15s,transform .1s}
+.wbs-mini-btn:hover,.wbs-sess-bbtn:hover,.wbs-model-action:hover,.wbs-dshops-btn:hover,.wbs-modal-btn:hover{background:color-mix(in srgb,var(--wb-bg-active,#e8e8e8) 92%,transparent)}
+.wbs-mini-btn:active,.wbs-sess-bbtn:active,.wbs-model-action:active,.wbs-dshops-btn:active,.wbs-modal-btn:active{transform:translateY(1px)}
+/* 主要按钮：实心深色高对比 —— 面板只有一个，引导视线 */
+.wbs-panel .wbs-modal-btn.primary,.wbs-panel .wbs-modal-ok,.wbs-panel .wbs-sess-bbtn.primary,.wbs-panel .wbs-model-action.primary,.wbs-login-btn{border-color:transparent;background:var(--wbs-btn-primary);color:var(--wbs-btn-primary-fg)}
+.wbs-panel .wbs-modal-btn.primary:hover,.wbs-panel .wbs-modal-ok:hover,.wbs-panel .wbs-sess-bbtn.primary:hover,.wbs-panel .wbs-model-action.primary:hover,.wbs-login-btn:hover{background:var(--wb-button-primary-bg-hover,var(--wbs-btn-primary))}
+/* 危险按钮：统一红字浅底，覆盖第 22983 行那次白色边框覆盖 */
+.wbs-root .wbs-logout-btn{border-color:transparent;background:color-mix(in srgb,#f53f3f 10%,transparent);color:#d92d20}
+.wbs-root .wbs-logout-btn:hover{background:color-mix(in srgb,#f53f3f 18%,transparent)}
+/* 「登录新账号」复用 wbs-logout-btn 但语义是主要动作：显式覆盖成实心主色。 */
+.wbs-root .wbs-logout-btn.wbs-login-btn{border-color:transparent;background:var(--wbs-btn-secondary);color:var(--wbs-btn-secondary-fg)}
+.wbs-root .wbs-logout-btn.wbs-login-btn:hover{background:color-mix(in srgb,var(--wb-bg-active,#e8e8e8) 92%,transparent)}
+/* 图标按钮：透明底、hover 才显形，与文字按钮拉开层次 */
+.wbs-root .wbs-icon-btn,.wbs-root .wbs-model-icon-action,.wbs-root .wbs-acct-io,.wbs-root .wbs-acct-eye{border-color:transparent;background:transparent;color:var(--wbs-btn-quiet-fg)}
+.wbs-root .wbs-icon-btn:hover,.wbs-root .wbs-model-icon-action:hover,.wbs-root .wbs-acct-io:hover,.wbs-root .wbs-acct-eye:hover{background:var(--wbs-btn-secondary);color:var(--wbs-btn-secondary-fg)}
+/* 分段/标签选中态：保留实心，未选透明 —— 与按钮区分开 */
+.wbs-panel .wbs-tab.active,.wbs-panel .wbs-sess-seg-btn.active,.wbs-panel .wbs-model-tab.active{border-color:var(--wbx-accent-strong);background:var(--wbx-accent-soft);box-shadow:inset 3px 0 0 var(--wbx-accent-strong);color:var(--wbx-accent-strong);font-weight:600}
+.wbs-panel,[data-wbs-panel-overlay]{/* 令牌用途隔离：--wbx-hairline 仅装饰发丝线（不作控件边界/焦点环）；--wbx-border-control 仅 UI 组件边界（不作 secondary/muted 文字）；--wbx-accent 原始品牌蓝永不承载文字（仅非文本锚点/1px 边/焦点环/选中浅底）；--wbx-accent-strong 用于文字/实心按钮/焦点环 */--wbx-surface:#FFFFFF;--wbx-surface-subtle:#F8FAFC;--wbx-surface-sunken:#F1F5F9;--wbx-text:#0F1722;--wbx-text-secondary:#3B4657;--wbx-text-muted:#5B6777;--wbx-hairline:#E1E7EF;--wbx-border-control:#78869A;--wbx-accent:#15803D;--wbx-accent-strong:#166534;--wbx-accent-soft:#ECFDF3;--wbx-on-accent:#FFFFFF;--wbx-success:#0E7F4B;--wbx-danger:#C0362C;--wbx-s1:4px;--wbx-s2:8px;--wbx-s3:12px;--wbx-s4:16px;--wbx-s5:20px;--wbx-s6:24px;--wbx-r-panel:16px;--wbx-r-card:12px;--wbx-r-control:8px;--wbx-r-pill:999px;--wbx-r-modal:14px;--wbx-hairline-w:1px;--wbx-shadow-panel:0 12px 40px rgba(15,23,34,0.10);--wbx-shadow-popover:0 12px 32px rgba(15,23,34,0.14);--wbx-shadow-pill:0 1px 3px color-mix(in srgb,var(--wbx-text) 12%,transparent);--wbx-dur-fast:120ms;--wbx-dur-base:200ms;--wbx-dur-pop:160ms;--wbx-ease:cubic-bezier(0.4,0,0.2,1);--wbx-ease-enter:cubic-bezier(0.22,1,0.36,1);--wbx-shift:6px;--wbx-fs-panel-title:16px;--wbx-fs-card-title:14px;--wbx-fs-body:14px;--wbx-fs-row:14px;--wbx-fs-meta:12px;--wbx-fs-tab:13px;--wbx-fs-btn:13px;--wbx-fs-stat:20px;--wbx-fs-version:12px;--wbx-font-display:"Avenir Next",Avenir,"Segoe UI Variable Display","Segoe UI",sans-serif;--wbx-font-body:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;--wbx-font-micro:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--wbx-btn-h:28px;--wbx-accent-strong-hover:#14532D;--wbx-control-disabled-bg:var(--wbx-surface-sunken);--wbx-control-disabled-fg:var(--wbx-text-muted);--wbx-touch:44px}
+.wbs-panel,[data-wbs-panel-overlay]{--wb-bg-popover:var(--wbx-surface);--wb-bg-secondary:var(--wbx-surface-subtle);--wb-bg-tertiary:var(--wbx-surface-sunken);--wb-bg-hover:var(--wbx-surface-sunken);--wb-bg-active:var(--wbx-surface-sunken);--wb-border-subtle:var(--wbx-hairline);--wb-border-default:var(--wbx-hairline);--wb-color-text-primary:var(--wbx-text);--wb-color-text-secondary:var(--wbx-text-secondary);--wb-color-text-tertiary:var(--wbx-text-muted);--wb-icon-secondary:var(--wbx-text-secondary);--wb-icon-tertiary:var(--wbx-text-muted);--wb-button-primary-bg:var(--wbx-accent-strong);--wb-button-primary-fg:var(--wbx-on-accent);--wb-button-primary-bg-hover:var(--wbx-accent-strong-hover);--wbs-primary:var(--wbx-accent-strong);--wbs-primary-ink:var(--wbx-accent-strong);--wbs-primary-soft:var(--wbx-accent-soft);--wbs-primary-soft-hover:var(--wbx-accent-soft);--wbs-btn-primary:var(--wbx-accent-strong);--wbs-btn-primary-fg:var(--wbx-on-accent);--wbs-btn-secondary:var(--wbx-surface);--wbs-btn-secondary-fg:var(--wbx-text);--wbs-btn-quiet:transparent;--wbs-btn-quiet-fg:var(--wbx-text-muted);--wbs-btn-radius:var(--wbx-r-control);--wbs-btn-h:var(--wbx-btn-h);--wb-button-primary-bg-disabled:var(--wbx-control-disabled-bg);--wb-button-primary-fg-disabled:var(--wbx-control-disabled-fg);--wbs-ring-growth:var(--wbx-accent-strong);--wbs-primary-rgb:22,101,52}
+html.cb-dark .wbs-panel,html.cb-dark [data-wbs-panel-overlay],html[data-theme="dark"] .wbs-panel,html[data-theme="dark"] [data-wbs-panel-overlay],body[data-vscode-theme-name*="dark" i] .wbs-panel,body[data-vscode-theme-name*="dark" i] [data-wbs-panel-overlay],html[data-wbs-theme-id="dark"] .wbs-panel,html[data-wbs-theme-id="dark"] [data-wbs-panel-overlay]{--wbx-surface:#161B22;--wbx-surface-subtle:#1D2430;--wbx-surface-sunken:#273140;--wbx-text:#F2F5F9;--wbx-text-secondary:#B9C4D4;--wbx-text-muted:#93A1B5;--wbx-hairline:#2C3644;--wbx-border-control:#6E7E94;--wbx-accent:#22C55E;--wbx-accent-strong:#4ADE80;--wbx-accent-soft:#123524;--wbx-on-accent:#101828;--wbx-success:#5ED7A0;--wbx-danger:#FF8A80;--wbs-primary-rgb:74,222,128;--wbx-accent-strong-hover:#86EFAC;--wbs-ring-growth:var(--wbx-accent-strong)}
+html[data-wbs-theme-id="cyber-purple"] .wbs-panel,html[data-wbs-theme-id="cyber-purple"] [data-wbs-panel-overlay]{--wbx-surface:#191628;--wbx-surface-subtle:#221D33;--wbx-surface-sunken:#2C2542;--wbx-text:#F4F1FF;--wbx-text-secondary:#C8BEE8;--wbx-text-muted:#A89CCB;--wbx-hairline:#332C4A;--wbx-border-control:#8478B8;--wbx-accent:#22C55E;--wbx-accent-strong:#4ADE80;--wbx-accent-soft:#1B3A2D;--wbx-on-accent:#1A1430;--wbx-success:#5ED7A0;--wbx-danger:#FF8A80;--wbs-primary-rgb:74,222,128;--wbx-accent-strong-hover:#86EFAC;--wbs-ring-growth:var(--wbx-accent-strong)}
+html[data-wbs-theme-id="nebula"] .wbs-panel,html[data-wbs-theme-id="nebula"] [data-wbs-panel-overlay]{--wbx-surface:#121426;--wbx-surface-subtle:#1B1E38;--wbx-surface-sunken:#262A4A;--wbx-text:#F2F4FF;--wbx-text-secondary:#C4CCF0;--wbx-text-muted:#9DA8D4;--wbx-hairline:#262B4A;--wbx-border-control:#7C8ABF;--wbx-accent:#22C55E;--wbx-accent-strong:#4ADE80;--wbx-accent-soft:#17352A;--wbx-on-accent:#0E1124;--wbx-success:#5ED7A0;--wbx-danger:#FF8A80;--wbs-primary-rgb:74,222,128;--wbx-accent-strong-hover:#86EFAC;--wbs-ring-growth:var(--wbx-accent-strong)}
+.wbs-acct-list .wbs-card{border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline)}
+.wbs-card :is(.wbs-val,.wbs-blur-val,.wbs-mask-val,.wbs-credit-total,.wbs-usage-tag){font-variant-numeric:tabular-nums;text-align:right}
+.wbs-card .wbs-name,.wbs-card .wbs-info{min-width:0}
+.wbs-pcard-title{font-family:var(--wbx-font-display);font-size:var(--wbx-fs-card-title);font-weight:600;line-height:1.35;color:var(--wbx-text)}
+.wbs-pcard-sub,.wbs-pcard-desc{font-size:var(--wbx-fs-meta);color:var(--wbx-text-muted)}
+.wbs-sess-flabel{font-size:var(--wbx-fs-meta);color:var(--wbx-text-muted)}
+.wbs-panel .wbs-sess-select{border:var(--wbx-hairline-w) solid var(--wbx-border-control);border-radius:var(--wbx-r-control);background:var(--wbx-surface);color:var(--wbx-text);font-size:var(--wbx-fs-meta)}
+.wbs-panel :is(.wbs-mini-btn,.wbs-sess-bbtn,.wbs-model-action,.wbs-dshops-btn,.wbs-modal-btn,.wbs-sess-seg-btn,.wbs-model-tab,.wbs-model-batch-action){box-sizing:border-box;min-height:var(--wbx-btn-h);border:var(--wbx-hairline-w) solid var(--wbx-border-control);border-radius:var(--wbx-r-control);background:var(--wbx-surface);color:var(--wbx-text);font-family:var(--wbx-font-body);font-size:var(--wbx-fs-btn);font-weight:500;transition:background var(--wbx-dur-fast) var(--wbx-ease),border-color var(--wbx-dur-fast) var(--wbx-ease),color var(--wbx-dur-fast) var(--wbx-ease)}
+.wbs-panel :is(.wbs-mini-btn,.wbs-sess-bbtn,.wbs-model-action,.wbs-dshops-btn,.wbs-modal-btn,.wbs-sess-seg-btn,.wbs-model-tab,.wbs-model-batch-action):hover:not(:disabled){background:var(--wbx-surface-sunken);color:var(--wbx-text)}
+.wbs-panel :is(.wbs-mini-btn,.wbs-sess-bbtn,.wbs-model-action,.wbs-dshops-btn,.wbs-modal-btn,.wbs-sess-seg-btn,.wbs-model-tab,.wbs-model-batch-action):disabled{opacity:.45;cursor:default}
+.wbs-panel :is(.wbs-mini-btn,.wbs-sess-bbtn,.wbs-model-action,.wbs-dshops-btn,.wbs-modal-btn,.wbs-sess-seg-btn,.wbs-model-tab,.wbs-model-batch-action):disabled:hover{background:var(--wbx-surface);color:var(--wbx-text)}
+.wbs-panel :is(.wbs-icon-btn,.wbs-model-icon-action,.wbs-acct-io,.wbs-acct-eye,.wbs-cost-copy,.wbs-cost-refresh){box-sizing:border-box;min-width:24px;min-height:24px;border:var(--wbx-hairline-w) solid transparent;border-radius:var(--wbx-r-control);background:transparent;color:var(--wbx-text-muted)}
+.wbs-panel :is(.wbs-icon-btn,.wbs-model-icon-action,.wbs-acct-io,.wbs-acct-eye,.wbs-cost-copy,.wbs-cost-refresh):hover:not(:disabled){background:var(--wbx-surface-sunken);color:var(--wbx-text)}
+.wbs-panel .wbs-sess-seg-btn:not(.active){color:var(--wbx-text-muted)}
+.wbs-panel .wbs-modal-btn.primary,.wbs-panel .wbs-modal-ok,.wbs-panel .wbs-sess-bbtn.primary,.wbs-panel .wbs-model-action.primary{border-color:var(--wbx-accent-strong);background:var(--wbx-accent-strong);color:var(--wbx-on-accent);box-shadow:none;border-radius:var(--wbx-r-control);min-height:var(--wbx-btn-h)}
+.wbs-panel :is(.wbs-modal-btn.primary,.wbs-modal-ok,.wbs-sess-bbtn.primary,.wbs-model-action.primary):hover:not(:disabled){border-color:var(--wbx-accent-strong);background:var(--wbx-accent-strong);color:var(--wbx-on-accent)}
+.wbs-panel .wbs-logout-btn{border:var(--wbx-hairline-w) solid var(--wbx-danger);background:transparent;color:var(--wbx-danger)}
+.wbs-panel .wbs-logout-btn:hover{background:var(--wbx-surface-sunken);color:var(--wbx-danger)}
+.wbs-panel .wbs-logout-btn.wbs-login-btn{border-color:var(--wbx-accent-strong);background:var(--wbx-accent-strong);color:var(--wbx-on-accent)}
+.wbs-panel :is(.wbs-empty,.wbs-auto-empty,.wbs-space-empty){border:0;background:transparent;color:var(--wbx-text-muted);font-family:var(--wbx-font-body);font-size:var(--wbx-fs-body);line-height:1.6;padding:28px 12px;text-align:center}
+.wbs-empty button,.wbs-auto-empty button,.wbs-space-empty button{min-height:var(--wbx-btn-h)}
+/* 当前使用中/健康三态是高对比状态徽标，不能被通用 .wbs-badge 中性底覆盖 */
+.wbs-panel :is(.wbs-badge:not(.wbs-cur-badge):not([class*="wbs-health-"]),.wbs-sess-done,.wbs-checkin-tag.ok){background:var(--wbx-surface-sunken);border:var(--wbx-hairline-w) solid var(--wbx-hairline);border-radius:var(--wbx-r-pill);color:var(--wbx-text-muted)}
+.wbs-panel :is(.wbs-badge.success,.wbs-sess-done,.wbs-checkin-tag.ok){color:var(--wbx-success)}
+.wbs-panel :is(.wbs-badge.danger,.wbs-badge.error){color:var(--wbx-danger)}
+.wbs-panel .is-loading{opacity:.65;cursor:wait;pointer-events:none}
+/* 空态下一动作 / 危险按钮 / 自动任务：就地覆盖，保持 corporate-trust 中性底 */
+.wbs-empty-action{display:block;margin:var(--wbx-s2) auto 0}
+.wbs-panel .wbs-logout-btn.wbs-login-btn:hover,.wbs-panel .wbs-logout-btn.wbs-login-btn:focus-visible{border-color:var(--wbx-accent-strong-hover);background:var(--wbx-accent-strong-hover);color:var(--wbx-on-accent)}
+.wbs-sess-delbtn:hover,.wbs-sess-delbtn.armed{border-color:var(--wbx-danger);background:var(--wbx-surface-sunken);color:var(--wbx-danger)}
+.wbs-growth-task-action.is-auto{border-color:var(--wbx-accent-strong);background:var(--wbx-surface);color:var(--wbx-accent-strong)}
+/* 分组控件滑块：容器做轨道、按钮做滑块；(1,1,0) 天然避开 tab/model-tab */
+:is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg){background:var(--wbx-surface-sunken);border-radius:10px;padding:3px;gap:3px}
+:is(#wbs-sess-range-seg,#wbs-sess-size-seg) .wbs-sess-seg-btn{flex:1;min-width:0;padding:var(--wbx-s2) var(--wbx-s1);border-color:transparent;border-radius:var(--wbx-r-control);background:transparent;color:var(--wbx-text-secondary);font-size:var(--wbx-fs-meta);font-weight:600;line-height:1.35;box-shadow:none}
+/* 语言分段：中文/English 文本宽度不同，不能 50/50 等分；按内容定宽 + 充足内边距，避免 English 被裁字 */
+.wbs-lang-seg .wbs-sess-seg-btn{flex:0 0 auto;min-width:76px;padding:var(--wbx-s2) var(--wbx-s3);border-color:transparent;border-radius:var(--wbx-r-control);background:transparent;color:var(--wbx-text-secondary);font-size:var(--wbx-fs-meta);font-weight:600;line-height:1.35;white-space:nowrap;box-shadow:none}
+:is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn:not(.active):hover{background:var(--wbx-surface-subtle);color:var(--wbx-text)}
+:is(#wbs-sess-range-seg,#wbs-sess-size-seg,.wbs-lang-seg) .wbs-sess-seg-btn.active{border-color:transparent;background:var(--wbx-accent-strong);color:var(--wbx-on-accent);font-weight:600;box-shadow:var(--wbx-shadow-pill)}
+@media(max-width:520px){:is(#wbs-sess-range-seg,#wbs-sess-size-seg) .wbs-sess-seg-btn{padding:var(--wbx-s1) 0;white-space:normal;line-height:1.25}}
+@media(max-width:520px){.wbs-lang-seg .wbs-sess-seg-btn{min-width:72px;padding:var(--wbx-s1) var(--wbx-s2);white-space:nowrap}}
+/* 视口宽但面板被拖窄时同样生效：用 apply() 写入的 data-wbs-width 驱动 */
+.wbs-panel[data-wbs-width="narrow"] .wbs-tabs{grid-template-columns:repeat(auto-fit,minmax(84px,1fr))}
+.wbs-panel[data-wbs-width="narrow"] .wbs-acct-toolbar{flex-wrap:wrap;gap:8px}
+.wbs-panel[data-wbs-width="narrow"] .wbs-acct-summary{flex-wrap:wrap}
+.wbs-panel[data-wbs-width="narrow"] .wbs-acct-actions{margin-left:auto}
+.wbs-panel[data-wbs-width="narrow"] .wbs-lang-seg .wbs-sess-seg-btn{min-width:72px;padding:var(--wbx-s1) var(--wbx-s2);white-space:nowrap}

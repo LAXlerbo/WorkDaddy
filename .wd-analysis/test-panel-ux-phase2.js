@@ -214,7 +214,7 @@ console.log('[E] A6–A15 P2 改动');
     !SRC.includes('var details = records.map(modelRateLimitTip)'),
     'A7-2 徽标 title/aria-label 只留一句摘要');
   ok(/\.wbs-space-hero\{[^}]*repeat\(4,minmax\(0,1fr\)\)/.test(SRC) &&
-    SRC.includes('@media(max-width:520px){.wbs-space-hero{grid-template-columns:repeat(2,minmax(0,1fr))}}'),
+    SRC.includes('@container storage (max-width:480px){.wbs-space-hero{grid-template-columns:repeat(2,minmax(0,1fr))'),
     'A8 空间 Hero 窄屏两列');
   ok(/\.wbs-model-batchbar\{[^}]*flex-wrap:wrap/.test(SRC) &&
     !/\.wbs-model-batchbar\{[^}]*flex-wrap:nowrap/.test(SRC),

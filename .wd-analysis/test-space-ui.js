@@ -105,7 +105,7 @@ console.log('\n[D] 进度展示不伪造百分比');
 ok(BOX.indexOf('wbs-space-indet') >= 0, 'D1 跑动中挂「不确定进度条」类');
 ok(!/running[\s\S]{0,200}fill\.style\.width = '\d/.test(BOX), 'D2 跑动中不写死百分比宽度');
 ok(/els\.fill\.style\.width = busy \? '' : '100%'/.test(BOX), 'D3 只有收尾时才把条填满');
-ok(cssHas('.wbs-space-indet .wbs-sess-progress-fill{width:55%!important') && cssHas('@keyframes wbs-space-slide'),
+ok(cssHas('.wbs-space-indet .wbs-sess-progress-fill{width:55%;animation:wbs-space-slide') && cssHas('@keyframes wbs-space-slide') && cssHas('@media(prefers-reduced-motion:reduce){.wbs-space-indet .wbs-sess-progress-fill{animation:none'),
   'D4 不确定进度条的动画规则在 CSS 里');
 ok(SRC.indexOf("'.wbs-sess-progress{") >= 0 && PANE.indexOf('wbs-sess-progress-fill') >= 0,
   'D5 复用会话页的进度条样式，不另造一套');
@@ -152,7 +152,7 @@ ok(CONVLABEL.indexOf('conversations') >= 0 && CONVLABEL.indexOf('等 ') >= 0,
 ok(CONVSUB.indexOf('未匹配到会话记录') >= 0 && CONVSUB.indexOf('个对话') >= 0 && CONVSUB.indexOf('份记录') >= 0,
   'H4 副标题区分「N 个对话」与「N 份记录」（自动复制会产生同标题副本，不能混为一谈）');
 ok(CONVSUB.indexOf('space.cwd') >= 0, 'H5 副标题仍带完整工作目录路径（要能找到磁盘位置）');
-ok(RESULT.indexOf('任务对话（按占用排序）') >= 0, 'H6 增加「任务对话」分组，直接回答「哪个任务占了多少」');
+ok(RESULT.includes("spaceSortHeadHtml('conversations', '任务对话')") && !RESULT.includes('任务对话（按占用排序）'), 'H6 对话分组不固定显示与当前排序冲突的列名');
 ok(/跨账号副本 ×/.test(RESULT), 'H7 对话行标注跨账号副本份数（解释为什么「份记录」会多于「个对话」）');
 ok(RESULT.indexOf('(未命名对话)') >= 0, 'H8 没有标题的会话有兜底文案，不显示 undefined');
 ok(RESULT.indexOf('其余对话') >= 0, 'H9 对话超出展示条数时用汇总行收口，不静默截断');
@@ -169,5 +169,13 @@ ok(/SELECT id, user_id, cwd, title, custom_title FROM sessions/.test(
   fs.readFileSync(path.join(__dirname, '..', 'scripts', 'daemon.js'), 'utf8')),
   'H17 daemon 侧的 resolver 已把 title / custom_title 取出来透传给扫描器');
 
+// Exercise the real cache selection block without starting a service or reading user data.
+const daemon = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'daemon.js'), 'utf8');
+const route = daemon.slice(daemon.indexOf("if (req.method === 'GET' && p === '/api/space/scan/result')"));
+const choose = new Function('spaceScanJobs', 'readSpaceScanCache', route.slice(route.indexOf('let result = null;'), route.indexOf('if (!result) return json(')) + 'return result;');
+const snapshots = new Map([['old',{status:'done',result:{finishedAt:1}}],['new',{status:'done',result:{finishedAt:3}}],['late',{status:'done',result:{finishedAt:2}}],['partial',{status:'cancelled',result:{finishedAt:4,cancelled:true}}]]);
+ok(choose(snapshots,()=>null).finishedAt === 3, 'I1 多次扫描读取最新完整结果，不取最早的或中断的记录');
+ok(choose(new Map([['partial',snapshots.get('partial')]]),()=>({finishedAt:2})).finishedAt === 2, 'I2 只有中断结果时回退到完整缓存');
+ok(choose(new Map(),()=>null) === null, 'I3 无结果返回空态');
 console.log('\n==== ' + pass + ' passed, ' + fail + ' failed ====');
 process.exit(fail ? 1 : 0);

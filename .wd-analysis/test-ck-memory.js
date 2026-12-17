@@ -1622,7 +1622,7 @@ console.log('\n15c) 事实层：抽取 / ADD-only / 双时间 / 三通道检索'
   chk(uiSrc.indexOf("'facts'") >= 0 && uiSrc.indexOf('renderFacts') >= 0, '面板有「事实」入口与渲染函数');
   chk(uiSrc.indexOf('ckm-fact-text') >= 0, '事实卡片有独立样式（不借用原文那套）');
   chk(uiSrc.indexOf('kindLabel') >= 0, '事实类型显示中文名（面板上直接显示 kind 不可读）');
-  chk(/ckm-fact-k\.k-order\{[^}]*#[0-9a-f]{6}/.test(uiSrc), '类型徽标前景色写死 hex（挂 body 后 --wb-* 拿不到值）');
+  chk(/\.ckm-fact-k\{[^}]*color:var\(--wd-ink,#[0-9a-f]{6}\)/.test(uiSrc), '类型徽标统一跟随主题并提供后备色');
   // ⚠️ 不能把版本号写死成某个具体值：每改一次结构都要 +1，写死的话每次都得顺手改测试，
   //   而「顺手改测试」正是把断言改松的开始（改着改着就变成 chk(true)）。
   //   这里只守下限 —— 只要没被改回 32 及以下，说明结构改动确实 bump 过。
@@ -1679,8 +1679,8 @@ console.log('\n15c) 事实层：抽取 / ADD-only / 双时间 / 三通道检索'
     '② 折叠区的显隐只由 S.adv 决定（与面板高度无关 ⇒ tiny 档不会把功能藏掉）');
   chk(!/\.ckm-wrap\.tiny[^{]*\{[^}]*ckm-adv[^}]*display:none/.test(uiSrc),
     '② 反例守卫：tiny 档不能把「高级」整块藏掉（否则两个子开关彻底点不到）');
-  chk(/\.ckm-wrap\.tiny \.ckm-foot\{display:none\}/.test(uiSrc),
-    '② tiny 档让出底栏（否则 340px 时结果区只剩 5px，卡片在 DOM 里但看不见）');
+  chk(!/\.ckm-wrap\.tiny [^{]*(?:ckm-srow|ckm-fact-q|data-mgr)[^{]*\{[^}]*display:none/.test(uiSrc) && /data-mgr/.test(uiSrc),
+    '② tiny 档保留搜索、选会话与管理入口，工具栏随内容滚动');
   chk(!/\.ckm-wrap\.tiny \.ckm-fx\{display:none\}/.test(uiSrc),
     '② 反例守卫：tiny 档不能把「自动提炼事实」整张藏掉（它是唯一花额度的功能，必须可见）');
   chk(!/\.ckm-wrap\.tiny \.ckm-inj\{display:none\}/.test(uiSrc),
@@ -2746,8 +2746,9 @@ console.log('\n17) 临时文件清理：四道安全闸门');
   const iGuard = tsSrc.indexOf('if (!available() || !state.enabled) return;', iMount);
   chk(iMount > 0 && iGuard > iMount,
     '⭐ 临时清理定时器挂在「未启用就 return」**之前**（关掉自动索引不等于愿意让 C 盘被吃光）');
-  chk(/if \(state\.enabled\) startAll\(\); else startTempTimer\(\);/.test(tsSrc),
-    'restartTimer 里有关闭分支（否则改一次配置就把清理定时器永久弄没，日志里一句话都没有）');
+  const restart = tsSrc.split('function restartTimer() {')[1].split('\n}')[0];
+  chk(/^  startAll\(\);/m.test(restart) && !/if \(state\.enabled\)/.test(restart),
+    '设置刷新必须独立恢复提炼、整理与临时清理，不能由自动索引开关拦截');
 
   // 存活证明：没有这个时间戳，静默失效和「最近没垃圾」长得完全一样
   chk(/tempsweep\.json/.test(tsSrc) && /function readTempSweepState\(/.test(tsSrc),
@@ -2762,11 +2763,11 @@ console.log('\n17) 临时文件清理：四道安全闸门');
     'tempSweep 已导出（面板「立即清理」走它）');
 
   // 前端接线
-  chk(/setAttribute\('data-tsw', '1'\)/.test(tsUi) && /立即清理/.test(tsUi),
+  chk(/setting\('tempSweep',.*'tsw'\)/.test(tsUi) && /setAttribute\('data-'\+attr,'1'\)/.test(tsUi) && /立即清理/.test(tsUi),
     '面板「高级」里有「清理临时文件」勾选 + 「立即清理」按钮');
-  chk(/try \{ if \(S\.adv\) renderTempSweep\(\); \} catch \(_\) \{\}/.test(tsUi),
+  chk(/if \(S\.adv\) \{[\s\S]{0,1600}renderTempSweep\(\);/.test(tsUi),
     'render() 里挂了 renderTempSweep（自成单元，失败不拖垮整个面板）');
-  chk(/^\s{4}loadTempSweep\(\);$/m.test(tsUi),
+  chk(/const sweepRequest = loadTempSweep\(\);[\s\S]{0,240}Promise\.allSettled\([\s\S]{0,180}sweepRequest/.test(tsUi),
     'loadBoot() 尾部有 loadTempSweep()，且不串进主链（临时根 20 万文件时不能拖慢首屏）');
   const rev = Number((tsUi.match(/var UI_REV = '(\d+)'/) || [])[1] || 0);
   chk(rev >= 44, 'UI_REV ≥ 44（新增一行 DOM ⇒ 必须 +1，否则新旧 DOM 叠加）', 'UI_REV=' + rev);

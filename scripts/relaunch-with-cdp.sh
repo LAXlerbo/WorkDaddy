@@ -86,8 +86,9 @@ UI_PORT="${WBSWITCH_PORT:-$DEFAULT_UI_PORT}"
 AUTH_FILE="${WBSWITCH_AUTH_FILE:-$AUTH_DEFAULT}"
 CDP_PORT_FILE="$DATA_DIR/cdp-port.json"
 
-# 统一使用的 node 路径（优先系统 PATH，兜底用 managed runtime）
-NODE_BIN="$(command -v node 2>/dev/null || echo "$HOME/.workbuddy/binaries/node/versions/current/bin/node")"
+. "$DIR/scripts/mac-node-runtime.sh"
+NODE_BIN="$(find_node)"
+if [ -z "$NODE_BIN" ]; then echo '未找到可用的 Node.js' >&2; exit 1; fi
 REPORTER="$DIR/scripts/sentry-report.js"
 report_relaunch_failure() {
   local code="$1"

@@ -80,9 +80,8 @@ ok(RESULT.indexOf('<span>文件</span>') < 0, 'A12 不再有裸的「文件」�
 ok(/for \(i = top\.length; i < spaceRows\.length; i\+\+\)/.test(RESULT), 'A13 「其余空间」按排序后的尾部聚合');
 ok(/for \(i = topConv\.length; i < convRows\.length; i\+\+\)/.test(RESULT), 'A14 「其余对话」按排序后的尾部聚合');
 ok(/for \(i = topShared\.length; i < sharedRows\.length; i\+\+\)/.test(RESULT), 'A15 「其余共享项」按排序后的尾部聚合');
-ok(/var top = spaceRows\.slice\(0, 15\)/.test(RESULT) && /var topConv = convRows\.slice\(0, 15\)/.test(RESULT)
-  && /var topShared = sharedRows\.slice\(0, 12\)/.test(RESULT),
-  'A16 展示条数仍是 15/15/12（排序只换顺序，不改口径）');
+ok(['spaceRows', 'convRows', 'sharedRows'].every((list, i) => RESULT.includes(`spaceWatch.limit ? ${list}.slice(0, spaceWatch.limit) : ${list}.slice(0, ${i === 2 ? 12 : 15})`)),
+  'A16 首屏 15/15/12，展开后按当前上限展示');
 ok(RESULT.indexOf('spaceWatch.result = result') >= 0, 'A17 记住最近一次结果，点排序时不再打 daemon');
 ok(PANE.indexOf("els.body.addEventListener('click', onSpaceSortClick)") >= 0,
   'A18 事件委托只在容器上绑一次（渲染换 innerHTML 也不会丢）');
