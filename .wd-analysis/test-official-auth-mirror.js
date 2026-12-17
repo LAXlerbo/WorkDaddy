@@ -23,9 +23,14 @@ assert(a >= 0 && b > a, 'mirrorOfficialAuthStore 切片锚点缺失');
 const FN = LIB_SRC.slice(a, b);
 
 let pass = 0;
+const failures = [];
 function ok(cond, label, extra) {
   if (cond) { pass++; console.log('  ok   ' + label); }
-  else { console.log('  FAIL ' + label + (extra === undefined ? '' : ' :: ' + JSON.stringify(extra))); process.exitCode = 1; }
+  else {
+    failures.push(label.split(' ')[0]);
+    console.log('  FAIL ' + label + (extra === undefined ? '' : ' :: ' + JSON.stringify(extra)));
+    process.exitCode = 1;
+  }
 }
 
 function makeMirror(opts) {
@@ -36,7 +41,7 @@ function makeMirror(opts) {
     'fs', 'path', 'process', 'AUTH_FILE', 'ACTIVE_PROFILE', 'safeAuthFileName', 'IS_MAC', 'retireLogoutMarker',
     FN + '\nreturn mirrorOfficialAuthStore;'
   )(
-    fs, path, fakeProcess, opts.authFile, opts.profile,
+    opts.fs || fs, path, fakeProcess, opts.authFile, opts.profile,
     (name) => !!name && name.length <= 255 && path.basename(name) === name && /\.info$/i.test(name),
     !!opts.isMac,
     (log, file) => { retired.push(file); log('retire ' + file); return true; }
@@ -62,14 +67,31 @@ try {
   fs.writeFileSync(officialA, 'OLD-ACCOUNT', { mode: 0o600 });
   fs.writeFileSync(officialA + '.migrated', '{"result":"copied"}');
   fs.writeFileSync(officialA + '.logged-out', 'x');
+  // 透传真实文件操作，只记录权限请求；Windows 的 stat.mode 不能反映 NTFS ACL。
+  let createMode, finalMode;
+  const observedFs = Object.create(fs);
+  observedFs.writeFileSync = (file, data, options) => {
+    if (file === officialA + '.wbswitch.tmp') createMode = options?.mode;
+    return fs.writeFileSync(file, data, options);
+  };
+  observedFs.chmodSync = (file, mode) => {
+    if (file === officialA) finalMode = mode;
+    return fs.chmodSync(file, mode);
+  };
   const m = makeMirror({
+    fs: observedFs,
     env: { WORKBUDDY_CONFIG_DIR: dirA },
     authFile: oldFileA, profile: cnProfile,
   });
   const resultA = m.fn(oldFileA, ENCRYPTED, m.logs);
   ok(resultA === officialA, 'A1 已迁移时返回官方路径');
   ok(fs.readFileSync(officialA, 'utf8') === ENCRYPTED, 'A2 ⭐ 新路径字节与旧路径原始字节完全一致（不解密落盘）');
-  ok((fs.statSync(officialA).mode & 0o777) === 0o600, 'A3 官方认证文件权限 0600');
+  const actualMode = fs.statSync(officialA).mode & 0o777;
+  const win = process.platform === 'win32';
+  const modeOk = win ? (actualMode & 0o600) === 0o600 : actualMode === 0o600;
+  ok(createMode === 0o600 && finalMode === 0o600 && modeOk,
+    win ? 'A3 创建和 chmod 均请求 0600，Windows 文件可读写' : 'A3 创建、chmod 和落盘权限均为 0600',
+    { platform: process.platform, createMode, finalMode, actualMode: actualMode.toString(8) });
   ok(m.retired.includes(officialA), 'A4 同步时清理官方路径的 logged-out 标记');
   ok(!fs.existsSync(officialA + '.wbswitch.tmp'), 'A5 临时文件已 rename 清理');
 
@@ -123,4 +145,5 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
-console.log('\nofficial-auth-mirror: ' + pass + ' passed, ' + (process.exitCode ? '1' : '0') + ' failed');
+console.log('\nofficial-auth-mirror: ' + pass + ' passed, ' + failures.length + ' failed'
+  + (failures.length ? ' [' + failures.join(', ') + ']' : ''));
