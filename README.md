@@ -25,9 +25,15 @@ WorkBuddy 桌面端的**多账号 · 会话同步 · 主题增强**工具集。�
 
 ## 项目简介
 
-面板实拍（账号页，个人信息已脱敏）— 9 个标签分两行、宽高自适应、右下角锚定：
+面板效果（真实构建产物 + 脱敏示例数据，非实拍）：左侧分类导航，宽高自适应，支持独立明暗主题。
 
-![面板截图](docs/images/panel-accounts.jpg)
+| 账号页 | 会话页 |
+|---|---|
+| ![账号页](docs/images/panel-accounts.png) | ![会话页](docs/images/panel-sessions.png) |
+
+记忆页支持浅色 / 深色并排查看，事实、原话、实体与整理按会话范围组织：
+
+![记忆页（浅色 / 深色）](docs/images/panel-memory.png)
 
 WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只登录一个账号。本项目通过 CDP 连接正在运行的 WorkBuddy（Electron）实例：
 
@@ -48,29 +54,32 @@ WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只�
 
 ## 功能特性
 
-安装后面板以多个标签页组织功能：
+安装后面板以「快捷面板 + 完整管理」两种形态组织功能，左侧为分类导航（账号 / 积分分析 / 会话 / 自动化 / 资源与工具 / 主题 / 电脑 / 关于），支持独立明暗主题与跟随客户端，窄面板下自动重排。
 
-| 标签页 | 主要能力 |
+| 页面 | 主要能力 |
 |---|---|
-| **账号** | 账号列表与一键切换、当前账号高亮、切换后自动同步会话、闲置超时自动切回主账号、登录方式说明与优缺点悬停提示 |
-| **主题** | 主题与壁纸切换、登录/弹窗等界面文案与配色增强 |
-| **会话** | 会话按空间分组浏览、搜索与筛选、单个/批量迁移与删除、会话自动复制规则、复制进度条、云端残留清理 |
-| **空间** | 只读的空间占用扫描：按账号/按空间统计磁盘占用与文件数，硬链接去重、可中断、支持点列头排序 |
-| **模型** | 模型列表、备份与切换 |
-| **增强** | 附加的界面与交互增强项 |
-| **自动化** | 自动化任务管理，含**定时发送**（到点自动向指定账号/对话发送预置命令）与内置的「限流自动切号续跑」 |
-| **电脑** | 本机进程与运行状态、日志查看、重启等维护操作 |
-| **关于** | 本工具与 WorkBuddy 的版本信息、检查更新 |
+| **账号** | 账号列表与一键切换、当前身份核实、积分概览、今日签到与会话活跃统计、切换策略 |
+| **积分分析** | 用量看板与成本归因：账号 × 模型 × 日期筛选、会话成本卡、上下文占用与缓存命中率 |
+| **会话** | 按空间分组浏览、搜索筛选、单个/批量迁移与删除、自动复制规则与进度、云端残留清理 |
+| **自动化** | 任务管理、定时发送、内置的「限流自动切号续跑」与「连续登录补活跃」 |
+| **空间** | 只读占用扫描：按账号/空间统计磁盘占用与文件数，硬链接去重、可中断、可排序 |
+| **模型** | 模型列表、备份与切换、第三方配置导入与连通测试 |
+| **增强** | 界面与交互增强项、快捷短语、免打扰规则、更新策略 |
+| **记忆** | 会话范围隔离的事实 / 原话 / 时间线 / 搜索、实体索引、重复事实整理与历史回滚、索引管理；自动索引、带入、提炼、整理、临时清理均为独立开关 |
+| **主题** | 主题与壁纸切换、面板明暗与动效、界面文案与配色增强 |
+| **电脑** | 本机运行状态、防休眠策略、日志查看与维护操作 |
+| **关于** | 本工具与 WorkBuddy 版本信息、检查更新 |
 
 ---
 
 ## 与上游的差异
 
-本分支基于上游 **WorkDaddy 1.2.20** 持续维护，当前发布版本 **1.11.8**。在保留上游全部能力的基础上，主要做了四类工作：
+本分支基于上游 **WorkDaddy 1.2.20** 持续维护，当前发布版本 **1.11.8**。在保留上游全部能力的基础上，主要做了五类工作：
 
 - **账号与会话**：多账号一键切换、切号前自动同步会话与产物、限流自动切号续跑、闲置自动切回主账号、云端残留清理、单向级联删除。
 - **用量与成本**：统一用量看板（账号 × 模型 × 日期三维筛选）、单会话成本卡、token 速度读数、模型效率面板，口径以官方账单为权威源。
-- **界面与体验**：面板标签化、主题与壁纸接管、md 快速查看器、消息导航 Markdown 详情浮层、中文思考开关、面板响应式布局与按钮层级统一。
+- **界面与体验**：快捷面板 + 完整管理、十个主页面与记忆页统一设计系统、主题与壁纸接管、面板独立明暗主题、md 快速查看器、消息导航 Markdown 详情浮层、中文思考开关、窄面板响应式布局与语义化按钮层级。弹窗、提示、空状态与加载态共用统一规范。
+- **记忆系统**：按会话隔离的原文与事实索引、真实原话溯源、实体索引、重复整理与回滚、临时文件清理。记忆为独立可剥离扩展，开关逐项独立，默认不自动处理真实对话。
 - **工程与发行**：反代网关（OpenAI 兼容 API）、Linux / macOS 支持、GitHub Actions 双平台构建、全量回归接入 CI、测试路径可移植化。
 
 > ⚠️ 两处「基线」不是一回事，别混：
@@ -100,7 +109,7 @@ WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只�
 
 从 [Releases](../../releases) 下载 `WorkDaddy-<版本>.dmg`（workbuddy-cn）或 `WorkDaddy-AI-<版本>.dmg`（workbuddy-ai），双击挂载后把 `WorkDaddy.app` 拖进「应用程序」。首次双击时启动器会拉起守护进程，并以调试模式重启 WorkBuddy 以注入面板；右下角的悬浮球即为面板入口。
 
-> macOS 用的是「启动器 + 内置脚本」的自包含壳（见 `scripts/assets/macos-shell/`），无需另装 Node（会从 PATH 与常见位置探测）。如果悬浮球不出现，看 `~/Library/Application Support/WorkDaddy/launcher.log` 里 `manual inject result` 一行。
+> macOS 用的是「启动器 + 内置脚本」的自包含壳（见 `scripts/assets/macos-shell/`），无需另装 Node。启动器会从 PATH 与常见位置探测，并**优先选择内置 SQLite + FTS5 可用的 Node 版本**——否则「记忆」页会因缺少 SQLite 而静默降级不可用。如果悬浮球不出现，看 `~/Library/Application Support/WorkDaddy/launcher.log` 里 `manual inject result` 一行；记忆库状态可在守护进程日志中查 `[ck-memory] mounted ... sqlite=true database=readable`。
 
 ### 更新
 
@@ -135,7 +144,7 @@ WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只�
 
 | 变量 | 说明 |
 |---|---|
-| `WBSWITCH_AUTH_FILE` | 登录信息文件路径（默认 CodeBuddyExtension 下 `auth/workbuddy-desktop.info`） |
+| `WBSWITCH_AUTH_FILE` | 登录信息文件路径（默认读取客户端当前认证位置，如 `~/.workbuddy/auth`；旧 `auth/workbuddy-desktop.info` 仍可识别） |
 | `WBSWITCH_DATA_DIR` | 备份数据目录（默认 `%APPDATA%\WorkDaddy`） |
 | `WBSWITCH_PORT` | 本地面板端口（显式指定时固定；未指定时从 47832 起尝试） |
 | `WBSWITCH_CDP_PORT` | WorkBuddy CDP 首选端口（被占用时自动切换到 9222-9232 / 9333） |
@@ -183,7 +192,10 @@ macOS 侧 `Build macOS DMG` 会先用 `scripts/prepare-mac-shell.sh` 从版本�
 | 路径 | 说明 |
 |---|---|
 | `scripts/daemon.js` | 后台守护进程：本地 HTTP API、账号切换、会话复制、自动更新、定时任务调度 |
-| `scripts/inject.js` | 注入 WorkBuddy 页面的前端组件（面板、进度条、主题） |
+| `panel-src/js/`、`panel-src/ui/` | 面板前端源码：按文件名排序拼接，`tools/build-panel.js` 生成 `scripts/inject.js` |
+| `panel-src/memory/` | 记忆扩展源码：状态 / 操作 / 视图 / 结果 / 整理 / 生命周期六模块 + 独立样式，生成 `scripts/ck-memory-ui.js` |
+| `scripts/inject.js`、`scripts/ck-memory-ui.js` | **生成物**，由 `node tools/build-panel.js` 产出，请勿直接手改 |
+| `tools/build-panel.js` | 面板与记忆扩展的统一构建器，`--check` 校验源码与产物一致 |
 | `scripts/lib.js` | 共享库：账号元数据、自动复制规则、会话索引 |
 | `scripts/win-launcher.js` | Windows 启动器逻辑（进程检测、权限边界、daemon 生命周期） |
 | `scripts/watchdog.js` | 守护进程看门狗：daemon 退出后自动用磁盘上的新代码重启 |
@@ -195,6 +207,8 @@ macOS 侧 `Build macOS DMG` 会先用 `scripts/prepare-mac-shell.sh` 从版本�
 | `scripts/win/workdaddy.iss` | Inno Setup 安装器定义 |
 | `scripts/workbuddy-launch-env.js` | 客户端启动环境隔离：把 `TEMP`/`TMP` 指到 `<dataDir>/client-tmp/<profileId>` 并钉住更新地址 —— **这是「一重启就静默升级」的根治手段** |
 | `scripts/client-tmp-cleanup.js` | 上者的配套回收：启动跑一次 + 每 24h 一次，只删超过 7 天的条目 |
+| `scripts/ck-memory.js` | 记忆后台：原文/事实 FTS5 索引、实体、整理回滚、自动注入与配置 API |
+| `scripts/mac-node-runtime.sh` | macOS 运行时选择器：探测支持 SQLite/FTS5 的 Node，供启动器 / 安装 / 打包共用 |
 | `scripts/windows-native/` | Windows 原生启动器（Go 源码） |
 | `tools/updater-guard.js` | 更新器护栏自检（可独立运行） |
 | `.github/workflows/` | GitHub Actions 构建流程 |
@@ -202,7 +216,7 @@ macOS 侧 `Build macOS DMG` 会先用 `scripts/prepare-mac-shell.sh` 从版本�
 | `docs/` | 跨版本长期文档：`DONE-TODO.md`（已办 / 待办总清单）、`gateway-audit-2026-10.md`（反代取证报告） |
 | `CHANGELOG.md` | 逐版本改动记录：按新增功能 / 缺陷修复 / 优化调整 / 工程与文档 / 判定不做分类，每条标注落地提交，便于追溯 |
 
-数据目录：`%APPDATA%\WorkDaddy`（账号备份、日志、自动复制规则、自动化任务）。
+记忆数据独立存放于数据目录下的 `ck-memory/`（`config.json` 与 `ck.db`），与账号备份分离；可按开关逐项关闭自动处理。
 
 ---
 
