@@ -110,6 +110,9 @@ const {
   backupCurrent,
   listAccounts,
   switchTo,
+  syncOfficialAuthFromSource,
+  authCredentialFacts,
+  officialAuthStorePath,
   deleteAccount,
   backupPath,
   updateMeta,
@@ -915,7 +918,7 @@ const UPSTREAM_VERSION = '1.2.20';
 //         .wd-analysis/fixtures/session-sync.deltas.js 的 UPSTREAM_VERSION 已是 1.2.5），只有 daemon 这个常量漏更，
 //         导致「检查更新」把上游基线显示成 1.2.3、与代码事实不符。同步改了 README「与上游的差异」一节。
 //         ⚠️ 行为变化：semverCompare(原作者 latest, UPSTREAM_VERSION) 不再把 1.2.4/1.2.5 报成「上游有新版」。
-const DAEMON_BUILD_ID = 'release-1.11.8-20261216-account-local-r13';
+const DAEMON_BUILD_ID = 'release-1.11.8-20261220-official-auth-reverse-r14';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
@@ -2663,8 +2666,50 @@ function releaseDaemonLock() {
 
 /* ================= 自动备份（双层触发：CDP 事件 + 文件监听兜底） ================= */
 
+/**
+ * 官方新路径 → 插件侧反向对齐（根治「面板提示登录身份过期、客户端却正常」）。
+ * 官方 daemon 只刷新 ~/.workbuddy/auth/<basename>，插件旧路径与 accounts/<uid>.info
+ * 从不更新，查积分拿旧 token → 401 → 面板误判 needs_reauth。这里在读取前把官方
+ * 最新凭证字节回写旧路径（内部真相源）+ 备份（/api/credits 实际读取），再清缓存、
+ * 解除 needs_reauth、对齐网关账号池。刻意不动备份发现/meta/切号那一大套。
+ */
+function alignOfficialAuthStore(reason) {
+  if (!PROFILE.capabilities.accounts || !AUTH_FILE) return null;
+  const official = officialAuthStorePath();
+  if (!official) return null;
+  let expectedUid = '';
+  try {
+    const resolution = resolveCurrentAuth();
+    if (resolution && resolution.record && resolution.record.uid) expectedUid = String(resolution.record.uid);
+  } catch (_) {}
+  if (!expectedUid) return null;
+  const targets = [AUTH_FILE];
+  try {
+    const backup = accountBackupFile(expectedUid);
+    if (fs.existsSync(backup) && targets.indexOf(backup) < 0) targets.push(backup);
+  } catch (_) {}
+  let changed = false;
+  const results = [];
+  for (const target of targets) {
+    const r = syncOfficialAuthFromSource(target, official, { expectedUid }, log);
+    results.push({ target: path.basename(target), reason: r && r.reason, synced: !!(r && r.synced) });
+    if (r && r.synced) changed = true;
+  }
+  if (!changed) return { changed: false, reason: reason, results: results };
+  try { backupAuthRuntimeCache.delete(expectedUid); } catch (_) {}
+  try {
+    recoverAccountHealthAfterReauth(expectedUid, 'official-auth-align', { clearFailedCheckin: true });
+  } catch (e) {
+    log(`[auth-align] 健康恢复失败: ${e.message}`);
+  }
+  log(`[auth-align] ${reason}: 官方新路径凭证已对齐到插件侧 uid=${expectedUid}`);
+  try { gatewaySyncAccountsQuiet('官方凭证对齐'); } catch (_) {}
+  return { changed: true, reason: reason, uid: expectedUid, results: results };
+}
+
 let backupTimer = null;
 function scheduleBackup(reason) {
+  try { alignOfficialAuthStore('备份前对齐'); } catch (e) { log(`[auth-align] 备份前对齐失败: ${e.message}`); }
   if (backupTimer) clearTimeout(backupTimer);
   backupTimer = setTimeout(() => {
     backupTimer = null;
@@ -2714,6 +2759,23 @@ if (AUTH_FILE) {
     if (cur.mtimeMs !== prev.mtimeMs) scheduleBackup('file-change');
   });
 }
+// 官方 5.13.1+ 把认证真相源迁到 ~/.workbuddy/auth/，官方 daemon 刷新 token 只写该路径。
+// 插件旧路径/备份不会被更新 → 面板查积分拿旧 token 401 → 误报「登录身份过期」。
+// 监听官方路径，变化即反向对齐（备份调度里也会再做一次幂等校验）。
+try {
+  const officialAuthFile = officialAuthStorePath();
+  if (officialAuthFile) {
+    fs.watchFile(officialAuthFile, { interval: WATCH_INTERVAL }, (cur, prev) => {
+      if (cur.mtimeMs !== prev.mtimeMs) {
+        try { alignOfficialAuthStore('官方认证路径变化'); }
+        catch (e) { log(`[auth-align] 官方路径变化对齐失败: ${e.message}`); }
+      }
+    });
+  }
+} catch (e) {
+  log(`[auth-align] 无法监听官方认证路径: ${e.message}`);
+}
+
 
 /* ================= CDP 客户端（Node 22 内置 WebSocket，零依赖） ================= */
 
@@ -18422,6 +18484,7 @@ function handleApiRoute(req, res) {
 
   if (req.method === 'GET' && p === '/api/accounts') {
     const accounts = listAccountsWithRuntimeTokenCache();
+    try { alignOfficialAuthStore('面板打开'); } catch (e) { log(`[auth-align] 面板打开对齐失败: ${e.message}`); }
     const cache = loadCheckinCache();
     const today = todayStr();
     // 健康判据按天取签到记录（旧 401 不代表此刻凭证已死）；展示侧 checkinDisplayValue 也是按天过滤。
@@ -18479,6 +18542,7 @@ function handleApiRoute(req, res) {
   // 查询指定账号的剩余积分（v2 全量资源 Account 汇总）
   if (req.method === 'POST' && p === '/api/credits') {
     return readBody(req).then(async (body) => {
+      try { alignOfficialAuthStore('积分查询前对齐'); } catch (e) { log(`[auth-align] 积分查询前对齐失败: ${e.message}`); }
       const uid = (body.uid || '').trim();
       if (!uid) return json(res, 400, { ok: false, error: '缺少 uid' });
       if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return json(res, 400, { ok: false, error: 'uid 格式无效' });
@@ -21713,6 +21777,7 @@ function cleanupClientTmpOnce(reason) {
 cleanupClientTmpOnce('启动');
 const clientTmpCleanupTimer = setInterval(() => cleanupClientTmpOnce('定时'), 24 * 60 * 60 * 1000);
 clientTmpCleanupTimer.unref && clientTmpCleanupTimer.unref();
+setTimeout(() => { try { alignOfficialAuthStore('daemon 启动'); } catch (e) { log(`[auth-align] 启动对齐失败: ${e.message}`); } }, 1200);
 log('WorkBuddy 多账号切换器启动 (CDP 模式)');
 log(`登录信息文件: ${currentAuthFile() || '(未唯一确认)'}`);
 log(`备份目录: ${DATA_DIR}`);

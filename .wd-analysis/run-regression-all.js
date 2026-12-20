@@ -68,6 +68,7 @@ const SUITES = [
   ['test-switch-presync.js', 73],
   ['test-switch-hang-recovery.js', 46],  // 2026-12-15 切号卡死→闸门永久占用：CDP 协议层超时/断连 reject + 闸门 token 陈旧自愈 + 取消即释放 + runner 泄漏
   ['test-official-auth-mirror.js', 15],  // 2026-12-16 官方 5.13.1 认证迁移到 ~/.workbuddy/auth：切号镜像原始字节 + 未迁移不误写 + 失败不假绿
+  ['test-official-auth-reverse.js', 28],  // 2026-12-20 根治面板误报「登录身份过期」：官方新路径→插件旧路径/备份反向对齐，字节一致/0600/清 logged-out + 未迁移/uid 守卫/新鲜度/幂等 + daemon 五处接线
   ['test-account-activate.js', 20],  // 2026-12-15 连续登录自动补活跃：account.activate op 真跑 + 路由/端口共用实现 + 内置任务安装与 i18n
   ['test-skill-refs.js', 11],
   ['test-audit-fixes.js', 21],

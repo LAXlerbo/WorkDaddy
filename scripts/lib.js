@@ -2296,6 +2296,144 @@ function mirrorOfficialAuthStore(target, raw, log = () => {}) {
   }
 }
 
+/**
+ * 官方 5.13.1+ 将认证真相源迁到 <WORKBUDDY_CONFIG_DIR>/auth/<basename>，官方 daemon
+ * 会持续刷新该文件的 token（refresh token 轮换）；插件仍以 CodeBuddyExtension 旧路径
+ * 为内部真相源，且 mirrorOfficialAuthStore 只在切号时单向写官方路径、从不反向。
+ * 官方刷新后旧路径与 accounts/<uid>.info 备份的 token 过期 → 查积分 401 → 面板误报
+ * 「登录身份过期」，而官方客户端读新路径一切正常。
+ *
+ * 本函数把官方新路径的**原始字节**回写到插件侧文件（旧路径 + 备份），补齐反向同步；
+ * 刻意保留旧路径为内部真相源，不动备份发现 / meta 绑定 / 切号那一大套。
+ *
+ * 守卫：
+ *   - 仅当已迁移（官方文件存在或带 .migrated 标记）才动作；
+ *   - expectedUid 必须匹配官方文件 uid，避免切号中间态把 A 的凭证写进 B；
+ *   - 官方凭证不比本地新（lastRefreshTime/expiresAt/refreshExpiresAt 都不更大）则跳过，
+ *     防止历史存档覆盖新鲜凭证；字节相同则跳过；
+ *   - 原样字节落盘、0600、原子 rename，mac 沙箱 EPERM 走 osascript 兜底。
+ *
+ * 返回 { synced, reason, uid, ... }，供 daemon 决定是否清缓存 / 恢复健康状态。
+ */
+function syncOfficialAuthFromSource(target, official, opts = {}, log = () => {}) {
+  const result = { synced: false, reason: '', uid: '' };
+  opts = opts || {};
+  if (!target || !official) { result.reason = 'no-path'; return result; }
+  if (path.resolve(target) === path.resolve(official)) { result.reason = 'same-path'; return result; }
+  // 迁移判据与 mirrorOfficialAuthStore 对称：官方文件存在或有 .migrated 标记。
+  let migrated = false;
+  try { migrated = fs.existsSync(official) || fs.existsSync(official + '.migrated'); } catch (_) {}
+  if (!migrated) { result.reason = 'not-migrated'; return result; }
+  let officialRaw = null;
+  try {
+    if (!fs.existsSync(official)) { result.reason = 'official-absent'; return result; }
+    officialRaw = fs.readFileSync(official, 'utf8');
+  } catch (_) { result.reason = 'official-unreadable'; return result; }
+  let facts = null;
+  try { facts = authCredentialFacts(officialRaw); } catch (_) {}
+  if (!facts || !facts.uid) { result.reason = 'official-invalid'; return result; }
+  result.uid = facts.uid;
+  if (opts.expectedUid && String(opts.expectedUid) !== facts.uid) {
+    result.reason = 'uid-mismatch';
+    return result;
+  }
+  // 目标存在且 uid 冲突：拒绝覆盖（切号竞态 / 历史存档）。
+  let localRaw = null;
+  try {
+    if (fs.existsSync(target)) {
+      localRaw = fs.readFileSync(target, 'utf8');
+      const localFacts = authCredentialFacts(localRaw);
+      if (localFacts && localFacts.uid && localFacts.uid !== facts.uid) {
+        result.reason = 'target-uid-conflict';
+        return result;
+      }
+      if (!opts.force && localFacts && !authCredentialNewer(facts, localFacts)) {
+        result.reason = localRaw === officialRaw ? 'identical' : 'not-newer';
+        return result;
+      }
+    }
+  } catch (_) { /* 目标不可读时按写入流程处理，写失败会如实返回 */ }
+  if (!opts.force && localRaw === officialRaw) { result.reason = 'identical'; return result; }
+  // 原子写入；不解密落盘，保留原始信封字节。
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+    const tmp = official + '.wdalign.tmp';
+    fs.writeFileSync(tmp, officialRaw, { mode: 0o600 });
+    fs.renameSync(tmp, target);
+    fs.chmodSync(target, 0o600);
+    retireLogoutMarker(log, target);
+    result.synced = true;
+    result.reason = 'aligned';
+    log('[auth-align] 已把官方新路径凭证回写插件侧: ' + path.basename(target));
+    return result;
+  } catch (e) {
+    if (!IS_MAC) { result.reason = 'write-failed'; return result; }
+    try {
+      const { execFileSync } = require('child_process');
+      const bridge = path.join(path.dirname(target), '.official-auth-align.tmp');
+      const officialQ = official.replace(/"/g, '\\"');
+      const tmpQ = (official + '.wdalign.tmp').replace(/"/g, '\\"');
+      const targetQ = target.replace(/"/g, '\\"');
+      const bridgeQ = bridge.replace(/"/g, '\\"');
+      fs.writeFileSync(bridge, officialRaw, { mode: 0o600 });
+      execFileSync('osascript', ['-e', 'do shell script "cp \\"' + bridgeQ + '\\" \\"' + tmpQ +
+        '\\" && mv \\"' + tmpQ + '\\" \\"' + targetQ +
+        '\\" && chmod 600 \\"' + targetQ + '\\" && rm -f \\"' + bridgeQ + '\\" && echo OK"'], {
+        timeout: 15000, stdio: 'pipe',
+      });
+      retireLogoutMarker(log, target);
+      result.synced = true;
+      result.reason = 'aligned-via-bridge';
+      log('[auth-align] 已通过系统授权回写官方凭证');
+      return result;
+    } catch (e2) {
+      result.reason = 'write-failed';
+      log('[auth-align] 回写官方凭证失败: ' + String(e2.message || e2).slice(0, 160));
+      return result;
+    }
+  }
+}
+
+/** 解析 auth 原始字节的凭证时效（只读，不修改入参的磁盘内容）。 */
+function authCredentialFacts(raw) {
+  try {
+    const json = JSON.parse(raw);
+    // 信封字段需在内存解密才能拿到 uid/时效；wdCompatDecryptAuthJson 原地解密副本。
+    const facts = wdCompatDecryptAuthJson(JSON.parse(JSON.stringify(json)));
+    const acct = facts.account || (Array.isArray(facts.accounts) && facts.accounts[0]) || null;
+    const auth = facts.auth && typeof facts.auth === 'object' ? facts.auth : {};
+    return {
+      uid: String(acct && acct.uid || ''),
+      lastRefreshTime: Number(auth.lastRefreshTime) || 0,
+      expiresAt: Number(auth.expiresAt) || 0,
+      refreshExpiresAt: Number(auth.refreshExpiresAt) || 0,
+      token: wdCompatAuthToken(auth),
+    };
+  } catch (_) { return null; }
+}
+
+/** a 是否严格比 b 新（任一时效字段更大即视为更新）。 */
+function authCredentialNewer(a, b) {
+  const keys = ['lastRefreshTime', 'expiresAt', 'refreshExpiresAt'];
+  for (const k of keys) {
+    if (Number(a[k]) > Number(b[k])) return true;
+  }
+  return false;
+}
+
+/** 计算官方认证存储路径：<WORKBUDDY_CONFIG_DIR 或 dataRoot>/auth/<basename>。 */
+function officialAuthStorePath() {
+  if (!ACTIVE_PROFILE.capabilities.accounts || !AUTH_FILE) return null;
+  const authName = path.basename(AUTH_FILE);
+  if (!safeAuthFileName(authName)) return null;
+  const configDir = String(process.env.WORKBUDDY_CONFIG_DIR || '').trim()
+    || (ACTIVE_PROFILE.dataRoot ? path.resolve(ACTIVE_PROFILE.dataRoot) : '');
+  if (!configDir) return null;
+  const official = path.join(path.resolve(configDir), 'auth', authName);
+  if (path.resolve(official) === path.resolve(AUTH_FILE)) return null;
+  return official;
+}
+
 function switchTo(dataDir, uid, log = () => {}) {
   if (!ACTIVE_PROFILE.capabilities.accounts) throw new Error(`${ACTIVE_PROFILE.name} 暂不支持账号切换`);
   migrateLegacyDataDir(dataDir, log);
@@ -2462,5 +2600,9 @@ module.exports = {
   backupCurrent,
   listAccounts,
   switchTo,
+  syncOfficialAuthFromSource,
+  authCredentialFacts,
+  authCredentialNewer,
+  officialAuthStorePath,
   deleteAccount,
 };
