@@ -38,13 +38,14 @@
 - **⭐ 原话溯源按钮调用不存在的函数**：旧 UI 用关键词猜测原文且闭包捕获错误变量；新接口按关联记录精确读取，索引重建后按原文哈希恢复来源，无法匹配则保留事实但不给错误出处。
 - **⭐ 索引重建失败丢数据**：单会话/全库重建加事务与 Savepoint，先读完整文件再删旧索引；提炼进度只推到实际送入模型的最后一条，单条未成对消息不提前标记已处理。
 - **账号身份与切号**：身份判定以本地唯一配置为准，页面只做交叉核查；切号重启前清除旧账号快照缓存并写入目标账号首屏快照；官方认证迁移到 `~/.workbuddy/auth` 后镜像原始字节，未迁移不误写。日志只记受限的原因码，不写身份数据/URL/异常。
+- **⭐⭐ 面板误报「登录身份过期」而官方客户端正常**（`454fd06`）：官方 5.13.1+ 把认证真相源迁到 `~/.workbuddy/auth/`，官方 daemon 持续刷新该文件 token；插件仍以 CodeBuddyExtension 旧路径为内部真相源，且原有的 `mirrorOfficialAuthStore` 只在切号时单向写官方路径、从不反向，导致旧路径与 `accounts/<uid>.info` 备份 token 过期、查积分拿到 401 → 面板标 `needs_reauth`。新增 `syncOfficialAuthFromSource` 把官方原始字节（不解密落盘）回写旧路径与当前账号备份，daemon 在启动 / CDP 连接 / 面板打开 / 积分查询前 / 备份前对齐，并监听官方路径变化。保留旧路径为内部真相源，不动备份发现 / meta 绑定 / 切号那一大套。守卫：迁移判据、`expectedUid` 一致性、目标 uid 冲突拒绝、新鲜度（历史存档不覆盖新凭证）、字节幂等；0600 原子写 + mac 沙箱 osascript 兜底。实测重启后自动对齐、当前账号 `needs_reauth` 解除、积分查询恢复（3366.61）、无新 401；refresh token 被服务端真实吊销的账号仍如实保留待重登。
 - **空间扫描与临时清理**：多次扫描取最新完整结果，只有中断记录时回退缓存；临时目录扫描/清理区分真实运行状态与未就绪。
 
 ### 工程与文档
 
-- 新增 `.wd-analysis/test-memory-workflows.js`（隔离库实测原话、回滚、保存故障、提炼进度、事务与重启）、`test-memory-surface-dom.js`（真实面板 + 记忆 API + 临时 SQLite 联测，含慢请求不阻塞、会话串台、取消删除、部分失败）、`test-official-auth-mirror.js`、`test-panel-overview.js`。
+- 新增 `.wd-analysis/test-memory-workflows.js`（隔离库实测原话、回滚、保存故障、提炼进度、事务与重启）、`test-memory-surface-dom.js`（真实面板 + 记忆 API + 临时 SQLite 联测，含慢请求不阻塞、会话串台、取消删除、部分失败）、`test-official-auth-mirror.js`、`test-panel-overview.js`、`test-official-auth-reverse.js`（`454fd06`，官方新路径反向对齐 28 项：字节一致 / 0600 / 清 logged-out + 未迁移 / uid 守卫 / 新鲜度 / 幂等 + daemon 五处接线）。
 - 面板视觉/交互/概览/源码同步、切号恢复等既有套件同步更新。全量回归除 5 个既有环境项（本机无登录账号、unified 网关未安装、临时目录残留等，v1.11.7 基线同样失败）外全部通过。
-- 版本号四处真相源统一到 **1.11.8**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（`release-1.11.8-20261216-account-local-r13`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。
+- 版本号四处真相源统一到 **1.11.8**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（构建号随迭代推进，当前 `release-1.11.8-20261220-official-auth-reverse-r14`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。
 - 本机按手动模式启用：备份插件与配置后关闭五项自动处理（索引/带入/提炼/整理/临时清理），切换运行时并重载插件后台，客户端回报挂载 `ui=45 sqlite=true database=readable automatic=off`。
 
 ## v1.11.7 —— 2026-12-15
