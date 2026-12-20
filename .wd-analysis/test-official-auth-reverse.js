@@ -90,7 +90,13 @@ try {
   const rA = libA.syncOfficialAuthFromSource(targetA, officialA, { expectedUid: 'u-A' }, libA.logs);
   ok(rA.synced && rA.reason === 'aligned', 'A1 已迁移且官方更新时回写');
   ok(fs.readFileSync(targetA, 'utf8') === officialRawA, 'A2 ⭐ 目标字节与官方原始字节完全一致（不解密落盘）');
-  ok((fs.statSync(targetA).mode & 0o777) === 0o600, 'A3 落盘权限 0600');
+  // Windows 的 stat.mode 不反映 NTFS ACL（与 test-official-auth-mirror.js A3 同口径）：
+  // POSIX 严查 0600，Windows 只查读写位存在，避免 CI 上假失败。
+  const actualModeA = fs.statSync(targetA).mode & 0o777;
+  const winA = process.platform === 'win32';
+  const modeOkA = winA ? (actualModeA & 0o600) === 0o600 : actualModeA === 0o600;
+  ok(modeOkA, winA ? 'A3 Windows 下文件可读写（stat.mode 不反映 NTFS ACL）' : 'A3 落盘权限 0600',
+    { platform: process.platform, actualMode: actualModeA.toString(8) });
   ok(libA.retired.includes(targetA), 'A4 回写时清理 logged-out 标记');
   ok(!fs.existsSync(officialA + '.wdalign.tmp'), 'A5 临时文件已 rename 清理');
 

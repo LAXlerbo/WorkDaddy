@@ -17,6 +17,26 @@
 > ⚠️ **版本断层**：v1.9.2 – v1.9.7 的条目尚未回填（那几版只打了 tag 未补文档）。
 > 需要时用 `git log v1.9.1..v1.9.7 --oneline` 还原。**跨版本的完整清单以 [`docs/DONE-TODO.md`](docs/DONE-TODO.md) 为准**，本文件只管「某一版改了什么」。
 
+## v1.11.9 —— 2026-12-20
+
+以下改动落地于 `9547ca3`、`81dc897`、`3a24a81`、`454fd06`。
+
+**主题**：兼容最新版本客户端（WorkBuddy 5.13.2）的账号信息同步 —— 官方把认证真相源迁到 `~/.workbuddy/auth/` 并持续刷新后，插件不再误报「登录身份过期」、面板账号始终跟随官方最新凭证；同时补齐此前已推 main 但尚未归版的悬浮提示、启动器托管自愈与网关账号体检。
+
+### 缺陷修复
+
+- **⭐⭐ 面板误报「登录身份过期」而官方客户端正常**（`454fd06`）：官方 5.13.1+ 把认证真相源迁到 `~/.workbuddy/auth/`，官方 daemon 持续刷新该文件 token；插件仍以 CodeBuddyExtension 旧路径为内部真相源，且原有的 `mirrorOfficialAuthStore` 只在切号时单向写官方路径、从不反向，导致旧路径与 `accounts/<uid>.info` 备份 token 过期、查积分拿到 401 → 面板标 `needs_reauth`。新增 `syncOfficialAuthFromSource` 把官方原始字节（不解密落盘）回写旧路径与当前账号备份，daemon 在启动 / CDP 连接 / 面板打开 / 积分查询前 / 备份前对齐，并监听官方路径变化（新增 `fs.watchFile`）。保留旧路径为内部真相源，不动备份发现 / meta 绑定 / 切号那一大套。守卫：迁移判据、`expectedUid` 一致性、目标 uid 冲突拒绝、新鲜度（历史存档不覆盖新凭证）、字节幂等；0600 原子写 + mac 沙箱 osascript 兜底。对齐成功后清运行时缓存、解除 `needs_reauth` 自动位、对齐网关账号池。实测重启后自动对齐、当前账号 `needs_reauth` 解除、积分查询恢复（3366.61）、无新 401；refresh token 被服务端真实吊销的账号仍如实保留待重登，不伪造可用状态。
+- **⭐ daemon 在线但未注册 launchd 时失去托管自愈**（`81dc897`）：launcher 原在 daemon 在线且版本/构建/plist 匹配时跳过注册，手动实例或 nohup 兜底因此永远无 KeepAlive，进程死后无人拉起。新增在 `STATUS_UP=1` 且 `launchctl print` 缺失时 write_plist + bootstrap（失败 kickstart），不 bootout、不杀实例。`test-mac-launcher-plist.js` 增至 10 条。
+- **⭐ 悬浮提示未统一为面板内主题浮层**（`9547ca3`）：新增 `panel-src/js/11-tooltip.js` + `ui/71-tooltip.css`，委托接管 `title`（悬停暂存并移除、离开还原，i18n observer 自动跳过），只接管鼠标 / 笔、键盘保留原生 title；浮层挂在 `.wbs-panel` 内以继承深色令牌。`test-tooltip.js` 23 项通过。
+- **网关面板账号行接入健康检查**（`3a24a81`）：`vendor/wb2api-go/internal/panel` 账号行新增「体检」按钮 → 健康检查弹层（积分 / 模型目录 / 真实对话，仅诊断；真实对话默认勾选，取消带 `?chat=0` 并标注只读）。新增 `health_frontend_test.go`（接线 + 渲染 / 转义断言 + 401/404 契约）。
+
+### 工程与文档
+
+- 新增 `.wd-analysis/test-official-auth-reverse.js`（`454fd06`，官方新路径反向对齐 28 项：字节一致 / 0600 / 清 logged-out + 未迁移 / uid 守卫 / 新鲜度 / 幂等 + daemon 五处接线），已进全量回归。`test-account-token-refresh.js` 的 `/api/accounts` 入口断言保持成立。
+- 全量回归：新增与既有关键套件（反向对齐 28/28、镜像 15/0、token-refresh 48/0、归档隔离 D0 79/0）通过；其余环境失败（缺 jsdom / unified 网关未装 / 临时目录残留等）经 stash 基线对比确认为历史失败，非本版引入。
+- **首发 CI 失败后的四处修正**（同版本内，构建号 `r15`）：① `test-official-auth-reverse.js` 的 A3 权限断言照镜像测试口径加 Windows 平台分支（`stat.mode` 不反映 NTFS ACL，POSIX 严查 0600 / Windows 查读写位）；② `DAEMON_BUILD_ID` 补 `-r15` 后缀，满足 `test-usage-unified-credit.js` E4 的 `release-<版本>-<日期>-<特性>-r<n>` 形状约定；③ `test-tooltip.js` 把 `jsdom` 作为可选依赖——缺失时整体跳过（rc=0，与 `test-gateway-health.js` 同口径），不再因干净 CI 未装 jsdom 而拦住发版；④ `test-usage-unified-credit.js` 的 C 段固定日期（2026-09-20/21）改为相对今天生成——`buildUsageUnified` 用 90 天滚动窗口，硬编码日期随时间滑出窗口会让 C2/C5/C6/C9 无故变红（12-20 实测已超期）。四处均为测试 / 构建号修正，不涉及账号同步功能逻辑。修正后模拟 CI 全量回归 103 套件 / 5535 断言全绿。
+- 版本号四处真相源统一到 **1.11.9**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（`release-1.11.9-20261220-client-account-sync-r15`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。本机同步 daemon.js 到 app bundle、更新 `Info.plist` 两个版本字段并重启 daemon。
+
 ## v1.11.8 —— 2026-12-17
 
 以下功能与修复落地于 `0791158`，发布说明与文档截图落地于 `59a81f0`。
@@ -38,14 +58,13 @@
 - **⭐ 原话溯源按钮调用不存在的函数**：旧 UI 用关键词猜测原文且闭包捕获错误变量；新接口按关联记录精确读取，索引重建后按原文哈希恢复来源，无法匹配则保留事实但不给错误出处。
 - **⭐ 索引重建失败丢数据**：单会话/全库重建加事务与 Savepoint，先读完整文件再删旧索引；提炼进度只推到实际送入模型的最后一条，单条未成对消息不提前标记已处理。
 - **账号身份与切号**：身份判定以本地唯一配置为准，页面只做交叉核查；切号重启前清除旧账号快照缓存并写入目标账号首屏快照；官方认证迁移到 `~/.workbuddy/auth` 后镜像原始字节，未迁移不误写。日志只记受限的原因码，不写身份数据/URL/异常。
-- **⭐⭐ 面板误报「登录身份过期」而官方客户端正常**（`454fd06`）：官方 5.13.1+ 把认证真相源迁到 `~/.workbuddy/auth/`，官方 daemon 持续刷新该文件 token；插件仍以 CodeBuddyExtension 旧路径为内部真相源，且原有的 `mirrorOfficialAuthStore` 只在切号时单向写官方路径、从不反向，导致旧路径与 `accounts/<uid>.info` 备份 token 过期、查积分拿到 401 → 面板标 `needs_reauth`。新增 `syncOfficialAuthFromSource` 把官方原始字节（不解密落盘）回写旧路径与当前账号备份，daemon 在启动 / CDP 连接 / 面板打开 / 积分查询前 / 备份前对齐，并监听官方路径变化。保留旧路径为内部真相源，不动备份发现 / meta 绑定 / 切号那一大套。守卫：迁移判据、`expectedUid` 一致性、目标 uid 冲突拒绝、新鲜度（历史存档不覆盖新凭证）、字节幂等；0600 原子写 + mac 沙箱 osascript 兜底。实测重启后自动对齐、当前账号 `needs_reauth` 解除、积分查询恢复（3366.61）、无新 401；refresh token 被服务端真实吊销的账号仍如实保留待重登。
 - **空间扫描与临时清理**：多次扫描取最新完整结果，只有中断记录时回退缓存；临时目录扫描/清理区分真实运行状态与未就绪。
 
 ### 工程与文档
 
-- 新增 `.wd-analysis/test-memory-workflows.js`（隔离库实测原话、回滚、保存故障、提炼进度、事务与重启）、`test-memory-surface-dom.js`（真实面板 + 记忆 API + 临时 SQLite 联测，含慢请求不阻塞、会话串台、取消删除、部分失败）、`test-official-auth-mirror.js`、`test-panel-overview.js`、`test-official-auth-reverse.js`（`454fd06`，官方新路径反向对齐 28 项：字节一致 / 0600 / 清 logged-out + 未迁移 / uid 守卫 / 新鲜度 / 幂等 + daemon 五处接线）。
+- 新增 `.wd-analysis/test-memory-workflows.js`（隔离库实测原话、回滚、保存故障、提炼进度、事务与重启）、`test-memory-surface-dom.js`（真实面板 + 记忆 API + 临时 SQLite 联测，含慢请求不阻塞、会话串台、取消删除、部分失败）、`test-official-auth-mirror.js`、`test-panel-overview.js`。
 - 面板视觉/交互/概览/源码同步、切号恢复等既有套件同步更新。全量回归除 5 个既有环境项（本机无登录账号、unified 网关未安装、临时目录残留等，v1.11.7 基线同样失败）外全部通过。
-- 版本号四处真相源统一到 **1.11.8**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（构建号随迭代推进，当前 `release-1.11.8-20261220-official-auth-reverse-r14`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。
+- 版本号四处真相源统一到 **1.11.8**：`DAEMON_VERSION` / `DAEMON_BUILD_ID`（`release-1.11.8-20261216-account-local-r13`）/ `scripts/package.json` / `scripts/package-lock.json` / `README.md`；`UPSTREAM_VERSION` 保持 1.2.20。
 - 本机按手动模式启用：备份插件与配置后关闭五项自动处理（索引/带入/提炼/整理/临时清理），切换运行时并重载插件后台，客户端回报挂载 `ui=45 sqlite=true database=readable automatic=off`。
 
 ## v1.11.7 —— 2026-12-15

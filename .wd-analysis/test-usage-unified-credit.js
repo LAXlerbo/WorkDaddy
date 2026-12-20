@@ -155,9 +155,20 @@ console.log('[B] readCreditRecords —— 三维聚合与字符串 SUM 兜底');
   const rootC = path.join(TMP, 'c');
   fs.mkdirSync(rootC, { recursive: true });
 
+  // ⚠️ 日期必须相对「今天」生成：buildUsageUnified 用 days=90 的滚动窗口
+  // （inWindow: day >= 今天-90天），硬编码固定日期会随时间推移滑出窗口，
+  // 让 C2/C5/C6 在几个月后无故变红（2026-12-20 实测 9-20 已超 90 天）。
+  const dayFrom = (offsetDays) => {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - offsetDays);
+    return d.toISOString().slice(0, 10);
+  };
+  const dayA = dayFrom(1); // 昨天 —— 窗口内
+  const dayB = dayFrom(0); // 今天 —— 窗口内
   const creditRows = [
-    { uid: 'u1', usage_date: '2026-09-20', model: 'mA', credit: '300.5', requests: '4' },
-    { uid: 'u2', usage_date: '2026-09-21', model: 'mB', credit: '19.5', requests: '2' },
+    { uid: 'u1', usage_date: dayA, model: 'mA', credit: '300.5', requests: '4' },
+    { uid: 'u2', usage_date: dayB, model: 'mB', credit: '19.5', requests: '2' },
     { uid: 'u1', usage_date: '2020-01-01', model: 'mA', credit: '7777', requests: '1' }, // 窗口外
   ];
   const p1 = await buildUsageUnified({
@@ -173,7 +184,7 @@ console.log('[B] readCreditRecords —— 三维聚合与字符串 SUM 兜底');
   check(p1.buckets.every((b) => b.d !== '2020-01-01'), 'C3  窗口外的积分没有进任何 bucket');
   check(p1.meta.credit.unmatchedRequests === 0 && p1.meta.credit.unmatchedAmount === 0,
     'C4  权威路径没有 orphan（三维自带，不需要猜归属）');
-  check(p1.meta.credit.coveredFrom === '2026-09-20' && p1.meta.credit.coveredTo === '2026-09-21',
+  check(p1.meta.credit.coveredFrom === dayA && p1.meta.credit.coveredTo === dayB,
     'C5  meta.credit 的覆盖区间取自真实记录');
   check(p1.buckets.length === 2 && p1.accounts.length === 2,
     'C6  账号维度被正确分桶（u1 / u2 各一条，不是全压成一个）');
@@ -181,10 +192,13 @@ console.log('[B] readCreditRecords —— 三维聚合与字符串 SUM 兜底');
 
   // 兜底：没有 credit-usage.db 时必须退回 credit_json + jsonl，且**不得重复计数**
   const rootC2 = path.join(TMP, 'c2');
+  // 同样用相对今天的时间戳：T1 是 2026-09-20 的固定值，90 天窗口一过，
+  // 兜底路径的这三条请求会被判为窗口外，C9 就会假红（2026-12-20 实测）。
+  const T_NOW = Date.parse(dayFrom(0) + 'T10:00:00');
   makeJsonl(rootC2, 'p1', 'S9', [
-    JSON.stringify({ timestamp: T1, message: { model: 'mZ' }, providerData: { requestId: 'RC' } }),
-    JSON.stringify({ timestamp: T1, message: { model: 'mZ' }, providerData: { parentRequestId: 'RC' } }),
-    JSON.stringify({ timestamp: T1, message: { model: 'mZ' }, providerData: { parentRequestId: 'RC' } }),
+    JSON.stringify({ timestamp: T_NOW, message: { model: 'mZ' }, providerData: { requestId: 'RC' } }),
+    JSON.stringify({ timestamp: T_NOW, message: { model: 'mZ' }, providerData: { parentRequestId: 'RC' } }),
+    JSON.stringify({ timestamp: T_NOW, message: { model: 'mZ' }, providerData: { parentRequestId: 'RC' } }),
   ]);
   const sessionUsageRows = [{ session_id: 'S9', credit_json: JSON.stringify({ RC: 50 }) }];
   const sessionRows = [{ id: 'S9', user_id: 'u1', title: 't', model: 'mZ' }];
