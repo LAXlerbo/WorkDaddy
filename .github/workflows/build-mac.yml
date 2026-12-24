@@ -49,6 +49,10 @@ jobs:
         with:
           node-version: '22'
 
+      - name: 安装回归测试依赖（按锁文件）
+        shell: bash
+        run: npm ci --prefix .wd-analysis --ignore-scripts
+
       - name: 校验打包白名单闭包
         shell: bash
         run: node .wd-analysis/packaging-whitelist.js

@@ -71,11 +71,11 @@ ok(!/writeFile\(target, plan\.text/.test(daemon),
 // patch-108
 const p108 = /id: 'patch-108',[\s\S]{0,600}?\.wb-dropdown__item-reason-hit\{background:transparent !important;border-color:transparent !important;box-shadow:none !important;\}/;
 ok(p108.test(patches), 'A12 patch-108 已登记且 CSS 三件套齐全');
-ok(/html\[data-wbs-theme-id\] body\[data-vscode-theme-name\] \.wb-popover\.wb-dropdown\.cr-workspace-picker-dropdown/.test(patches),
-  'A13 patch-108 选择器与上游一致（无 themeId ⇒ 全主题生效）');
+ok(/html\[data-wbs-theme="1"\] body\[data-vscode-theme-name\] \.wb-popover\.wb-dropdown\.cr-workspace-picker-dropdown/.test(patches),
+  'A13 patch-108 仅在插件自定义主题下生效');
 const p108Block = patches.slice(patches.indexOf("id: 'patch-108'"));
 const p108Entry = p108Block.slice(0, p108Block.indexOf('},'));
-ok(!/themeId:/.test(p108Entry), 'A14 patch-108 **不带 themeId**（照抄上游，别自作聪明加 nebula）');
+ok(!/html\[data-wbs-theme-id\][^,{]*\.wb-dropdown__item-reason-hit/.test(p108Entry), 'A14 patch-108 不匹配原生主题页面');
 
 /* ==================================================================== */
 section('[B] 限流码表并集六码（本地放宽 ⊕ 上游 6000）');

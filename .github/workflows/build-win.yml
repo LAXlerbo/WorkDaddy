@@ -33,6 +33,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: 安装固定 Go 工具链
         uses: actions/setup-go@v5
         with:
@@ -113,6 +118,10 @@ jobs:
       # Node 22 崩溃、以及两套 Windows 路径/fixture 语义。v1.11.0 的 Windows CI 跑在 d307d1d
       # 之前（当时还没这一步），所以一直没暴露。
       # 豁免只按显式文件名、且只在该套件真的失败时生效——通过时仍显示 ok，新增回归照样拦住。
+      - name: 安装回归测试依赖（按锁文件）
+        shell: bash
+        run: npm ci --prefix .wd-analysis --ignore-scripts
+
       - name: 全量回归
         id: regression
         shell: bash

@@ -342,8 +342,10 @@ var tabRegion = src.slice(src.indexOf('<div class="wbs-tabs">'), src.indexOf('<d
 var tabButtons = (tabRegion.match(/<button class="wbs-tab/g) || []).length;
 var tabHidden = (tabRegion.match(/<svg[^>]*aria-hidden="true"/g) || []).length;
 var tabSvg = (tabRegion.match(/<svg /g) || []).length;
-var tabNames = ['account','credits','theme','sessions','spaces','models','enhance','automations','pc','about'];
-ok(tabButtons === tabNames.length && tabNames.every(function (name) { return tabRegion.includes('data-tab="' + name + '"'); }), 'all core tabs including credits', 'got ' + tabButtons);
+var tabNames = (tabRegion.match(/data-tab="[^"]+"/g) || []).map(function (s) { return s.slice(10, -1); });
+var paneNames = (src.match(/<div class="wbs-pane[^"]*" data-pane="[^"]+"/g) || []).map(function (s) { return s.match(/data-pane="([^"]+)"/)[1]; });
+var coreTabNames = ['account','credits','theme','sessions','spaces','models','enhance','token','automations','pc','about'];
+ok(tabButtons === tabNames.length && tabButtons > 0 && new Set(tabNames).size === tabNames.length && coreTabNames.every(function (name) { return tabNames.includes(name) && paneNames.includes(name); }) && tabNames.every(function (name) { return paneNames.includes(name); }), 'every tab has a unique matching pane', 'got ' + tabButtons + ' tabs=' + tabNames.join(',') + ' panes=' + paneNames.join(','));
 ok(tabSvg === tabButtons && tabHidden === tabButtons, 'every decorative tab SVG aria-hidden', 'svg=' + tabSvg + ' hidden=' + tabHidden);
 ok(src.indexOf("toggleBtn.setAttribute('aria-label', collapsed ? '展开成本详情' : '折叠成本详情');") >= 0,
   'cost toggle aria-label follows collapse state');

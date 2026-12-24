@@ -8,6 +8,12 @@ const path = require('path');
 
 const NODE = process.execPath;
 const ROOT = path.resolve(__dirname, '..');
+try {
+  require.resolve('jsdom', { paths: [__dirname] });
+} catch (_) {
+  console.error('缺少回归测试依赖：请先在项目根目录运行 npm ci --prefix .wd-analysis');
+  process.exit(1);
+}
 const SUITES = [
   ['test-sync-pause.js', 62],
   ['test-cascade-delete.js', 66],
@@ -178,6 +184,19 @@ const SUITES = [
   ['test-panel-ux-phase2.js', 75],  // 2026-12-08 补 Bug1 切号强制关限流弹窗/uid 不串号（F1-F10）+ Bug2 Phase2 文案 i18n（G1-G10）：55 → 75
   // 2026-12-08 自动接管防无限循环专项：全池限流首轮即停、切号 0 次、双向窗口与 tried 去重。
   ['test-failover-loop-guard.js', 20],
+  // 2026-12-25 纳入此前漏登记的回归；清单与磁盘 test-*.js 不一致时总入口直接失败。
+  ['test-client-recovery-flow.js', 5],
+  ['test-login-flow-dom.js', 1],
+  ['test-memory-surface-dom.js', 1],
+  ['test-memory-workflows.js', 1],
+  ['test-pages-surface-dom.js', 2],
+  ['test-panel-quick-dom.js', 1],
+  ['test-panel-visual-refactor.js', 343],
+  ['test-side-gateway-ui.js', 1],
+  ['test-theme-restart-persistence.js', 8],
+  ['test-theme-switch-isolation.js', 14],
+  ['test-token-relay-thinking.js', 15],
+  ['test-wallpaper-performance.js', 3],
 ];
 
 // ── 0) 代码索引保鲜（2026-10-01 新增）─────────────────────────────────────────
@@ -235,6 +254,15 @@ for (const [file, expect] of SUITES) {
     (p === null ? '' : '   (预期 ' + expect + (p === expect ? ' ✓' : ' ✗ 实际 ' + p) + ')') +
     (exempt && !okFlag ? '  [CI 显式豁免]' : ''));
 }
+// 磁盘上的 test-*.js 必须全部登记为套件；漏登记会让发布流水线静默漏测，直接按失败处理。
+const registeredSuites = new Set(SUITES.map(([file]) => file));
+const unregisteredSuites = fs.readdirSync(__dirname)
+  .filter((file) => /^test-.*\.js$/.test(file) && !registeredSuites.has(file)).sort();
+for (const file of unregisteredSuites) {
+  out.push('FAIL  ' + file.padEnd(34) + ' rc=-  未登记到 SUITES（新增回归必须进全量清单）');
+}
+bad += unregisteredSuites.length;
+
 // 更新器护栏
 {
   let text = '', code = 0;

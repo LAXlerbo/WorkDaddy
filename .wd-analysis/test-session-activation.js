@@ -247,7 +247,7 @@ const hasFast = (n) => n.exprs.some((e) => e.includes('findConversationActivatio
 
   // ---- C：renderer 侧把 id 带上 ----
   const bodyHits = (ISRC.match(/currentConversationId: acSwitchConversationId\(\)/g) || []).length;
-  ok(bodyHits === 3, 'B16 三处切号调用都带上了 currentConversationId', bodyHits);
+  ok(bodyHits === 2, 'B16 两处切号调用都带上了 currentConversationId（主题迁移不再触发切号）', bodyHits);
   ok(/function acSwitchConversationId\(\) \{[\s\S]{0,400}catch \(_\) \{ return ""; \}/.test(ISRC),
     'B17 读不到选中会话 id 时返回空串（不能为了带上 id 把切换本身拖挂）');
   ok(/typeof compat\.getSelectedConversationId !== "function"\) return "";/.test(ISRC),

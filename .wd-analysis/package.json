@@ -1,0 +1,8 @@
+{
+  "name": "workdaddy-regression",
+  "private": true,
+  "description": "WorkDaddy 离线回归测试依赖（不进入安装包）",
+  "devDependencies": {
+    "jsdom": "26.1.0"
+  }
+}
