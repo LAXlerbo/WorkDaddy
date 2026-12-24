@@ -517,7 +517,26 @@ tiffutil -cathidpicheck "$BACKGROUND_1X" "$BACKGROUND_2X" -out "$RENDERED_BACKGR
 
 # 先创建可写镜像，让 Finder 把窗口尺寸、图标位置和背景写进卷根目录的
 # .DS_Store；布局完成后再转成只读压缩镜像。
-hdiutil create -volname "$PACKAGE_APP_NAME" -srcfolder "$STAGE" -ov -format UDRW "$RW_DMG" >/dev/null
+# macOS 磁盘镜像服务在连续生成多个 DMG 时偶发瞬时 Resource busy；
+# 有限重试并保留真实错误，避免第四个子包因服务短暂占用而整条发版失败。
+hdiutil_retry() {
+  local label="$1" target="$2"; shift 2
+  local attempt out
+  for attempt in 1 2 3; do
+    if out="$("$@" 2>&1)"; then
+      return 0
+    fi
+    if [[ "$out" == *"Resource busy"* && "$attempt" -lt 3 ]]; then
+      echo "==> ${label} 遇到 Resource busy，等待重试 (${attempt}/3)" >&2
+      rm -f "$target"
+      sleep $((attempt * 3))
+      continue
+    fi
+    printf '%s\n' "$out" >&2
+    return 1
+  done
+}
+hdiutil_retry "hdiutil create ($PACKAGE_APP_NAME)" "$RW_DMG" hdiutil create -volname "$PACKAGE_APP_NAME" -srcfolder "$STAGE" -ov -format UDRW "$RW_DMG"
 hdiutil attach -readwrite -noverify -noautoopen -plist "$RW_DMG" > "$ATTACH_PLIST"
 read -r DMG_DEVICE MOUNT_DIR < <(python3 - "$ATTACH_PLIST" <<'PY'
 import plistlib
@@ -635,7 +654,7 @@ fi
 hdiutil detach "$DMG_DEVICE" >/dev/null
 DMG_DEVICE=""
 rm -f "$OUT"
-hdiutil convert "$RW_DMG" -ov -format UDZO -imagekey zlib-level=9 -o "$OUT" >/dev/null
+hdiutil_retry "hdiutil convert ($PACKAGE_APP_NAME)" "$OUT" hdiutil convert "$RW_DMG" -ov -format UDZO -imagekey zlib-level=9 -o "$OUT"
 
 echo "==> 完成: $(ls -lh "$OUT" | awk '{print $5}')"
 echo "    校验: hdiutil attach -nobrowse -readonly '$OUT' 后检查"
