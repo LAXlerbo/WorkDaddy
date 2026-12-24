@@ -64,21 +64,24 @@ check('A2', 'daemon.js 仍保留 AI 安装包资产正则', () => {
 });
 
 // ---------- B. 真的产物名能被真的正则匹配（唯一能自动发现「改名忘改正则」的手段） ----------
+function psMapValue(varName, key) {
+  const block = installer.match(new RegExp('\\$' + varName + '\\s*=\\s*@\\{([\\s\\S]*?)\\}\\[\\$Profile\\]'));
+  must(block, `未解析到 $${varName} 映射表（安装器脚本结构变了，本测试需同步）`);
+  const hit = block[1].match(new RegExp("'" + key + "'\\s*=\\s*'([^']+)'"));
+  must(hit, `$${varName} 缺少 '${key}' 映射`);
+  return hit[1];
+}
 check('B1', 'build-win-installer.ps1 的 $packageName 仍为 WorkDaddy / WorkDaddy-AI（有意保留）', () => {
-  const m = installer.match(
-    /\$packageName\s*=\s*if\s*\(\s*\$Profile\s*-eq\s*'workbuddy-ai'\s*\)\s*\{\s*'([^']+)'\s*\}\s*else\s*\{\s*'([^']+)'\s*\}/
-  );
-  must(m, '未按预期解析到 $packageName（安装器脚本结构变了，本测试需同步）');
-  must(m[1] === 'WorkDaddy-AI' && m[2] === 'WorkDaddy', `$packageName 变成 ${m[2]} / ${m[1]}，会让更新器正则匹配不到产物`);
-  return `$packageName = ${m[2]} (CN) / ${m[1]} (AI)`;
+  const cn = psMapValue('packageName', 'workbuddy-cn');
+  const ai = psMapValue('packageName', 'workbuddy-ai');
+  must(cn === 'WorkDaddy' && ai === 'WorkDaddy-AI', `$packageName 变成 ${cn} / ${ai}，会让更新器正则匹配不到产物`);
+  return `$packageName = ${cn} (CN) / ${ai} (AI)`;
 });
 check('B3', 'build-win-installer.ps1 的 $productName 仍是「WorkBuddy 助手」显示名', () => {
-  const m = installer.match(
-    /\$productName\s*=\s*if\s*\(\s*\$Profile\s*-eq\s*'workbuddy-ai'\s*\)\s*\{\s*'([^']+)'\s*\}\s*else\s*\{\s*'([^']+)'\s*\}/
-  );
-  must(m, '未解析到 $productName');
-  must(/WorkBuddy 助手 AI/.test(m[1]) && /WorkBuddy 助手/.test(m[2]), `$productName 变回 ${m[2]} / ${m[1]}`);
-  return `$productName = ${m[2]} / ${m[1]}`;
+  const cn = psMapValue('productName', 'workbuddy-cn');
+  const ai = psMapValue('productName', 'workbuddy-ai');
+  must(/WorkBuddy 助手/.test(cn) && /WorkBuddy 助手 AI/.test(ai), `$productName 变回 ${cn} / ${ai}`);
+  return `$productName = ${cn} / ${ai}`;
 });
 check('B2', '由 packageName + DAEMON_VERSION 推导出的产物名能被更新器正则匹配', () => {
   const ver = pick(daemon, /const DAEMON_VERSION = '([^']+)'/, 'DAEMON_VERSION')[1];
@@ -128,11 +131,14 @@ check('D3', '/api/update-check 返回双源结果与可安装判定', () => {
   must(/checkUpdateBoth\(/.test(daemon), '缺少 checkUpdateBoth（双源检查入口）');
   return 'anyUpdate / checkedVia / installable / selfReleaseMissing 齐全';
 });
-check('D4', '「关于」页有检查更新按钮与两个版本元素', () => {
-  for (const id of ['wbs-check-update', 'wbs-self-ver', 'wbs-upstream-ver', 'wbs-ver-status', 'wbs-upstream-tip']) {
+check('D4', '「关于」页有检查更新按钮与当前版本元素，不再展示上游基线', () => {
+  for (const id of ['wbs-check-update', 'wbs-self-ver', 'wbs-ver-status', 'wbs-upstream-tip']) {
     must(inject.includes(`id="${id}"`), `inject.js 缺少 #${id}`);
   }
-  return '5 个 DOM 锚点齐全';
+  must(!inject.includes('id="wbs-upstream-ver"'), 'inject.js 仍包含上游基线版本元素');
+  must(inject.includes('<span>当前版本</span>'), 'inject.js 版本标签未改为「当前版本」');
+  must(!inject.includes('修改版版本') && !inject.includes('<span>上游基线</span>'), 'inject.js 仍显示旧版本标签');
+  return '4 个 DOM 锚点齐全，当前版本标签就位，无上游基线展示';
 });
 
 // ---------- E. SHA-256 解析：多资产必须按文件名取 ----------

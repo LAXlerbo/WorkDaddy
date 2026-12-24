@@ -209,17 +209,19 @@ async function waitFor(check) {
   assert.equal(diagnosticsToggle.checked,false); rejectDiagnostics=false;
   diagnosticsToggle.click(); await waitFor(()=>diagnostics.enabled && !diagnosticsToggle.disabled);
   diagnosticsToggle.click(); await waitFor(()=>!diagnostics.enabled && !diagnosticsToggle.disabled);
+  // 即使接口仍带上游字段，面板也只展示「当前版本」，不显示上游基线
   updateResult={...updateResult,upstreamHasUpdate:true,upstreamLatest:'1.13.0',upstreamReleaseUrl:'https://example.invalid/release'};
-  $('#wbs-check-update').click(); await waitFor(()=>$('#wbs-upstream-ver').textContent.includes('1.13.0'));
+  $('#wbs-check-update').click(); await waitFor(()=>typeof delayedCheck==='function' && typeof delayedAbout==='function');
   delayedCheck(); delayedAbout(); await tick();
-  assert.equal($('#wbs-upstream-ver').textContent,'v1.12.8 → v1.13.0'); assert.equal($('#wd-plugin-update').style.display,'none');
-  assert.ok($('#wbs-upstream-tip a')); assert.equal($('#wbs-about-ver').textContent,'v1.11.8');
+  assert.ok(!$('#wbs-upstream-ver')); assert.equal($('#wbs-self-ver').textContent,'v1.11.8');
+  assert.equal($('#wd-plugin-update').style.display,'none'); assert.equal($('#wbs-about-ver').textContent,'v1.11.8');
+  assert.ok($('#wbs-ver-status').textContent.includes('已是最新版本'));
   updateResult={...updateResult,hasUpdate:true,latest:'1.11.9',installable:false,releaseUrl:'https://example.invalid/release'};
-  $('#wbs-check-update').click(); await waitFor(()=>$$('#wbs-upstream-tip a').length===2); assert.equal($('#wd-plugin-update').style.display,'none');
+  $('#wbs-check-update').click(); await waitFor(()=>$$('#wbs-upstream-tip a').length===1); assert.equal($('#wd-plugin-update').style.display,'none');
   updateResult.installable=true; updateResult.notes='- Example\nSHA256 (app): test';
   $('#wbs-check-update').click(); await waitFor(()=>$('#wd-plugin-update').style.display===''); assert.equal($('#wbs-update-notes').textContent,'Example');
   assert.ok(!calls.includes('/api/update-download'));
-  console.log('PASS: sleep policy vs active service, stale responses, retries, diagnostics rollback, dual release channels');
+  console.log('PASS: sleep policy vs active service, stale responses, retries, diagnostics rollback, current-version check');
   $('[data-wbs-lang="en"]').click();assert.equal($('#wd-power-state').textContent,'Managed by system');
   assert.equal($('#wbs-telemetry-card summary').textContent,'What data is counted?');
   assert.equal($('[data-wbs-lang="en"]').getAttribute('aria-pressed'),'true'); $('[data-wbs-lang="zh"]').click();

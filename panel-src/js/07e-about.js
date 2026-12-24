@@ -11,8 +11,7 @@
         '<small id="wbs-about-badge">本机回环 CDP 注入 · 不改官方安装包</small></div></header>' +
         '<section id="wbs-version-card"><div class="wd-system-row"><h3>版本与更新</h3>' +
         '<button type="button" class="wd-system-action" id="wbs-check-update">检查更新</button></div>' +
-        '<div class="wd-version"><span>修改版版本</span><b id="wbs-self-ver">—</b></div>' +
-        '<div class="wd-version"><span>上游基线</span><b id="wbs-upstream-ver">—</b></div>' +
+        '<div class="wd-version"><span>当前版本</span><b id="wbs-self-ver">—</b></div>' +
         '<div id="wbs-ver-status" role="status">正在检查更新…</div><div id="wbs-upstream-tip" style="display:none"></div>' +
         '<div id="wd-plugin-update" style="display:none"><b id="wbs-update-title"></b>' +
         '<div class="wbs-update-notes" id="wbs-update-notes" tabindex="0" data-wbs-i18n-skip></div>' +
@@ -48,9 +47,8 @@
           aboutPane.querySelector('#wbs-about-issues').href = d.repository.replace(/\/$/, '') + '/issues';
         }
         // A slower local response must not erase a newer remote comparison.
-        var self = aboutPane.querySelector('#wbs-self-ver'), up = aboutPane.querySelector('#wbs-upstream-ver');
+        var self = aboutPane.querySelector('#wbs-self-ver');
         if (self.textContent === '—' && (d.selfVersion || d.version)) self.textContent = 'v' + (d.selfVersion || d.version);
-        if (up.textContent === '—' && d.upstreamVersion) up.textContent = 'v' + d.upstreamVersion;
         applyI18n(aboutPane);
       }).catch(function () {});
       aboutPane.querySelectorAll('[data-wbs-lang]').forEach(function (btn) {
@@ -133,13 +131,10 @@
         clearTimeout(timer);
         if (!current()) return;
         var tab = root.querySelector('.wbs-tab[data-tab="about"]');
-        if (tab && (d.hasUpdate || d.upstreamHasUpdate || d.latest && !d.apiError)) tab.classList.toggle('wbs-tab-dot', !!(d.hasUpdate || d.upstreamHasUpdate));
+        if (tab && (d.hasUpdate || d.latest && !d.apiError)) tab.classList.toggle('wbs-tab-dot', !!d.hasUpdate);
         if (!status) return;
         var card = aboutPane.querySelector('#wd-plugin-update'), tip = aboutPane.querySelector('#wbs-upstream-tip');
-        var up = aboutPane.querySelector('#wbs-upstream-ver');
         if (d.current) aboutPane.querySelector('#wbs-self-ver').textContent = 'v' + d.current;
-        if (d.upstreamVersion) up.textContent = 'v' + d.upstreamVersion;
-        if (d.upstreamHasUpdate && d.upstreamLatest) up.textContent = (d.upstreamVersion ? 'v' + d.upstreamVersion + ' → ' : '') + 'v' + d.upstreamLatest;
         tip.textContent = '';
         function notice(text, url, label) {
           var line = document.createElement('div');
@@ -151,7 +146,6 @@
           }
           tip.appendChild(line);
         }
-        if (d.upstreamHasUpdate) notice('上游安装包会覆盖当前修改版，不会自动安装。', d.upstreamReleaseUrl, '查看上游发布页');
         if (d.hasUpdate && !d.installable) notice('此版本暂不支持一键更新。', d.releaseUrl, '去发布页手动下载');
         tip.style.display = tip.childElementCount ? '' : 'none';
         card.style.display = d.hasUpdate && d.installable && d.latest ? '' : 'none';
@@ -166,9 +160,8 @@
           aboutPane.querySelector('#wbs-update-btn').onclick = startUpdate;
         }
         if (d.hasUpdate && d.latest) finish(d.installable ? '' : '发现新版本 v' + d.latest);
-        else if (d.selfReleaseMissing) finish('修改版还没有发布版本。');
+        else if (d.selfReleaseMissing) finish('还没有发布版本。');
         else if (!d.latest || (d.apiError && d.checkedVia !== 'html')) finish('检查更新失败' + (d.apiError ? '：' + d.apiError : ''), true);
-        else if (d.upstreamHasUpdate) finish('修改版已是最新，上游有可用更新。');
         else finish(d.checkedVia === 'html' ? '已是最新版本（通过发布页核对）' : '已是最新版本');
       }).catch(function () {
         clearTimeout(timer);
