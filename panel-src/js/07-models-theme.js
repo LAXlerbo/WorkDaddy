@@ -1569,6 +1569,7 @@
       if (!open && panel.__memoryLeave) panel.__memoryLeave();
       if (!open && dashboard) dashboard.preferences.close(false);
       if (!open) {
+        closeLoginModal(panel.querySelector('#wbs-login-modal'));
         closeTaskLayers();
         if (sessionsPane && sessionsPane.dataset.built) showSessModal(false, false);
         closeModelOverlays(); resetAppearanceDelete();
@@ -1743,7 +1744,10 @@
     listen(window, 'workdaddy:panel-open', panelOpenBridge);
     registerDisposer(function () { try { window.removeEventListener('workdaddy:panel-open', panelOpenBridge); } catch (_) {} });
 
-    // 登录新账号：弹窗二选一 —— 方法一 假退出当前账号 / 方法二 无感登录
+    // 无感添加：只添加账号，不切换、不重启。
+    registerDisposer(function () {
+      closeLoginModal(panel && panel.querySelector('#wbs-login-modal'));
+    });
     if (logoutBtn) logoutBtn.addEventListener('click', function () {
       if (this.disabled) return;
       openLoginChoice();
@@ -1765,100 +1769,25 @@
       mask.id = 'wbs-login-modal';
       mask.innerHTML =
         '<div class="wbs-login-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-login-modal-title">' +
-        '<div class="wbs-login-modal-title" id="wbs-login-modal-title">选择登录方式</div>' +
-        '<div class="wbs-login-body" id="wbs-login-body" role="radiogroup" aria-label="登录方式">' +
-        '<label class="wbs-login-option selected" data-way="logout" aria-describedby="wbs-login-tip-logout">' +
-        '<input type="radio" name="wbs-login-way" value="logout" checked>' +
-        '<span class="wbs-login-option-copy"><span class="wbs-login-option-title">假退出</span>' +
-        '<span class="wbs-login-option-desc">以「不让当前账号登录身份过期」的方式切到登录页，可以登录新账号，也可以切回已登录账号</span></span>' +
-        '</label>' +
-        '<label class="wbs-login-option" data-way="seamless" aria-describedby="wbs-login-tip-seamless">' +
-        '<input type="radio" name="wbs-login-way" value="seamless">' +
-        '<span class="wbs-login-option-copy"><span class="wbs-login-option-title">无感登录</span>' +
-        '<span class="wbs-login-option-desc">不退出 WorkBuddy，在浏览器完成授权后新账号自动加入列表</span></span>' +
-        '</label>' +
+        '<div class="wbs-login-modal-title" id="wbs-login-modal-title">登录新账号</div>' +
+        '<div class="wbs-login-body" id="wbs-login-body">' +
+        '<div class="wbs-login-option selected" data-way="seamless">' +
+        '<span class="wbs-login-option-copy"><span class="wbs-login-option-title">无感添加</span>' +
+        '<span class="wbs-login-option-desc">在浏览器扫码授权，只添加账号，不切换当前账号</span></span>' +
         '</div>' +
-        // 悬停提示：鼠标移到（或键盘聚焦到）任一登录方式上，就在这块固定高度的槽位里显示该方式的优缺点。
-        // 槽位高度写死、卡片绝对定位淡入 —— 既不撑高弹窗（避免遮罩居中溢出被面板裁剪），也不会让选项在悬停时位移。
+        '</div>' +
         '<div class="wbs-login-tip" id="wbs-login-tip">' +
-        '<div class="wbs-login-tip-hint">把鼠标移到任一方式上，可查看它的优缺点</div>' +
-        '<div class="wbs-login-tip-card" id="wbs-login-tip-logout" data-tip-for="logout" role="tooltip" aria-hidden="true">' +
-        '<div class="wbs-login-tip-row"><span class="wbs-login-tip-tag pro">优点</span>' +
-        '<span class="wbs-login-tip-text">无须浏览器授权，旧账号登录身份不过期，之后能随时切回</span></div>' +
-        '<div class="wbs-login-tip-row"><span class="wbs-login-tip-tag con">缺点</span>' +
-        '<span class="wbs-login-tip-text">要关掉并重开 WorkBuddy，当前会话与正在跑的任务会中断</span></div>' +
-        '</div>' +
-        '<div class="wbs-login-tip-card" id="wbs-login-tip-seamless" data-tip-for="seamless" role="tooltip" aria-hidden="true">' +
-        '<div class="wbs-login-tip-row"><span class="wbs-login-tip-tag pro">优点</span>' +
-        '<span class="wbs-login-tip-text">不用退出或重开应用，授权成功后新账号自动加入列表并切换</span></div>' +
-        '<div class="wbs-login-tip-row"><span class="wbs-login-tip-tag con">缺点</span>' +
-        '<span class="wbs-login-tip-text">必须在浏览器扫码完成授权，依赖官方接口与网络可用</span></div>' +
-        '</div>' +
+        '<div class="wbs-login-tip-hint">需要客户端原生登录时，请从客户端头像菜单进入账号切换；该方式会撤销当前会话，且不会自动同步会话</div>' +
         '</div>' +
         '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" id="wbs-login-cancel">取消</button>' +
         '<button class="wbs-modal-btn wbs-modal-ok" type="button" id="wbs-login-confirm">确定</button></div>' +
         '</div>';
       (panel || root).appendChild(mask);
-      var body = mask.querySelector('#wbs-login-body');
       mask.querySelector('#wbs-login-cancel').addEventListener('click', function () { closeLoginModal(mask); });
       mask.addEventListener('click', function (ev) { if (ev.target === mask) closeLoginModal(mask); });
-
-      var options = mask.querySelectorAll('.wbs-login-option');
-      var syncSelected = function () {
-        for (var i = 0; i < options.length; i++) {
-          var input = options[i].querySelector('input');
-          options[i].classList.toggle('selected', !!(input && input.checked));
-        }
-      };
-      for (var oi = 0; oi < options.length; oi++) {
-        options[oi].querySelector('input').addEventListener('change', syncSelected);
-        options[oi].addEventListener('click', function () { syncSelected(); });
-      }
-
-      // 优缺点提示：hover / 键盘聚焦切换槽位内的卡片，移出选项组即回到初始提示语。
-      var tipSlot = mask.querySelector('#wbs-login-tip');
-      var tipCards = tipSlot ? tipSlot.querySelectorAll('.wbs-login-tip-card') : [];
-      var tipHint = tipSlot ? tipSlot.querySelector('.wbs-login-tip-hint') : null;
-      var showTip = function (way) {
-        if (tipHint) tipHint.classList.toggle('is-off', !!way);
-        for (var ti = 0; ti < tipCards.length; ti++) {
-          var on = !!way && tipCards[ti].getAttribute('data-tip-for') === way;
-          tipCards[ti].classList.toggle('is-on', on);
-          tipCards[ti].setAttribute('aria-hidden', on ? 'false' : 'true');
-        }
-      };
-      for (var pi = 0; pi < options.length; pi++) {
-        (function (opt) {
-          var way = opt.getAttribute('data-way');
-          opt.addEventListener('mouseenter', function () { showTip(way); });
-          opt.addEventListener('focusin', function () { showTip(way); });
-        })(options[pi]);
-      }
-      body.addEventListener('mouseleave', function () { showTip(null); });
-      body.addEventListener('focusout', function (ev) {
-        if (!ev.relatedTarget || !body.contains(ev.relatedTarget)) showTip(null);
-      });
-
       mask.querySelector('#wbs-login-confirm').addEventListener('click', function () {
-        var confirmBtn = this;
-        var selected = body.querySelector('input[name="wbs-login-way"]:checked');
-        if (!selected || confirmBtn.disabled) return;
-        if (selected.value === 'seamless') {
-          startSeamlessLogin(mask, body);
-          return;
-        }
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = '处理中…';
-        api('/api/logout', { method: 'POST' })
-          .then(function () {
-            closeLoginModal(mask);
-            toast('WorkBuddy 即将退出并重新打开到登录页', false, root);
-          })
-          .catch(function (e) {
-            confirmBtn.disabled = false;
-            confirmBtn.textContent = '确定';
-            toast('退出失败: ' + (e.message || e), true, root);
-          });
+        if (this.disabled) return;
+        startSeamlessLogin(mask, mask.querySelector('#wbs-login-body'));
       });
     }
 
@@ -1884,18 +1813,24 @@
       api('/api/oauth/start', { method: 'POST' })
         .then(function (r) {
           if (cancelled) return;
-          // 自动在系统浏览器打开授权页；失败不阻断
-          api('/api/open-url', {
+          var expires = Date.now() + (Number(r.expiresIn) || 300) * 1000;
+          return api('/api/open-url', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ url: r.verificationUri }),
-          }).catch(function () {});
-          var el = statusEl();
-          if (el) {
-            el.textContent = '已在系统浏览器打开授权页，扫码确认后会自动切换到新账号...';
-          }
-          var poll = function () {
+          }).then(function () {
             if (cancelled) return;
+            statusEl().textContent = '请在浏览器扫码授权，完成后账号将加入列表';
+            pollTimer = setTimeout(poll, 1500);
+          }, function () {
+            if (!cancelled) statusEl().textContent = '无法打开授权页，请检查默认浏览器后重试';
+          });
+          function poll() {
+            if (cancelled) return;
+            if (Date.now() >= expires) {
+              statusEl().textContent = '登录超时，请重新发起';
+              return;
+            }
             api('/api/oauth/poll?loginId=' + encodeURIComponent(r.loginId))
               .then(function (p) {
                 if (cancelled) return;
@@ -1907,43 +1842,20 @@
                     if (missingUidEl) missingUidEl.textContent = '授权成功，但未获取到新账号 UID，请关闭后重试';
                     return;
                   }
-                  var switchingEl = statusEl();
-                  if (switchingEl) switchingEl.textContent = '授权成功，正在切换到「' + (p.result.nickname || uid) + '」…';
-                  api('/api/switch', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ uid: uid, reload: true, currentConversationId: acSwitchConversationId() }),
-                  })
-                    .then(function (switched) {
-                      if (cancelled) return;
-                      closeLoginModal(mask);
-                      toast(
-                        switched && switched.reloaded
-                          ? '已登录并切换到「' + (switched.nickname || uid) + '」'
-                          : '已登录「' + (switched.nickname || uid) + '」，请刷新 WorkBuddy 窗口',
-                        false,
-                        root
-                      );
-                      setBuildTimeout(refresh, 1500);
-                    })
-                    .catch(function (e) {
-                      if (cancelled) return;
-                      var switchErrEl = statusEl();
-                      if (switchErrEl) switchErrEl.textContent = '账号已授权，但自动切换失败：' + (e.message || e) + '。可关闭后在列表中手动切换。';
-                    });
+                  closeLoginModal(mask);
+                  toast('账号已加入列表，未切换当前账号', false, root);
+                  refresh();
                 } else {
                   var errEl = statusEl();
                   if (errEl) errEl.textContent = p.error || '登录失败，请关闭后重试';
                 }
-              })
-              .catch(function (e) {
+              }, function () {
                 if (cancelled) return;
                 var errEl = statusEl();
                 if (errEl) errEl.textContent = '网络暂时失败，正在重试…';
                 pollTimer = setTimeout(poll, 1500);
               });
-          };
-          pollTimer = setTimeout(poll, 1500);
+          }
         })
         .catch(function (e) {
           if (cancelled) return;

@@ -98,7 +98,9 @@ function buildModelRecord(model, apiKey, baseUrl) {
     reasoning: {
       supportedEfforts: DEFAULT_EFFORTS.slice(),
       defaultEffort: 'high',
-      canDisableThinking: true,
+      // 禁止关闭思考模式：允许关闭时客户端不会应用 defaultEffort，需手动重新开启思考。
+      // 对齐官方判据 onlyReasoning!==true && reasoning.canDisableThinking!==false。
+      canDisableThinking: false,
     },
   };
 }

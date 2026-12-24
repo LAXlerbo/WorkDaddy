@@ -62,14 +62,76 @@ function resolveVideoFile(themesDir, themeId, videoName) {
   return null;
 }
 
-/** 视频壁纸只替换 #root 的背景层：蒙版/渐变/darken 与图片模式保持完全一致。 */
-function videoRootBackground(mask) {
-  const m = Math.min(1, Math.max(0, Number.isFinite(mask) ? mask : 0.3));
-  return '#root{background:' + [
-    'linear-gradient(rgba(0,0,0,' + m + '),rgba(0,0,0,' + m + '))',
-    'linear-gradient(90deg,color-mix(in srgb,var(--wb-bg-primary) 40%,transparent) 0 18%,transparent 42%)',
-    'linear-gradient(180deg,transparent 0 58%,color-mix(in srgb,var(--wb-bg-primary) 50%,transparent) 100%)',
-  ].join(',') + ' !important;}';
+/** 图片和视频共用同一套遮罩。渐变随强度淡出，零档不额外压暗。 */
+function wallpaperRootBackground(mask, dataUrl) {
+  const strength = Math.min(1, Math.max(0, Number.isFinite(mask) ? mask : 0.3));
+  const dim = (strength * 0.6).toFixed(3);
+  const layers = [];
+  if (strength > 0) {
+    const shade = 'rgba(0,0,0,' + dim + ')';
+    layers.push('linear-gradient(' + shade + ',' + shade + ')',
+      'linear-gradient(90deg,rgba(0,0,0,' + (strength * 0.20).toFixed(3) + ') 0 18%,transparent 42%)',
+      'linear-gradient(180deg,transparent 0 70%,rgba(0,0,0,' + (strength * 0.14).toFixed(3) + ') 100%)');
+  }
+  if (dataUrl) layers.push('var(--wd-cached-photo,url(' + dataUrl + ')) right center / cover no-repeat fixed');
+  return '#root{background:' + (layers.join(',') || 'transparent') + ' !important;}';
+}
+
+// 仅在当前渲染窗口保存一个预模糊结果。原图和实时滤镜在解码完成前作为回退。
+function syncStaticWallpaper(src, radius) {
+  var last = window.__wbsStaticWallpaper;
+  if (last && last.src === src && last.radius === radius) return;
+  if (last) last.dispose();
+  if (!src || !radius) return;
+  var style = document.createElement('style');
+  style.id = 'wbs-static-wallpaper';
+  var timer, serial = 0, cached = '', dimensions = '';
+  var state = window.__wbsStaticWallpaper = { src: src, radius: radius, dispose: dispose };
+  function dispose() {
+    serial++; clearTimeout(timer);
+    window.removeEventListener('resize', resize);
+    style.remove();
+    if (cached) URL.revokeObjectURL(cached);
+    cached = '';
+    if (window.__wbsStaticWallpaper === state) delete window.__wbsStaticWallpaper;
+  }
+  function resize() { clearTimeout(timer); timer = setTimeout(render, 220); }
+  async function render() {
+    var w = window.innerWidth, h = window.innerHeight;
+    if (!w || !h || dimensions === w + ':' + h) return;
+    var job = ++serial;
+    try {
+      var image = new Image(); image.src = src;
+      await image.decode();
+      if (job !== serial) return;
+      var scale = Math.min(1, 1920 / Math.max(w, h), 3 / radius);
+      var canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(w * scale));
+      canvas.height = Math.max(1, Math.round(h * scale));
+      var ctx = canvas.getContext('2d');
+      if (!ctx || !('filter' in ctx)) throw new Error('no canvas filter');
+      var pad = Math.ceil(3 * radius * scale);
+      var cover = Math.max((canvas.width + 2 * pad) / image.naturalWidth, (canvas.height + 2 * pad) / image.naturalHeight);
+      var dw = image.naturalWidth * cover, dh = image.naturalHeight * cover;
+      ctx.filter = 'blur(' + radius * scale + 'px)';
+      ctx.drawImage(image, canvas.width + pad - dw, (canvas.height - dh) / 2, dw, dh);
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/webp', 0.94); });
+      canvas.width = canvas.height = 0;
+      if (job !== serial) return;
+      if (!blob) throw new Error('no cached image');
+      var url = URL.createObjectURL(blob);
+      try {
+        var check = new Image(); check.src = url; await check.decode();
+        if (job !== serial) return;
+        style.textContent = '#root{--wd-cached-photo:url("' + url + '")}body[data-vscode-theme-name] .teams-container{backdrop-filter:none !important;-webkit-backdrop-filter:none !important}';
+        if (!style.isConnected) (document.head || document.documentElement).appendChild(style);
+        if (cached) URL.revokeObjectURL(cached);
+        cached = url; dimensions = w + ':' + h;
+      } finally { if (cached !== url) URL.revokeObjectURL(url); }
+    } catch (_) { if (job === serial) dispose(); }
+  }
+  window.addEventListener('resize', resize);
+  render();
 }
 
 // 视频层的定位：不能压在 z-index:-1 —— WorkBuddy 的 body 有不透明底色
@@ -115,7 +177,7 @@ async function updateVideoInRenderer(options) {
   }
 
   var runtime = window.__wbsVideoRuntime;
-  if (runtime && runtime.key === key && runtime.ready && runtime.host && runtime.host.isConnected) {
+  if (runtime && runtime.scrollAware && runtime.key === key && runtime.ready && runtime.host && runtime.host.isConnected) {
     ensureStyle();
     runtime.play();
     return true;
@@ -139,12 +201,11 @@ async function updateVideoInRenderer(options) {
     video.muted = true;
     video.defaultMuted = true;
     video.loop = true;
-    video.autoplay = true;
+    video.autoplay = false;
     video.playsInline = true;
     video.preload = 'auto';
     video.setAttribute('muted', '');
     video.setAttribute('loop', '');
-    video.setAttribute('autoplay', '');
     video.setAttribute('playsinline', '');
     video.setAttribute('webkit-playsinline', '');
     video.setAttribute('disablepictureinpicture', '');
@@ -157,19 +218,32 @@ async function updateVideoInRenderer(options) {
   var objectUrl = '';
   var onVisibility = null;
   var onGesture = null;
-  var disposed = false;
+  var disposed = false, resumeTimer = 0;
+  function onScroll() {
+    if (disposed || document.hidden) return;
+    if (!resumeTimer && !video.paused) video.pause();
+    clearTimeout(resumeTimer);
+    resumeTimer = setTimeout(function () {
+      resumeTimer = 0;
+      if (rt.ready && window.__wbsVideoRuntime === rt) rt.play();
+    }, 220);
+  }
   var rt = {
+    scrollAware: true,
     key: key,
     host: host,
     video: video,
     ready: false,
     play: function () {
-      if (document.hidden) return;
+      if (disposed || resumeTimer || document.hidden || !rt.ready) return;
       try { var p = video.play(); if (p && p.catch) p.catch(function () {}); } catch (_) {}
       if (video.readyState >= 2) host.classList.add('wbs-video-ready');
     },
     dispose: function () {
+      if (disposed) return;
       disposed = true;
+      clearTimeout(resumeTimer);
+      document.removeEventListener('scroll', onScroll, true);
       try { controller.abort(); } catch (_) {}
       if (onVisibility) { document.removeEventListener('visibilitychange', onVisibility); onVisibility = null; }
       if (onGesture) { document.removeEventListener('pointerdown', onGesture, true); onGesture = null; }
@@ -191,6 +265,7 @@ async function updateVideoInRenderer(options) {
     else rt.play();
   };
   document.addEventListener('visibilitychange', onVisibility);
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
 
   var loaded = new Promise(function (resolve, reject) {
     var timer = setTimeout(function () { reject(new Error('视频加载超时')); }, 20000);
@@ -262,7 +337,9 @@ module.exports = {
   VIDEO_LAYER_CSS,
   sniffVideo,
   resolveVideoFile,
-  videoRootBackground,
+  syncStaticWallpaper,
+  wallpaperRootBackground,
+  videoRootBackground: wallpaperRootBackground,
   updateVideoInRenderer,
   disposeVideoInRenderer,
 };

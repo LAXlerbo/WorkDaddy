@@ -43,27 +43,18 @@ const check = (name, zh, expect) => {
   return got;
 };
 
-console.log('== 新增：优缺点提示文案（必须整句命中、零 CJK 残留）==');
-check('提示语', '把鼠标移到任一方式上，可查看它的优缺点', 'Hover either method to see its pros and cons.');
-check('标签 优点', '优点', 'Pros');
-check('标签 缺点', '缺点', 'Cons');
-check('假退出 · 优点', '无须浏览器授权，旧账号登录身份不过期，之后能随时切回',
-  'No browser authorization needed; the old account stays signed in and can be switched back to anytime.');
-check('假退出 · 缺点', '要关掉并重开 WorkBuddy，当前会话与正在跑的任务会中断',
-  'Closes and reopens WorkBuddy, interrupting the current session and any running task.');
-check('无感登录 · 优点', '不用退出或重开应用，授权成功后新账号自动加入列表并切换',
-  'WorkBuddy keeps running; once authorized, the new account is added to the list and switched to automatically.');
-check('无感登录 · 缺点', '必须在浏览器扫码完成授权，依赖官方接口与网络可用',
-  'Requires scanning a code in the browser to authorize; depends on the official API and network being available.');
-
-console.log('== 回归：原有登录弹窗文案不受影响 ==');
-check('弹窗标题', '选择登录方式', 'Choose a login method');
-check('方式一标题', '假退出', 'Soft logout');
-check('方式二标题', '无感登录', 'Seamless login');
-check('方式一描述', '以「不让当前账号登录身份过期」的方式切到登录页，可以登录新账号，也可以切回已登录账号',
-  'Goes to the login page without letting the current account expire; log in a new account or switch back to an existing one.');
-check('方式二描述', '不退出 WorkBuddy，在浏览器完成授权后新账号自动加入列表',
-  'Keeps WorkBuddy running; after authorizing in the browser, the new account is added to the list automatically.');
+console.log('== 登录新账号弹窗文案（必须整句命中、零 CJK 残留）==');
+check('弹窗标题', '登录新账号', 'Sign in to a new account');
+check('方式标题', '无感添加', 'Add without switching');
+check('方式描述', '在浏览器扫码授权，只添加账号，不切换当前账号', 'Scan in your browser to add an account without switching.');
+check('手动路径提示',
+  '需要客户端原生登录时，请从客户端头像菜单进入账号切换；该方式会撤销当前会话，且不会自动同步会话',
+  'To use the client native sign-in, open the account switcher from the profile menu; it revokes the current session and does not sync conversations automatically.');
+check('授权状态', '请在浏览器扫码授权，完成后账号将加入列表', 'Scan the code in your browser to add the account.');
+check('添加完成', '账号已加入列表，未切换当前账号', 'Account added. Your current account has not changed.');
+check('浏览器失败', '无法打开授权页，请检查默认浏览器后重试', 'Could not open the authorization page. Check your default browser and try again.');
+check('超时', '登录超时，请重新发起', 'Login timed out. Please try again.');
+check('重试', '网络暂时失败，正在重试…', 'Network error. Retrying…');
 
 console.log('== 方案 D/D1：会话同步「分叉」与「两边都改过」的文案必须分开 ==');
 check('分叉标题', '会话同步完成，有会话两边分叉', 'Session sync complete with branched sessions');
@@ -87,17 +78,22 @@ const legacyOut = translate(legacyDetail, 'en');
 if (!CJK.test(legacyOut)) { pass++; console.log('  ✔ 旧「两边都修改过」文案未被新词典项撕坏\n    ' + legacyOut); }
 else { fail++; console.log('  ✘ 旧文案被撕坏: ' + JSON.stringify(legacyOut)); }
 
-console.log('== 交叉验证：短词典项不会撕坏新句子 ==');
-// 这几句里刻意混入了 '重启'/'下载' 之类短词典项的同形字，验证「最长优先」确实生效
-const trap = '不用退出或重开应用，授权成功后新账号自动加入列表并切换';
-const out = translate(trap, 'en');
-if (out === 'WorkBuddy keeps running; once authorized, the new account is added to the list and switched to automatically.') {
-  pass++; console.log('  ✔ 含「重开」的句子未被短词撕开');
-} else { fail++; console.log('  ✘ 被撕开: ' + JSON.stringify(out)); }
-
-console.log('== 逐句扫描：把整套提示语拼起来翻译，检查有没有中英混杂 ==');
-const joined = ['把鼠标移到任一方式上，可查看它的优缺点', '优点', '无须浏览器授权，旧账号登录身份不过期，之后能随时切回',
-  '缺点', '要关掉并重开 WorkBuddy，当前会话与正在跑的任务会中断', '无感登录', '必须在浏览器扫码完成授权，依赖官方接口与网络可用'].join(' ');
+console.log('== 逐句扫描：登录弹窗里实际出现的中文全部可翻译 ==');
+const startLine = indexOfLine(/function openLoginChoice\(/);
+const endLine = indexOfLine(/function startSeamlessLogin\(/, startLine);
+if (startLine < 0 || endLine <= startLine) throw new Error('没有找到登录弹窗');
+const literals = [];
+src.slice(startLine, endLine).forEach(line => {
+  for (const m of line.matchAll(/'([^'\n]*)'/g)) {
+    const v = m[1];
+    if (!/[\u4e00-\u9fff]/.test(v)) continue;
+    if (v.indexOf('<') >= 0) {
+      for (const t of v.matchAll(/>([^<>]*[\u4e00-\u9fff][^<>]*)</g)) literals.push(t[1].trim());
+    } else literals.push(v);
+  }
+});
+if (literals.length < 6) throw new Error('登录提示抽取不完整: ' + literals.length);
+const joined = literals.join(' ');
 const joinedOut = translate(joined, 'en');
 if (!CJK.test(joinedOut)) { pass++; console.log('  ✔ 拼接后零 CJK 残留'); console.log('    ' + joinedOut); }
 else { fail++; console.log('  ✘ 拼接后仍有中文: ' + JSON.stringify(joinedOut)); }

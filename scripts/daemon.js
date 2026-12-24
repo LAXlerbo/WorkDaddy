@@ -182,7 +182,7 @@ const { createThirdPartyImport } = require('./third-party-models.js');
 const { fetchRelayModels, applyRelayModels } = require('./token-relay.js');
 const {
   VIDEO_MAX_BYTES, VIDEO_HEAD_BYTES, VIDEO_LAYER_CSS,
-  sniffVideo, resolveVideoFile, videoRootBackground,
+  sniffVideo, resolveVideoFile, wallpaperRootBackground, syncStaticWallpaper,
   updateVideoInRenderer, disposeVideoInRenderer,
 } = require('./wallpaper-video.js');
 const { extractCreditSegments, sortCreditSegments, mergeCreditSegments, parseEnterpriseUsage, ENTERPRISE_EDITIONS } = require('./credit-segments.js');
@@ -964,7 +964,7 @@ const UI_PORT_FILE = path.join(DATA_DIR, 'ui-port.json');
 const API_TOKEN_FILE = path.join(DATA_DIR, '.api-token');
 const BACKGROUND_BLUR_FILE = path.join(DATA_DIR, 'background-blur.json');
 const themeTextShadow = require('./theme-text-shadow.js').createThemeTextShadow(path.join(DATA_DIR, 'theme-text-shadow.json'));
-const MAX_BACKGROUND_BLUR_PX = 32;
+const MAX_BACKGROUND_BLUR_PX = 12;
 const CREDIT_USAGE_DB_FILE = path.join(DATA_DIR, 'credit-usage.db');
 const CREDIT_USAGE_STORE = createCreditUsageStore({
   dbPath: CREDIT_USAGE_DB_FILE,
@@ -2993,8 +2993,10 @@ async function cleanupForeignInjectedTarget(target) {
         params: {
           returnByValue: true,
           expression: `(function(){
-            var marked = !!(document.querySelector('.wbs-root,#wbs-style,#wbs-theme-style') || window.__wbsWidget);
+            var marked = !!(document.querySelector('.wbs-root,#wbs-style,#wbs-theme-style') || window.__wbsWidget || window.__wbsStaticWallpaper || window.__wbsVideoRuntime);
             if (!marked) return { removed: false };
+            try { if (window.__wbsStaticWallpaper) window.__wbsStaticWallpaper.dispose(); } catch (_) {}
+            try { if (window.__wbsVideoRuntime) window.__wbsVideoRuntime.dispose(); } catch (_) {}
             try { if (window.__wbsWidget && typeof window.__wbsWidget.destroy === 'function') window.__wbsWidget.destroy(); } catch (_) {}
             try { delete window.__wbsWidget; } catch (_) { window.__wbsWidget = null; }
             document.querySelectorAll('.wbs-root,.wbs-stash-inline,.wbs-stash-btn,#wbs-style,#wbs-theme-style,#wbs-diag-badge,#wbs-debug-panel').forEach(function (n) { n.remove(); });
@@ -3492,6 +3494,28 @@ function startClientRunningMonitor() {
   }
 }
 
+// 诊断只负责提示；恢复请求必须来自当前失联提示，且不能与其他操作并发。
+let clientRecoveryBusy = false;
+let lastClientRecoveryAt = 0;
+function clientRecoveryBlocked(req) {
+  return !clientDebugState.needsDebugRelaunch || cdp.connected || ideChannelMounted() ||
+    req.headers['x-wd-confirm-restart'] !== String(clientDebugState.updatedAt) ||
+    clientRecoveryBusy || accountSwitchInProgress || batchState.running ||
+    (lastClientRecoveryAt > 0 && Date.now() - lastClientRecoveryAt < 60000);
+}
+
+// 只用于 macOS 状态页恢复。取消退出、超时、进程状态未知均停止，不进入强杀路径。
+async function quitForClientRecovery() {
+  const result = await runCommand('osascript', ['-e', `if application "${WORKBUDDY_APP_NAME}" is running then tell application "${WORKBUDDY_APP_NAME}" to quit`]);
+  if (result.error || result.code !== 0 || !await waitForWorkBuddyExit(10000) || safeClientRunning() !== false) {
+    throw new Error('未确认客户端正常退出，已停止恢复');
+  }
+}
+
+function clientStandby() {
+  return !cdp.connected && clientRunningState.value === false && idePages.size === 0;
+}
+
 async function cdpLoop() {
   for (;;) {
     if (!cdp.connected) {
@@ -3512,8 +3536,10 @@ async function cdpLoop() {
       log(`[cdp] 客户端状态探测异常: ${e.message}`);
     }
     // IDE 主窗口（workbench.html）不走主连接：这里每轮独立扫一遍并注入（详见上面的管理器）。
-    ideSyncScan().catch((e) => log(`[cdp-ide] IDE 扫描异常: ${e.message}`));
-    await new Promise((r) => setTimeout(r, CDP_RECONNECT_MS));
+    const standby = clientStandby();
+    if (!standby) ideSyncScan().catch((e) => log(`[cdp-ide] IDE 扫描异常: ${e.message}`));
+    // 空闲时仅保留低频重连，仍能发现新启动的客户端，不依赖进程缓存刷新。
+    await new Promise((r) => setTimeout(r, standby ? 15000 : CDP_RECONNECT_MS));
   }
 }
 
@@ -6450,7 +6476,6 @@ function automationSwitchAccount(account) {
     if (active && active.uid === uid) return { ok: true, uid, switched: false };
     const releaseRendererReload = beginRendererReloadPriority();
     try {
-      await preserveAccountSwitchTheme(uid);
       await prepareLiveAuthBeforeSwitch();
       const acct = switchTo(DATA_DIR, uid, log);
       pendingAutomationAccountSwitch = { account: { uid: acct.uid, nickname: acct.nickname } };
@@ -14618,7 +14643,7 @@ const BUILTIN_THEMES = {
       '--vscode-editorWidget-background': '#131316', '--vscode-editorWidget-border': '#2a2a30',
       // ---- wb 组件 token（:root 层）----
       '--wb-bg-primary': '#0a0a0c', '--wb-bg-secondary': '#131316', '--wb-bg-tertiary': '#1b1b20',
-      '--wb-bg-popover': '#131316', '--wb-bg-hover': 'color-mix(in srgb,#ffffff 7%,transparent)',
+      '--wb-bg-popover': 'rgba(24,29,37,.72)', '--wb-bg-hover': 'color-mix(in srgb,#ffffff 7%,transparent)',
       '--wb-bg-active': 'color-mix(in srgb,#ffffff 10%,transparent)', '--wb-bg-overlay': 'rgba(0,0,0,0.7)',
       '--wb-text-strong': '#e6e6e9', '--wb-text-medium': 'rgba(230,230,233,0.72)',
       '--wb-text-muted': 'rgba(230,230,233,0.42)', '--wb-text-weak': 'rgba(230,230,233,0.55)',
@@ -14793,6 +14818,11 @@ function getTheme(id) {
       // 毛玻璃的透明常量也是主题定义的一部分；旧安装的配色文件同样生效。
       if (id === 'nebula') t.colors = { ...t.colors,
         '--wb-button-primary-bg': 'transparent', '--wb-bg-secondary': 'transparent',
+        '--wb-bg-popover': 'rgba(20,24,31,.86)', '--wb-bg-modal': 'rgba(20,24,31,.88)',
+        '--wb-bg-card': 'rgba(24,29,37,.62)', '--wb-bg-tooltip': 'rgba(20,24,31,.90)',
+        '--wb-bg-card-hover': 'rgba(34,40,50,.78)', '--wb-color-bg-card-default': 'rgba(24,29,37,.62)',
+        '--wb-button-secondary-bg': 'rgba(255,255,255,.06)', '--wb-dropdown-bg-color': 'rgba(20,24,31,.86)',
+        '--wb-color-bg-secondary-default': 'rgba(20,24,31,.86)', '--wb-color-bg-secondary-hover-active': 'rgba(20,24,31,.86)',
         '--wb-button-primary-fg': 'var(--wb-color-text-primary)',
       };
       return t;
@@ -14802,252 +14832,16 @@ function getTheme(id) {
   return null;
 }
 
-// 在官方加载目标账号前迁移当前外观。WorkBuddy syncCloudTheme 优先消费
-// currentTheme + pendingSync.theme，再由官方队列同步云端；只写 currentTheme
-// 会被启动时的旧云端选择覆盖。这里不安装 hook，也不改其他账号或皮肤 CSS。
-function accountSwitchThemeExpression(targetUid) {
-  return `(async function () {
-    var uid = ${JSON.stringify(targetUid)};
-    if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test(uid)) return { prepared: false };
-    var theme;
-    try { theme = JSON.parse(localStorage.getItem('workbuddy.appearance.lastApplied') || 'null'); } catch (_) {}
-    if (!theme || typeof theme.resourceKey !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(theme.resourceKey)) return { prepared: false };
-    // 官方跨窗口初始化会把 appearanceTheme 写回当前账号并清掉 pendingSync。
-    // 仅清这个旧的跨窗口缓存，让账号状态与待同步选择成为启动依据；后续手动
-    // 换肤仍会由官方 setPreference 写入新的值，不需要拦截或替换任何函数。
-    if (typeof globalThis.wb?.config?.setPreference === 'function') {
-      await globalThis.wb.config.setPreference('appearanceTheme', null);
-    }
-    var resource = theme.resourceKey;
-    var mode = theme.appearance === 'dark' || resource === 'dark' ? 'dark' : 'light';
-    var statePrefix = 'workbuddy.appearance.state::';
-    var lastPrefix = 'workbuddy.appearance.lastApplied::';
-    var modePrefix = 'workbuddy.appearance.mode::';
-    var suffix = '::' + uid;
-    var scopes = new Set(['personal']);
-    var modeKeys = new Set([modePrefix + 'personal::personal' + suffix]);
-    for (var i = 0; i < localStorage.length; i++) {
-      var key = localStorage.key(i);
-      if (!key || !key.endsWith(suffix)) continue;
-      if (key.indexOf(statePrefix) === 0) scopes.add(key.slice(statePrefix.length, -suffix.length));
-      else if (key.indexOf(lastPrefix) === 0) scopes.add(key.slice(lastPrefix.length, -suffix.length));
-      else if (key.indexOf(modePrefix) === 0) {
-        modeKeys.add(key);
-        var namespace = key.slice(modePrefix.length, -suffix.length).split('::');
-        if (namespace.length === 2 && namespace[1]) scopes.add(namespace[1]);
-      }
-    }
-    scopes.forEach(function (scope) {
-      var key = statePrefix + scope + suffix, previous = {};
-      try { previous = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (_) {}
-      var state = Object.assign({}, previous, { currentTheme: resource,
-        pendingSync: Object.assign({}, previous.pendingSync, { theme: resource }) });
-      localStorage.setItem(key, JSON.stringify(state));
-      localStorage.setItem(lastPrefix + scope + suffix, JSON.stringify(theme));
-    });
-    modeKeys.forEach(function (key) { localStorage.setItem(key, mode); });
-    return { prepared: true };
-  })()`;
-}
-
-async function preserveAccountSwitchTheme(targetUid) {
-  if (!PROFILE.capabilities.theme || !cdp.connected) return false;
-  try {
-    // ⭐ 第 4 参是 daemon 侧的协议超时：页面内 params.timeout=1500 只管 JS 执行，
-    //    渲染器不回 ACK 时必须靠这 5 秒上限收口，否则切号流程永远卡在这一步。
-    const result = await cdpSend('Runtime.evaluate', {
-      expression: accountSwitchThemeExpression(targetUid), returnByValue: true, awaitPromise: true, timeout: 1500,
-    }, 0, 5000);
-    return !!(result && !result.exceptionDetails && result.result && result.result.value && result.result.value.prepared);
-  } catch (_) {
-    // 外观迁移失败不阻断登录文件切换；不输出账号配置、皮肤资源或 CDP 异常内容。
-    log('[theme] 切换前外观同步未完成');
-    return false;
-  }
-}
-
-// WorkBuddy 的外观设置在独立窗口中运行。关闭接管后，主会话窗口不会
-// 自动收到特殊皮肤的 adoptedStyleSheet，因此只同步 WorkBuddy 自己保存
-// 的 CSS 资源；浅色/深色仍由 WorkBuddy 原生状态负责。
-function nativeAppearanceSyncExpression() {
-  return `(function () {
-    var h = null, b = null;
-    function removeNativeSheet() {
-      try {
-        var own = window.__wbsNativeAppearanceSheet;
-        if (!own || !document.adoptedStyleSheets) return;
-        document.adoptedStyleSheets = Array.from(document.adoptedStyleSheets).filter(function (sheet) { return sheet !== own; });
-      } catch (_) {}
-      try { delete window.__wbsNativeAppearanceSheet; delete window.__wbsNativeAppearanceKey; } catch (_) {}
-    }
-    function setAttr(el, name, value) {
-      // 同值 setAttribute 也会触发 MutationObserver（WorkBuddy ThemeManager 据此重应用主题），
-      // 幂等写入避免与官方主题机制互相惊动形成无限回写。
-      if (el.getAttribute(name) !== value) el.setAttribute(name, value);
-    }
-    function setMode(mode) {
-      var dark = mode === 'dark';
-      setAttr(h, 'data-theme', mode);
-      h.classList.toggle('cb-dark', dark); h.classList.toggle('cb-light', !dark);
-      h.classList.toggle('dark', dark); h.classList.toggle('light', !dark);
-      setAttr(b, 'data-vscode-theme-kind', dark ? 'vscode-dark' : 'vscode-light');
-      setAttr(b, 'data-vscode-theme-name', dark ? 'IDE Night' : 'IDE Light');
-      b.classList.toggle('vscode-dark', dark); b.classList.toggle('vscode-light', !dark);
-      b.classList.toggle('cb-dark', dark); b.classList.toggle('cb-light', !dark);
-      b.classList.toggle('dark', dark); b.classList.toggle('light', !dark);
-    }
-    function sync() {
-      h = document.documentElement; b = document.body;
-      if (!h || !b) return;
-      var applied = null, cssState = null, native = null;
-      try { applied = JSON.parse(localStorage.getItem('workbuddy.appearance.lastApplied') || 'null'); } catch (_) {}
-      try { cssState = JSON.parse(localStorage.getItem('workbuddy.appearance.lastApplied.css') || 'null'); } catch (_) {}
-      // WorkBuddy AI 的原生浅色/深色设置由 ThemeManager 写入 agent-ui-theme；
-      // appearance.lastApplied 只在外观面板/皮肤流程中更新。若优先读取后者，
-      // 关闭 WorkDaddy 接管后官方刚选的浅色/深色会被旧快照每 500ms 改回。
-      try { native = JSON.parse(localStorage.getItem('agent-ui-theme') || 'null'); } catch (_) {}
-      var resource = String((cssState && cssState.resourceKey) || (applied && applied.resourceKey) || '');
-      var css = String((cssState && cssState.css) || '');
-      var special = resource && resource !== 'light' && resource !== 'dark' && css;
-      var nativeMode = native && (native.theme === 'light' || native.theme === 'dark') ? native.theme : null;
-      if (special && typeof CSSStyleSheet !== 'undefined' && document.adoptedStyleSheets) {
-        var key = resource + ':' + css.length;
-        var currentSheets = Array.from(document.adoptedStyleSheets || []);
-        var ownSheetPresent = window.__wbsNativeAppearanceSheet && currentSheets.indexOf(window.__wbsNativeAppearanceSheet) >= 0;
-        if (window.__wbsNativeAppearanceKey !== key || !ownSheetPresent) {
-          removeNativeSheet();
-          try {
-            var sheet = new CSSStyleSheet();
-            sheet.replaceSync(css);
-            document.adoptedStyleSheets = Array.from(document.adoptedStyleSheets || []).concat([sheet]);
-            window.__wbsNativeAppearanceSheet = sheet;
-            window.__wbsNativeAppearanceKey = key;
-          } catch (_) {}
-        }
-        setMode(applied && applied.appearance === 'dark' ? 'dark' : 'light');
-        return;
-      }
-      removeNativeSheet();
-      setMode(nativeMode || (resource === 'dark' || (applied && applied.appearance === 'dark') ? 'dark' : 'light'));
-    }
-    sync();
-    try {
-      // 释放接管后可能仍有旧版/并发应用泄漏的 250ms 外观守护在跑；bump token
-      // 让它们下一次 fire 时自杀，避免用陈旧 wantedMode 与原生外观无限拉扯。
-      window.__wbsThemeAppearanceGuardToken = (window.__wbsThemeAppearanceGuardToken || 0) + 1;
-      if (window.__wbsNativeAppearanceSync) clearInterval(window.__wbsNativeAppearanceSync);
-      window.__wbsNativeAppearanceSync = setInterval(sync, 500);
-    } catch (_) {}
-  })()`;
-}
-
-async function startNativeAppearanceSyncByCdp() {
-  if (!cdp.connected || readSessionState().themeTakeoverEnabled !== false) return;
-  await cdpSend('Runtime.evaluate', { expression: nativeAppearanceSyncExpression(), returnByValue: true });
-}
-
+// 原生外观归 WorkBuddy 管理。切号不迁移偏好；重连只恢复已开启的插件样式。
 async function releaseThemeByCdp() {
   themeApplyGeneration++;
   if (!cdp.connected) return;
-  const releaseGeneration = themeApplyGeneration;
-  // 先释放 WorkDaddy 注入，再恢复接管前保存的 WorkBuddy 外观；没有快照时
-  // 才由官方同步流程决定当前主题。
-  const result = await applyThemeByCdp('default', { release: true });
-  if (releaseGeneration === themeApplyGeneration) {
-    await restoreNativeAppearanceByCdp();
-    if (releaseGeneration === themeApplyGeneration) await startNativeAppearanceSyncByCdp();
-  }
-  return result;
+  return applyThemeByCdp('default', { release: true });
 }
 
-async function restoreNativeAppearanceByCdp() {
-  if (!cdp.connected) return;
-  let _accUid = null;
-  try { const _a = currentAccount(); _accUid = _a ? _a.uid : null; } catch (_) {}
-  const uid = (typeof _accUid === 'string' && _accUid) ? _accUid : null;
-  if (!uid) return;
-  try {
-    await cdpSend('Runtime.evaluate', {
-      expression: `(async function () {
-        var WBS_UID = ${JSON.stringify(uid)};
-        // 多账号文件同时存在时 daemon 可能无法唯一解析当前 auth；页面 URL
-        // 仍带有 WorkBuddy 正在展示的 accountSnapshot，优先用它定位快照。
-        try {
-          var rawAccount = new URL(location.href).searchParams.get('accountSnapshot');
-          for (var decodeAttempt = 0; rawAccount && decodeAttempt < 3; decodeAttempt++) {
-            try { rawAccount = decodeURIComponent(rawAccount); } catch (_) { break; }
-          }
-          var pageAccount = JSON.parse(rawAccount || 'null');
-          if (pageAccount && /^[A-Za-z0-9_-]{1,160}$/.test(String(pageAccount.uid || ''))) WBS_UID = String(pageAccount.uid);
-        } catch (_) {}
-        var snapshotKey = 'workdaddy.theme.native-snapshot::' + WBS_UID;
-        var rawSnapshot = localStorage.getItem(snapshotKey);
-        if (!rawSnapshot) return { restored: false };
-        var snapshot = JSON.parse(rawSnapshot);
-        var suffix = '::' + WBS_UID;
-        var removeKeys = [];
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          if (!k) continue;
-          if ((k.indexOf('workbuddy.appearance.mode::') === 0 ||
-               k.indexOf('workbuddy.appearance.state::') === 0 ||
-               k.indexOf('workbuddy.appearance.lastApplied::') === 0) && k.endsWith(suffix)) removeKeys.push(k);
-        }
-        for (var r = 0; r < removeKeys.length; r++) localStorage.removeItem(removeKeys[r]);
-        var globalKeys = ['agent-ui-theme', 'workbuddy.appearance.lastApplied', 'workbuddy.appearance.lastApplied.css', 'workbuddy.appearance.lastApplied::__identity'];
-        for (var g = 0; g < globalKeys.length; g++) localStorage.removeItem(globalKeys[g]);
-        var saved = Array.isArray(snapshot.keys) ? snapshot.keys : [];
-        var savedMap = {};
-        for (var s = 0; s < saved.length; s++) if (Array.isArray(saved[s]) && saved[s].length >= 2) { savedMap[saved[s][0]] = saved[s][1]; localStorage.setItem(saved[s][0], saved[s][1]); }
-        // WorkBuddy's official cross-window appearance sync consumes a resource
-        // key through config.setPreference. Restoring localStorage alone leaves
-        // the renderer's ThemeManager on the temporary light/dark base theme,
-        // so special themes such as "有风" never rebuild their real variables.
-        // Prefer the global snapshot, then fall back to the current account's
-        // scoped lastApplied entry when older snapshots lack the global key.
-        var savedTheme = null;
-        try { savedTheme = JSON.parse(savedMap['workbuddy.appearance.lastApplied'] || 'null'); } catch (_) {}
-        if (!savedTheme || typeof savedTheme.resourceKey !== 'string') {
-          for (var savedKey in savedMap) {
-            if (savedKey.indexOf('workbuddy.appearance.lastApplied::') !== 0 || !savedKey.endsWith(suffix)) continue;
-            try {
-              var scopedTheme = JSON.parse(savedMap[savedKey] || 'null');
-              if (scopedTheme && typeof scopedTheme.resourceKey === 'string') { savedTheme = scopedTheme; break; }
-            } catch (_) {}
-          }
-        }
-        var reapplied = false;
-        if (savedTheme && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(savedTheme.resourceKey) &&
-            typeof globalThis.wb?.config?.setPreference === 'function') {
-          try {
-            await globalThis.wb.config.setPreference('appearanceTheme', savedTheme.resourceKey);
-            reapplied = true;
-          } catch (_) {}
-        }
-        // Preserve the saved WorkBuddy resource key and CSS payload verbatim;
-        // special appearances must remain selectable after takeover is off.
-        localStorage.removeItem(snapshotKey);
-        return { restored: true, reapplied: reapplied,
-          resourceKey: savedTheme && savedTheme.resourceKey || null };
-      })()`,
-      returnByValue: true, awaitPromise: true,
-    });
-    await startNativeAppearanceSyncByCdp();
-  } catch (_) {}
-}
-
-/** 恢复已保存的主题（CDP 连接/页面刷新后调用）：读取 current-theme.json 重新应用，保证深浅色在重启/刷新后仍生效 */
 async function restoreSavedTheme() {
-  if (!PROFILE.capabilities.theme) return;
-  if (!cdp.connected) return;
-  if (readSessionState().themeTakeoverEnabled === false) {
-    // 重载/重连时保留官方选择，不能再次触发关闭开关的一次性浅色重置。
-    await startNativeAppearanceSyncByCdp();
-    return;
-  }
-  // WorkDaddy 主题接管固定为毛玻璃；官方浅色/深色由关闭接管后的 WorkBuddy 自己管理。
-  let id = 'nebula';
-  await applyThemeByCdp(id, { automatic: true });
+  if (!PROFILE.capabilities.theme || !cdp.connected || readSessionState().themeTakeoverEnabled === false) return;
+  return applyThemeByCdp('nebula', { automatic: true });
 }
 
 /** 应用主题：通过 CDP 注入主题样式。
@@ -15277,7 +15071,7 @@ async function handleThemeVideoUpload(req, res, url) {
     try { if (fs.existsSync(old)) fs.rmSync(old, { force: true }); } catch (_) {}
   }
   fs.renameSync(tmp, path.join(meta.dir, fileName));
-  writeThemeVideoMeta(meta, { video: fileName }, existing);
+  writeThemeVideoMeta(meta, { video: fileName, videoEnabled: true }, existing);
   try {
     fs.writeFileSync(path.join(DATA_DIR, 'current-theme.json'), JSON.stringify({ id: meta.id, at: new Date().toISOString() }, null, 2));
   } catch (_) {}
@@ -15285,7 +15079,7 @@ async function handleThemeVideoUpload(req, res, url) {
   const info = await applyThemeByCdp(meta.id).catch(() => null);
   return json(res, 200, {
     ok: true, video: fileName, size, mime: format.mime,
-    applied: !!info, mounted: !!(info && info.video), id: meta.id,
+    applied: !!(info && info.applied), mounted: !!(info && info.video), id: meta.id,
   });
 }
 
@@ -15304,45 +15098,18 @@ async function handleThemeVideoDelete(res, url) {
     }
   } catch (_) {}
   if (removed) log('[theme] 移除视频壁纸 -> ' + meta.id);
-  const applied = await applyThemeByCdp(meta.id).then(() => true).catch(() => false);
+  const applied = await applyThemeByCdp(meta.id).then(info => !!info.applied).catch(() => false);
   return json(res, 200, { ok: true, removed, applied, id: meta.id });
 }
 
 async function applyThemeByCdp(id, options = {}) {
   if (!PROFILE.capabilities.theme) throw new Error(`${PROFILE.name} 暂不支持主题功能`);
-  if (options.release && readSessionState().themeTakeoverEnabled !== false) return { applied: false, takeover: true };
-  if (options.automatic && readSessionState().themeTakeoverEnabled === false) return { applied: false, takeover: false };
-  if (!options.automatic && !options.nativeOnly && !options.release) themeApplyGeneration++;
+  const takeoverEnabled = readSessionState().themeTakeoverEnabled !== false;
+  // 壁纸、蒙版等手动入口也必须服从开关。关闭时只允许显式释放。
+  if (!!options.release === takeoverEnabled) return { applied: false, takeover: takeoverEnabled };
+  if (!options.automatic && !options.release) themeApplyGeneration++;
   const applyGeneration = themeApplyGeneration;
   if (!cdp.connected) throw new Error('CDP 未连接');
-  const takeoverEnabled = !options.nativeOnly && readSessionState().themeTakeoverEnabled !== false;
-  if (id === 'nebula' && takeoverEnabled) {
-    // 分开两个 CDP 回合：释放自定义 CSS/守护，让官方深色真正渲染，再接管毛玻璃。
-    // 不改持久化接管开关，避免中途失败或并发操作留下错误的用户设置。
-    await applyThemeByCdp('dark', { ...options, nativeOnly: true });
-    if (applyGeneration !== themeApplyGeneration || readSessionState().themeTakeoverEnabled === false) return { applied: false, cancelled: true };
-    // Electron 后台窗口会节流 setTimeout/暂停 rAF；由 daemon 等待，
-    // 再同步检查官方底色，不能让开关响应依赖 renderer 的下一帧。
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    if (applyGeneration !== themeApplyGeneration || readSessionState().themeTakeoverEnabled === false) return { applied: false, cancelled: true };
-    const settled = await cdpSend('Runtime.evaluate', {
-      expression: `(function () {
-          var native = null;
-          try { native = JSON.parse(localStorage.getItem('agent-ui-theme') || 'null'); } catch (_) {}
-          return { ready: document.documentElement.getAttribute('data-theme') === 'dark' &&
-            document.body.getAttribute('data-vscode-theme-name') === 'IDE Night' &&
-            native && native.theme === 'dark' && !document.documentElement.hasAttribute('data-skin') &&
-            document.documentElement.style.colorScheme === 'dark' &&
-            !document.getElementById('wbs-theme-style') && !window.__wbsThemeGuard };
-      })()`,
-      returnByValue: true, timeout: 2000,
-    });
-    if (applyGeneration !== themeApplyGeneration || readSessionState().themeTakeoverEnabled === false) return { applied: false, cancelled: true };
-    if (!settled || settled.exceptionDetails || !settled.result || !settled.result.value || !settled.result.value.ready) throw new Error('官方深色主题尚未就绪，请重试毛玻璃主题');
-  }
-  let _accUid = null;
-  try { const _a = currentAccount(); _accUid = _a ? _a.uid : null; } catch (_) {}
-  const uid = (typeof _accUid === 'string' && _accUid) ? _accUid : null;
   const theme = getTheme(id);
   const colors = (theme && theme.colors) || {};
   const allCssStr = Object.keys(colors).map((k) => k + ':' + colors[k] + ';').join('');
@@ -15358,9 +15125,9 @@ async function applyThemeByCdp(id, options = {}) {
   const extrasCss = themeExtrasCss(id);
   const isDark = !!(theme && theme.dark);
   // 背景层：主题带 video 且文件存在时优先视频壁纸，否则沿用图片方案。
-  let bgCssStr = '';
+  let bgCssStr = '', photo = null;
   let themeVideo = null;
-  if (theme && theme.video) {
+  if (theme && theme.video && theme.videoEnabled !== false) {
     try {
       const videoPath = resolveVideoFile(THEMES_DIR, theme.id || id, theme.video);
       if (videoPath) {
@@ -15390,10 +15157,9 @@ async function applyThemeByCdp(id, options = {}) {
         'body[data-vscode-theme-name] .main-content{background:transparent !important}',
         'body[data-vscode-theme-name] .conversation-list,body[data-vscode-theme-name] [data-view-id=sidebar]{background:transparent !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
         'body[data-vscode-theme-name] [class*="chat-input"]{background:color-mix(in srgb,var(--wb-bg-primary) 40%,transparent) !important;backdrop-filter:blur(20px) saturate(1.15);-webkit-backdrop-filter:blur(20px) saturate(1.15)}',
-        'body[data-vscode-theme-name] [data-view-id=main-content]{background:linear-gradient(180deg,transparent 0 38%,color-mix(in srgb,var(--wb-bg-primary) 55%,transparent) 100%) !important}',
       ].join('');
       if (themeVideo) {
-        bgCssStr = videoRootBackground(mask) + containerCss;
+        bgCssStr = wallpaperRootBackground(mask) + containerCss;
       } else {
         const safeId = String(theme.id || id).replace(/[^A-Za-z0-9_-]/g, '_');
         const candidates = [
@@ -15419,14 +15185,8 @@ async function applyThemeByCdp(id, options = {}) {
           const ext = path.extname(imgPath).toLowerCase().replace('.jpeg', '.jpg');
           const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
           const dataUrl = 'data:' + mime + ';base64,' + buf.toString('base64');
-          bgCssStr = [
-            '#root{background:',
-            'linear-gradient(rgba(0,0,0,' + mask + '),rgba(0,0,0,' + mask + ')),',
-            'linear-gradient(90deg,color-mix(in srgb,var(--wb-bg-primary) 40%,transparent) 0 18%,transparent 42%),',
-            'linear-gradient(180deg,transparent 0 58%,color-mix(in srgb,var(--wb-bg-primary) 50%,transparent) 100%),',
-            'url(' + dataUrl + ') right center / cover no-repeat fixed !important;}',
-            containerCss,
-          ].join('');
+          if (takeoverEnabled && blurPx > 0) photo = { src: dataUrl, radius: blurPx };
+          bgCssStr = wallpaperRootBackground(mask, photo ? '__WD_ORIGINAL_PHOTO__' : dataUrl) + containerCss;
         }
       }
     } catch (e) {
@@ -15434,7 +15194,9 @@ async function applyThemeByCdp(id, options = {}) {
     }
   }
   const expr = `(function(){
-    ${themeVideo ? '' : 'if (window.__wbsVideoRuntime) window.__wbsVideoRuntime.dispose();'}
+    var wdPhoto = ${JSON.stringify(photo)};
+    (${syncStaticWallpaper.toString()})(wdPhoto && wdPhoto.src, wdPhoto && wdPhoto.radius);
+    ${themeVideo && takeoverEnabled ? '' : 'if (window.__wbsVideoRuntime) window.__wbsVideoRuntime.dispose();'}
     var h = document.documentElement, b = document.body;
     if (!h || !b) return { pending: true };
     try {
@@ -15454,298 +15216,80 @@ async function applyThemeByCdp(id, options = {}) {
       delete window.__wbsThemeAppearanceGuard; delete window.__wbsThemeAppearanceGuardStop;
       window.__wbsThemeAppearanceGuardToken = (window.__wbsThemeAppearanceGuardToken || 0) + 1;
     } catch (_) {}
-    var WBS_UID = ${JSON.stringify(uid || null)};
-    try {
-      var rawAccount = new URL(location.href).searchParams.get('accountSnapshot');
-      for (var decodeAttempt = 0; rawAccount && decodeAttempt < 3; decodeAttempt++) {
-        try { rawAccount = decodeURIComponent(rawAccount); } catch (_) { break; }
-      }
-      var pageAccount = JSON.parse(rawAccount || 'null');
-      if (pageAccount && /^[A-Za-z0-9_-]{1,160}$/.test(String(pageAccount.uid || ''))) WBS_UID = String(pageAccount.uid);
-    } catch (_) {}
-    // WorkDaddy 自定义主题已应用标记：theme-patches 里部分规则用 html[data-wbs-theme] 限定
-    // 只在 WorkDaddy 内置自定义主题下生效（官方默认主题不激活）。
-    try { h.setAttribute('data-wbs-theme', ${id === 'default' || id === 'dark' ? "'0'" : "'1'"}); } catch (e) {}
-    try { h.setAttribute('data-wbs-theme-id', ${JSON.stringify(id)}); } catch (e) {}
-    // 联动 WorkBuddy 原生主题（源码 theme.ts ThemeManager + legacy-appearance-mode-storage）：
-    // 1) 写 localStorage 'agent-ui-theme'（ThemeManager.saveTheme 同款结构），reload/重启后 WorkBuddy 自己恢复该主题；
-    // 2) 写 'workbuddy.appearance.lastApplied'（getInitialTheme 优先读它，避免残留旧外观覆盖我们的配置）；
-    // 3) 同步 'workbuddy.appearance.mode::*'（顶部「浅色/深色」开关存储，账号维度）与
-    //    'workbuddy.appearance.state::*'（外观面板 currentTheme），否则启动时 AppearanceMenuItem/useAppearance
-    //    会按账号原偏好（如 dark）恢复并覆盖我们的设置 —— 这是面板切主题被"弹回"的根因；
-    // 4) 设置 body[data-vscode-theme-kind]，触发 ThemeManager 的 MutationObserver（syncThemeClassesFromAttribute），
-    //    让 WorkBuddy 内部 useTheme hook / 组件 theme prop 实时跟随，等价调用原生 setTheme()。
-    function wbsBuiltinAppearance(mode) {
-      return {
-        kind: 'theme',
-        resourceKey: mode,
-        nameZh: mode === 'dark' ? '深色' : '浅色',
-        nameEn: mode === 'dark' ? 'Dark' : 'Light',
-        vipLevel: 'free',
-        updatedAt: 0,
-        series: 'base',
-        appearance: mode,
-      };
-    }
-    function wbsSnapshotNativeAppearance() {
-      if (!WBS_UID || ${options.release ? 'true' : 'false'}) return;
-      try {
-        var snapshotKey = 'workdaddy.theme.native-snapshot::' + WBS_UID;
-        if (localStorage.getItem(snapshotKey)) return;
-        var keys = [];
-        var suffix = '::' + WBS_UID;
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          if (!k) continue;
-          if ((k.indexOf('workbuddy.appearance.mode::') === 0 ||
-               k.indexOf('workbuddy.appearance.state::') === 0 ||
-               k.indexOf('workbuddy.appearance.lastApplied::') === 0) && k.endsWith(suffix)) {
-            keys.push([k, localStorage.getItem(k)]);
-          }
-        }
-        var globalKeys = ['agent-ui-theme', 'workbuddy.appearance.lastApplied', 'workbuddy.appearance.lastApplied.css', 'workbuddy.appearance.lastApplied::__identity'];
-        for (var g = 0; g < globalKeys.length; g++) {
-          var gv = localStorage.getItem(globalKeys[g]);
-          if (gv !== null) keys.push([globalKeys[g], gv]);
-        }
-        localStorage.setItem(snapshotKey, JSON.stringify({ keys: keys, at: Date.now() }));
-      } catch (_) {}
-    }
-    function wbsClearNativeCustomCss() {
-      // ThemeManager 遇到 data-skin 会直接跳过主题同步；即使皮肤 CSS 已清空，
-      // 也必须先解除这个标记，再发出 theme-kind 通知，才能更新官方组件状态。
-      var skinId = h.getAttribute('data-skin');
-      h.removeAttribute('data-skin');
-      try {
-        if (document.querySelectorAll) document.querySelectorAll('style[data-skin-sheet]').forEach(function (sheet) { sheet.textContent = ''; });
-        var raw = localStorage.getItem('workbuddy.appearance.lastApplied.css');
-        var cssState = null;
-        var applied = null;
-        try { cssState = JSON.parse(raw || 'null'); } catch (_) {}
-        try { applied = JSON.parse(localStorage.getItem('workbuddy.appearance.lastApplied') || 'null'); } catch (_) {}
-        var css = String((cssState || {}).css || '');
-        var resourceKey = String(skinId || (cssState || {}).resourceKey || (applied || {}).resourceKey || '');
-        var special = !!resourceKey && resourceKey !== 'light' && resourceKey !== 'dark';
-        if ((!css && !special) || !document.adoptedStyleSheets || !document.adoptedStyleSheets.length) return;
-        var kept = [];
-        for (var i = 0; i < document.adoptedStyleSheets.length; i++) {
-          var sheet = document.adoptedStyleSheets[i];
-          var text = '';
-          try { text = Array.from(sheet.cssRules || []).map(function (rule) { return rule.cssText; }).join('\\n'); } catch (_) {}
-          // CSSOM serialization may differ from the downloaded CSS. When the
-          // active resource is a special skin, WorkBuddy theme variables give
-          // us a stable marker for the adopted sheet.
-          var looksLikeCustomSkin = special && (
-            text.indexOf('--cb-bg-primary') !== -1 ||
-            text.indexOf('--wb-bg-primary') !== -1 ||
-            text.indexOf('--cb-color') !== -1
-          );
-          if (text !== css && !looksLikeCustomSkin) kept.push(sheet);
-          else if (typeof sheet.replaceSync === 'function') {
-            // 官方 SkinManager 持有这张 sheet；保留挂载，避免后续官方换肤写入
-            // 一张已被我们移除的 sheet，表现为“怎么切都没有效果”。
-            sheet.replaceSync(''); kept.push(sheet);
-          }
-        }
-        if (kept.length !== document.adoptedStyleSheets.length) document.adoptedStyleSheets = kept;
-      } catch (_) {}
-    }
-    function wbsWriteAppearanceState(key, mode) {
-      var state = {};
-      try { state = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (_) {}
-      state.currentTheme = mode;
-      // 切换账号前留下的官方待同步状态必须保留到云端初始化完成。
-      if (state.pendingSync && state.pendingSync.theme) state.pendingSync.theme = mode;
-      localStorage.setItem(key, JSON.stringify(state));
-    }
-    function wbsSyncAppearanceKeys(mode) {
-      try {
-        if (!WBS_UID) return;
-        wbsSnapshotNativeAppearance();
-        var builtin = wbsBuiltinAppearance(mode);
-        var accountLastAppliedFound = false;
-        for (var i = 0; i < localStorage.length; i++) {
-          var k = localStorage.key(i);
-          if (typeof k !== 'string' || !k.endsWith('::' + WBS_UID)) continue;
-          if (k.indexOf('workbuddy.appearance.mode::') === 0) {
-            localStorage.setItem(k, mode);
-          } else if (k.indexOf('workbuddy.appearance.state::') === 0) {
-            try { wbsWriteAppearanceState(k, mode); } catch (e3) {}
-          } else if (k.indexOf('workbuddy.appearance.lastApplied::') === 0) {
-            try { localStorage.setItem(k, JSON.stringify(builtin)); accountLastAppliedFound = true; } catch (e4) {}
-          }
-        }
-        // 当前账号兜底键（个人版默认 accountType=personal、eid=personal），保证新账号也跟随
-        if (WBS_UID) {
-          localStorage.setItem('workbuddy.appearance.mode::personal::personal::' + WBS_UID, mode);
-          try { wbsWriteAppearanceState('workbuddy.appearance.state::personal::' + WBS_UID, mode); } catch (e5) {}
-          if (!accountLastAppliedFound) {
-            try { localStorage.setItem('workbuddy.appearance.lastApplied::personal::' + WBS_UID, JSON.stringify(builtin)); } catch (e6) {}
-          }
-        }
-      } catch (e7) {}
-    }
-    function wbsPrepareNativeAppearance(mode) {
-      // 先清理官方特殊皮肤，再切换官方底色；毛玻璃直接用深色打底。
-      wbsSnapshotNativeAppearance();
-      wbsClearNativeCustomCss();
-      wbsSyncNativeTheme(mode);
-      h.classList.toggle('cb-dark', mode === 'dark');
-      b.classList.toggle('vscode-dark', mode === 'dark');
-    }
-    function wbsSyncNativeTheme(mode) {
-      var isLight = mode === 'light';
-      var kind = isLight ? 'vscode-light' : 'vscode-dark';
-      var name = isLight ? 'IDE Light' : 'IDE Night';
-      try {
-        localStorage.setItem('agent-ui-theme', JSON.stringify({ theme: mode, followSystem: false, vsCodeThemeName: name, vsCodeThemeKind: kind }));
-        try { localStorage.setItem('workbuddy.appearance.lastApplied', JSON.stringify(wbsBuiltinAppearance(mode))); } catch (e2) {}
-        wbsSyncAppearanceKeys(mode);
-      } catch (e1) {}
-      b.setAttribute('data-vscode-theme-kind', kind);
-      b.setAttribute('data-vscode-theme-name', name);
-      h.setAttribute('data-theme', mode);
-    }
-    // wbsSyncNativeThemeIdempotent：250ms 守护/keeper 的周期调用路径，属性同值时不写。
-    function wbsSyncNativeThemeQuiet(mode) {
-      var isLight = mode === 'light';
-      var kind = isLight ? 'vscode-light' : 'vscode-dark';
-      var name = isLight ? 'IDE Light' : 'IDE Night';
-      if (h.getAttribute('data-theme') === mode &&
-          b.getAttribute('data-vscode-theme-kind') === kind &&
-          b.getAttribute('data-vscode-theme-name') === name) return false;
-      wbsSyncNativeTheme(mode);
-      return true;
-    }
-    if (${takeoverEnabled || options.release || options.nativeOnly ? 'true' : 'false'}) wbsPrepareNativeAppearance(${JSON.stringify(id === 'nebula' || options.nativeOnly ? 'dark' : 'light')});
-    if (${options.release || options.nativeOnly ? 'true' : 'false'}) {
-      wbsClearNativeCustomCss();
-        // 清掉特殊皮肤缓存；外观快照留给 releaseThemeByCdp 立即恢复。
-        try {
-          localStorage.removeItem('workbuddy.appearance.lastApplied.css');
-        } catch (_) {}
-    }
     var s = document.getElementById('wbs-theme-style');
-    if (${id === 'default' || id === 'dark' ? 'true' : 'false'}) {
+    var prior = window.__wbsThemeView;
+    // 只持有本页面的属性差量，绝不序列化皮肤、清空原生样式表或重写主题偏好。
+    // 二次应用复用同一份差量；页面销毁后自然失效。宿主后写的值优先。
+    if (${options.release ? 'true' : 'false'}) {
       if (s) s.remove();
-      // 原生浅色/深色只同步官方外观，不注入 WorkDaddy 色板和壁纸。
-      h.classList.toggle('cb-dark', ${isDark ? 'true' : 'false'});
-      b.classList.toggle('vscode-dark', ${isDark ? 'true' : 'false'});
-      wbsSyncNativeTheme(${JSON.stringify(isDark ? 'dark' : 'light')});
-    } else {
-      if (${isDark ? 'true' : 'false'}) {
-        // 深色主题：切官方深色模式（局部硬编码变量随之变深）
-        h.setAttribute('data-theme', 'dark');
-        h.classList.add('cb-dark');
-        b.setAttribute('data-vscode-theme-name', 'IDE Night');
-        b.classList.add('vscode-dark');
-        wbsSyncNativeTheme('dark');
-      } else {
-        // 浅色主题：保持官方浅色主题名（选择器 body[data-vscode-theme-name] 需匹配）
-        h.removeAttribute('data-theme'); h.classList.remove('cb-dark');
-        b.setAttribute('data-vscode-theme-name', 'IDE Light'); b.classList.remove('vscode-dark');
-        wbsSyncNativeTheme('light');
+      h.removeAttribute('data-wbs-theme'); h.removeAttribute('data-wbs-theme-id');
+      if (window.__wbsStaticWallpaper) { try { window.__wbsStaticWallpaper.dispose(); } catch (_) {} }
+      if (prior && prior.root === h) prior.restore();
+      delete window.__wbsThemeView;
+      return { applied: false };
+    }
+    function captureView() {
+      var tracked = [];
+      function field(read, write, valueFor) {
+        tracked.push({read:read, write:write, valueFor:valueFor, original:read(), last:read()});
       }
+      function attr(el, key, dark, light) {
+        field(function () { return el.getAttribute(key); }, function (v) {
+          if (v === null) el.removeAttribute(key); else el.setAttribute(key, v);
+        }, function (isDark) { return isDark ? dark : light; });
+      }
+      attr(h, 'data-theme', 'dark', 'light');
+      attr(b, 'data-vscode-theme-kind', 'vscode-dark', 'vscode-light');
+      attr(b, 'data-vscode-theme-name', 'IDE Night', 'IDE Light');
+      [h,b].forEach(function (el) {
+        ['cb-dark','cb-light','dark','light','vscode-dark','vscode-light'].forEach(function (name) {
+          field(function () { return el.classList.contains(name); }, function (value) {
+            el.classList.toggle(name, value);
+          }, function (dark) { return name.endsWith('dark') === dark; });
+        });
+      });
+      return {root:h, body:b, apply:function (dark) {
+        tracked.forEach(function (f) {
+          var current = f.read();
+          if (current !== f.last) f.original = current;
+          f.last = f.valueFor(dark);
+          if (current !== f.last) f.write(f.last);
+        });
+      }, restore:function () {
+        tracked.forEach(function (f) {
+          if (f.read() === f.last && f.last !== f.original) f.write(f.original);
+        });
+      }};
+    }
+    if (prior && (prior.root !== h || prior.body !== b)) { prior.restore(); prior = null; }
+    var view = window.__wbsThemeView = prior || captureView();
+    var custom = ${id !== 'default' && id !== 'dark' ? 'true' : 'false'};
+    if (!custom) {
+      if (s) s.remove();
+      h.removeAttribute('data-wbs-theme'); h.removeAttribute('data-wbs-theme-id');
+    } else {
+      h.setAttribute('data-wbs-theme','1');
+      h.setAttribute('data-wbs-theme-id', ${JSON.stringify(id)});
       // 注入自定义色板（body 层覆盖，同优先级后插入胜出）+ 变量别名层（官方漏定义 token 重定向）
       var css = 'body[data-vscode-theme-name]{' + ${JSON.stringify(allCssStr)} + '}' +
         ${JSON.stringify(localCssStr)} +
         ${JSON.stringify(themeVarsCss(isDark, id))} +
-        ${JSON.stringify(extrasCss)} + ${JSON.stringify(bgCssStr)};
+        ${JSON.stringify(extrasCss)} + ${JSON.stringify(bgCssStr)}.replace('__WD_ORIGINAL_PHOTO__', wdPhoto ? wdPhoto.src : '');
       var st = s || document.createElement('style');
       st.id = 'wbs-theme-style';
       if (st.textContent !== css) st.textContent = css;
       if (!s) (document.head || document.documentElement).appendChild(st);
     }
-    // 账号外观在 React 加载后可能再次写入深浅色；只守住已选主题的根属性，
-    // 不扫描会话 DOM。手动切主题时上方会断开旧 observer，避免多份守护互相争抢。
-    var wantedMode = ${JSON.stringify(id === 'default' || !isDark ? 'light' : 'dark')};
-    var wantedDark = wantedMode === 'dark';
-    var wantedKind = wantedDark ? 'vscode-dark' : 'vscode-light';
-    var wantedName = wantedDark ? 'IDE Night' : 'IDE Light';
-    function keepSelectedTheme() {
-      if (h.getAttribute('data-theme') === wantedMode &&
-          h.classList.contains('cb-dark') === wantedDark &&
-          h.classList.contains('cb-light') === !wantedDark &&
-          h.classList.contains('dark') === wantedDark &&
-          h.classList.contains('light') === !wantedDark &&
-          h.classList.contains('vscode-dark') === wantedDark &&
-          h.classList.contains('vscode-light') === !wantedDark &&
-          b.getAttribute('data-vscode-theme-kind') === wantedKind &&
-          b.getAttribute('data-vscode-theme-name') === wantedName &&
-          b.classList.contains('vscode-dark') === wantedDark &&
-          b.classList.contains('vscode-light') === !wantedDark &&
-          b.classList.contains('cb-dark') === wantedDark &&
-          b.classList.contains('cb-light') === !wantedDark &&
-          b.classList.contains('dark') === wantedDark &&
-          b.classList.contains('light') === !wantedDark) return;
-      h.classList.toggle('cb-dark', wantedDark);
-      h.classList.toggle('cb-light', !wantedDark);
-      h.classList.toggle('dark', wantedDark);
-      h.classList.toggle('light', !wantedDark);
-      h.classList.toggle('vscode-dark', wantedDark);
-      h.classList.toggle('vscode-light', !wantedDark);
-      b.classList.toggle('vscode-dark', wantedDark);
-      b.classList.toggle('vscode-light', !wantedDark);
-      b.classList.toggle('cb-dark', wantedDark);
-      b.classList.toggle('cb-light', !wantedDark);
-      b.classList.toggle('dark', wantedDark);
-      b.classList.toggle('light', !wantedDark);
-      wbsSyncNativeTheme(wantedMode);
-    }
-    keepSelectedTheme();
-    if (${takeoverEnabled ? 'true' : 'false'} && typeof MutationObserver !== 'undefined') {
-      var guard = new MutationObserver(keepSelectedTheme);
-      guard.observe(h, { attributes: true, attributeFilter: ['class', 'data-theme'] });
-      guard.observe(b, { attributes: true, attributeFilter: ['class', 'data-vscode-theme-kind', 'data-vscode-theme-name'] });
+    // 只在接管期间观察当前窗口。已排队的旧回调不得在释放后复活。
+    var wantedDark = ${isDark ? 'true' : 'false'};
+    view.apply(wantedDark);
+    if (typeof MutationObserver !== 'undefined') {
+      var guard = new MutationObserver(function () {
+        if (window.__wbsThemeGuard === guard && window.__wbsThemeView === view) view.apply(wantedDark);
+      });
+      guard.observe(h, { attributes: true, attributeFilter: ['class','data-theme'] });
+      guard.observe(b, { attributes: true, attributeFilter: ['class','data-vscode-theme-kind','data-vscode-theme-name'] });
       window.__wbsThemeGuard = guard;
-    }
-    if (${takeoverEnabled ? 'true' : 'false'} && WBS_UID && typeof setInterval === 'function') {
-      function wbsHasSpecialNativeAppearance() {
-        try {
-          var globalCss = null;
-          try { globalCss = JSON.parse(localStorage.getItem('workbuddy.appearance.lastApplied.css') || 'null'); } catch (_) {}
-          if (globalCss && globalCss.resourceKey && globalCss.resourceKey !== 'light' && globalCss.resourceKey !== 'dark') return true;
-          var globalApplied = null;
-          try { globalApplied = JSON.parse(localStorage.getItem('workbuddy.appearance.lastApplied') || 'null'); } catch (_) {}
-          if (globalApplied && globalApplied.resourceKey && globalApplied.resourceKey !== 'light' && globalApplied.resourceKey !== 'dark') return true;
-          var suffix = '::' + WBS_UID;
-          for (var i = 0; i < localStorage.length; i++) {
-            var k = localStorage.key(i);
-            if (!k || !k.endsWith(suffix)) continue;
-            if (k.indexOf('workbuddy.appearance.lastApplied::') === 0) {
-              var item = null;
-              try { item = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) {}
-              if (item && item.resourceKey && item.resourceKey !== 'light' && item.resourceKey !== 'dark') return true;
-            } else if (k.indexOf('workbuddy.appearance.state::') === 0) {
-              var state = null;
-              try { state = JSON.parse(localStorage.getItem(k) || 'null'); } catch (_) {}
-              if (state && state.currentTheme && state.currentTheme !== wantedMode && state.currentTheme !== 'light' && state.currentTheme !== 'dark') return true;
-            }
-          }
-        } catch (_) {}
-        return false;
-      }
-      function wbsHoldNativeAppearance() {
-        if (!wbsHasSpecialNativeAppearance()) return;
-        wbsClearNativeCustomCss();
-        wbsSyncNativeThemeQuiet(wantedMode);
-        keepSelectedTheme();
-      }
-      wbsHoldNativeAppearance();
-      // token + 闭包句柄双保险：任何并发/重复应用都不会泄漏旧 interval；
-      // 万一泄漏（如被新版 token 顶替），旧 interval 下一次 fire 即自杀。
-      var wbsGuardToken = (window.__wbsThemeAppearanceGuardToken = (window.__wbsThemeAppearanceGuardToken || 0) + 1);
-      var wbsGuardInterval = setInterval(function () {
-        if (window.__wbsThemeAppearanceGuardToken !== wbsGuardToken) { try { clearInterval(wbsGuardInterval); } catch (_) {} return; }
-        wbsHoldNativeAppearance();
-      }, 250);
-      window.__wbsThemeAppearanceGuard = wbsGuardInterval;
-      window.__wbsThemeAppearanceGuardStop = setTimeout(function () {
-        try { clearInterval(wbsGuardInterval); } catch (_) {}
-        if (window.__wbsThemeAppearanceGuard === wbsGuardInterval) {
-          try { delete window.__wbsThemeAppearanceGuard; delete window.__wbsThemeAppearanceGuardStop; } catch (_) {}
-        }
-      }, 10000);
     }
     var cs = getComputedStyle(b);
     return { applied: ${id === 'default' ? 'false' : 'true'}, dark: ${isDark ? 'true' : 'false'}, bg: cs.getPropertyValue('--vscode-editor-background').trim(), text: cs.getPropertyValue('--vscode-editor-foreground').trim() };
@@ -15764,8 +15308,7 @@ async function applyThemeByCdp(id, options = {}) {
       }
       // 重连重试也必须服从后续主题选择或关闭接管，不能把过期阶段重新应用。
       if (applyGeneration !== themeApplyGeneration) return { applied: false, cancelled: true };
-      if (options.release && (readSessionState().themeTakeoverEnabled !== false || applyGeneration !== themeApplyGeneration)) return { applied: false, takeover: readSessionState().themeTakeoverEnabled !== false };
-      if (options.automatic && (readSessionState().themeTakeoverEnabled === false || applyGeneration !== themeApplyGeneration)) return { applied: false, takeover: false };
+      if ((readSessionState().themeTakeoverEnabled !== false) !== takeoverEnabled) return { applied: false, cancelled: true };
       r = await cdpSend('Runtime.evaluate', { expression: expr, returnByValue: true });
       if (r && r.exceptionDetails) {
         const detail = r.exceptionDetails.exception && r.exceptionDetails.exception.description;
@@ -15784,7 +15327,8 @@ async function applyThemeByCdp(id, options = {}) {
     }
     await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
   }
-  if (!v) {
+  if (applyGeneration !== themeApplyGeneration || (readSessionState().themeTakeoverEnabled !== false) !== takeoverEnabled) return { applied: false, cancelled: true };
+  if (!v || v.pending) {
     const detail = lastError && lastError.message ? lastError.message : '未知 CDP 响应';
     log('[theme] 应用主题失败: ' + detail);
     throw new Error('应用主题失败: ' + detail);
@@ -18533,6 +18077,8 @@ function handleApiRoute(req, res) {
         cdpReachable: cdp.connected,
         needsDebugRelaunch: clientDebugState.needsDebugRelaunch,
         debugStateUpdatedAt: clientDebugState.updatedAt || null,
+        standby: clientStandby(),
+        recoveryBusy: clientRecoveryBusy,
       },
       batch: {
         running: batchState.running,
@@ -18564,6 +18110,9 @@ function handleApiRoute(req, res) {
   // 放在 PUBLIC_API_PATHS：仅 loopback 可达，与 launcher 同等权限；
   // 不做静默自动重启，由用户在状态页确认后触发。
   if (req.method === 'POST' && p === '/api/client/relaunch') {
+    if (clientRecoveryBlocked(req)) {
+      return json(res, 409, { ok: false, error: '请刷新状态页确认仍需恢复。操作进行中或距上次尝试不足 60 秒时，请稍后再试。' });
+    }
     // The flag is deliberately sticky until CDP recovers, so re-check the
     // process immediately before acting. A stale flag or an unknown probe
     // must never turn this diagnostic action into an unsolicited launch.
@@ -18571,17 +18120,20 @@ function handleApiRoute(req, res) {
     if (clientRunning !== true) {
       return json(res, 409, { ok: false, error: '客户端未在运行，无需重启' });
     }
+    clientRecoveryBusy = true;
+    lastClientRecoveryAt = Date.now();
     return (async () => {
-      // Electron is single-instance: spawning the executable while the
-      // update-restarted process is still alive can silently hand the new
-      // arguments to the old instance. Reuse the existing verified shutdown
-      // path before starting the debug-enabled process.
-      await quitWorkBuddy();
+      if (IS_MAC) await quitForClientRecovery();
+      else await quitWorkBuddy();
+      if (cdp.connected || ideChannelMounted() || accountSwitchInProgress || batchState.running) {
+        return json(res, 409, { ok: false, error: '客户端状态已变化，停止恢复' });
+      }
       await relaunchWorkBuddy();
       resetClientDebugState();
       log('[cdp] 用户通过一键恢复重启了客户端，等待调试端口恢复');
       return json(res, 202, { ok: true, pending: true });
-    })().catch((e) => json(res, 500, { ok: false, error: String((e && e.message) || e) }));
+    })().catch((e) => json(res, 500, { ok: false, error: String((e && e.message) || e) }))
+      .finally(() => { clientRecoveryBusy = false; });
   }
 
   // The existing local API authorization gate requires the current profile token.
@@ -19661,6 +19213,19 @@ function handleApiRoute(req, res) {
       return;
     }
   }
+  if (req.method === 'POST' && p === '/api/theme-video') {
+    try {
+      const meta = themeMetaFile(url.searchParams.get('id'));
+      const theme = meta && getTheme(meta.id);
+      const file = theme && theme.video && resolveVideoFile(THEMES_DIR, meta.id, theme.video);
+      if (!file || !fs.existsSync(file)) return json(res, 404, { ok: false, error: '未找到已保存的视频' });
+      writeThemeVideoMeta(meta, { videoEnabled: true }, theme);
+      fs.writeFileSync(path.join(DATA_DIR, 'current-theme.json'), JSON.stringify({ id: meta.id, at: new Date().toISOString() }, null, 2));
+      return applyThemeByCdp(meta.id).catch(() => null).then(info => json(res, 200, {
+        ok: true, video: theme.video, mounted: !!(info && info.video), id: meta.id,
+      }));
+    } catch (e) { return json(res, 500, { ok: false, error: e.message }); }
+  }
   if (req.method === 'POST' && p === '/api/theme-video/upload') {
     return handleThemeVideoUpload(req, res, url).catch((e) => {
       if (!res.headersSent) json(res, 500, { ok: false, error: e.message });
@@ -19696,18 +19261,21 @@ function handleApiRoute(req, res) {
           }
         }
       } catch (_) {}
-      let currentVideo = null;
+      let currentVideo = null, savedVideo = null;
       try {
         const cur = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'current-theme.json'), 'utf8')).id || '';
         const th = getTheme(cur);
-        if (th && th.video) currentVideo = String(th.video);
+        if (th && th.video) {
+          savedVideo = String(th.video);
+          if (th.videoEnabled !== false) currentVideo = savedVideo;
+        }
       } catch (_) {}
       return json(res, 200, {
         ok: true,
         wallpapers: official.map((f) => ({ name: f, title: '官方壁纸 ' + String(f.replace(/\.webp$/i, '')).replace(/^wallpaper-?0*/, '') })),
         customWallpapers: custom.map((f) => ({ name: f, title: '自定义壁纸 ' + String(f.replace(/\.webp$/i, '')).replace(/^custom-/, '') })),
         currentWallpaper,
-        currentVideo,
+        currentVideo, savedVideo,
       });
     } catch (e) {
       return json(res, 500, { ok: false, error: e.message });
@@ -19788,7 +19356,7 @@ function handleApiRoute(req, res) {
           : 'default';
         if (cur === 'default') return json(res, 200, { ok: true, opacity });
         return applyThemeByCdp(cur)
-          .then((info) => json(res, 200, { ok: true, opacity, applied: info.ok }))
+          .then((info) => json(res, 200, { ok: true, opacity, applied: !!info.applied }))
           .catch((e) => json(res, 500, { ok: false, error: '蒙版已保存但应用失败: ' + e.message }));
       } catch (e) {
         return json(res, 500, { ok: false, error: e.message });
@@ -19810,7 +19378,7 @@ function handleApiRoute(req, res) {
         const cur = fs.existsSync(currentFile) ? JSON.parse(fs.readFileSync(currentFile, 'utf8')).id : 'default';
         if (cur !== 'nebula') return json(res, 200, { ok: true, enabled, applied: false });
         const info = await applyThemeByCdp(cur);
-        return json(res, 200, { ok: true, enabled, applied: info.ok });
+        return json(res, 200, { ok: true, enabled, applied: !!info.applied });
       } catch (e) {
         return json(res, 500, { ok: false, error: '文字阴影已保存但应用失败: ' + e.message });
       }
@@ -19834,7 +19402,7 @@ function handleApiRoute(req, res) {
           : 'default';
         if (cur === 'default') return json(res, 200, { ok: true, blur, applied: false });
         return applyThemeByCdp(cur)
-          .then((info) => json(res, 200, { ok: true, blur, applied: info.ok }))
+          .then((info) => json(res, 200, { ok: true, blur, applied: !!info.applied }))
           .catch((e) => json(res, 500, { ok: false, error: '模糊设置已保存但应用失败: ' + e.message }));
       } catch (e) {
         return json(res, 500, { ok: false, error: e.message });
@@ -20950,6 +20518,7 @@ function handleApiRoute(req, res) {
       if (id !== 'default' && !getTheme(id)) return json(res, 404, { ok: false, error: '主题不存在: ' + id });
       return applyThemeByCdp(id)
         .then((info) => {
+          if (info.takeover === false) return json(res, 409, { ok: false, applied: false, error: '请先开启自定义主题' });
           if (info.cancelled) return json(res, 409, { ok: false, error: '主题切换已被后续操作取消' });
           try {
             fs.writeFileSync(path.join(DATA_DIR, 'current-theme.json'), JSON.stringify({ id, at: new Date().toISOString() }, null, 2));
@@ -21054,13 +20623,12 @@ function handleApiRoute(req, res) {
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(path.join(dir, 'background.webp'), buf);
         // 更新 theme.json 的 image 字段（保证 getTheme 能找到新图）
-        const tf = path.join(dir, 'theme.json');
+        const tf = themeMetaFile(id).file;
         if (fs.existsSync(tf)) {
-          try {
-            const t = JSON.parse(fs.readFileSync(tf, 'utf8'));
-            t.image = 'background.webp';
-            fs.writeFileSync(tf, JSON.stringify(t, null, 2));
-          } catch (_) {}
+          const t = JSON.parse(fs.readFileSync(tf, 'utf8'));
+          t.image = 'background.webp';
+          if (t.video) t.videoEnabled = false;
+          fs.writeFileSync(tf, JSON.stringify(t, null, 2));
         }
         // 记录当前主题并应用（reload 后 1.5s 恢复的就是这张新图，不再"切回最早背景图"）
         try {
@@ -21069,7 +20637,7 @@ function handleApiRoute(req, res) {
         log('[theme] 替换背景图 -> ' + id + '/background.webp (' + buf.length + 'B)');
         // CDP 未连接/应用失败不再判为整体失败：文件已落盘，连接恢复后 restoreSavedTheme 会应用
         return applyThemeByCdp(id)
-          .then((info) => json(res, 200, { ok: true, image: 'background.webp', applied: !!(info && info.ok), id }))
+          .then((info) => json(res, 200, { ok: true, image: 'background.webp', applied: !!(info && info.applied), id }))
           .catch((e) => json(res, 200, { ok: true, image: 'background.webp', applied: false, pending: true, id, warn: '背景已保存，主题将在连接恢复后自动应用' }));
       } catch (e) {
         return json(res, 500, { ok: false, error: e.message });
@@ -21473,7 +21041,6 @@ function handleApiRoute(req, res) {
             }
           }
         }
-        if (sourceUid !== uid) await preserveAccountSwitchTheme(uid);
         // ⭐ 用户中途点了「关闭并中止」⇒ 即使这条 await 迟到才恢复，也不能再动登录文件。
         if (switchFlowCancelRequested) {
           const stopped = new Error('用户已取消切号');
@@ -21880,12 +21447,12 @@ function startServer() {
       const warnBlock = needRelaunch
         ? '<div style="max-width:420px;margin:18px auto 0;padding:14px 16px;border:1px solid #7a4a1f;border-radius:10px;background:#2a1c0e;text-align:left">' +
           '<p style="margin:0 0 8px;color:#f0b35e;font-weight:600">⚠ 检测到客户端需要恢复</p>' +
-          '<p style="margin:0 0 12px;color:#d8c9b0;font-size:13px;line-height:1.6">WorkBuddy 正在运行，但未以调试模式启动（通常是官方自动更新后自行重启导致），WorkDaddy 无法注入面板。点击下方按钮将以调试模式重启客户端，恢复右下角机器人按钮。</p>' +
+          '<p style="margin:0 0 12px;color:#d8c9b0;font-size:13px;line-height:1.6">WorkDaddy 暂时无法连接 WorkBuddy，正在自动重连。如需手动重启，请先保存工作并等待正在执行的任务完成。</p>' +
           '<button id="wbs-relaunch" style="padding:8px 18px;border:0;border-radius:8px;background:#1f8a4c;color:#fff;font-size:14px;cursor:pointer">重新启动客户端并恢复</button>' +
           '<p id="wbs-relaunch-msg" style="margin:8px 0 0;color:#9a9aa0;font-size:12px"></p></div>' +
           '<script>(function(){var b=document.getElementById("wbs-relaunch"),m=document.getElementById("wbs-relaunch-msg");' +
-          'b.onclick=function(){b.disabled=true;m.textContent="正在重启客户端…";' +
-          'fetch("/api/client/relaunch",{method:"POST"}).then(function(r){return r.json();}).then(function(j){' +
+          'b.onclick=function(){if(!window.confirm("重启 WorkBuddy 会中断正在执行的任务。已保存工作并确认重启？"))return;b.disabled=true;m.textContent="正在重启客户端…";' +
+          'fetch("/api/client/relaunch",{method:"POST",headers:{"X-WD-Confirm-Restart":"' + clientDebugState.updatedAt + '"}}).then(function(r){return r.json();}).then(function(j){' +
           'm.textContent=j.ok?"已发送重启指令，请等待客户端重新出现":"恢复失败："+(j.error||"未知错误");b.disabled=false;}).catch(function(e){' +
           'm.textContent="请求失败："+e.message;b.disabled=false;});};})();</script>'
         : '';

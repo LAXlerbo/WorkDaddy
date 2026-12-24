@@ -225,8 +225,8 @@
         '<button class="wbs-acct-eye" type="button" title="隐藏敏感信息" aria-label="隐藏敏感信息">' + EYE_SVG + '</button>' +
         '<span class="wbs-acct-stat-divider"></span>' +
         '<div class="wbs-acct-stat"><span>总积分</span><strong id="wbs-acct-total">-</strong></div>' +
-        '<button class="wbs-acct-eye" type="button" data-act="credit-summary" title="汇总" aria-label="积分汇总" aria-expanded="false">' + CREDIT_SUMMARY_ICON + '</button>' +
-        '<button class="wbs-acct-eye" type="button" data-act="model-rate-limit-summary" title="模型限流" aria-label="模型限流" aria-expanded="false">' + MODEL_RATE_LIMIT_ICON + '</button>' +
+        '<button class="wbs-acct-eye wbs-acct-summary-tool" type="button" data-act="credit-summary" title="积分分布" aria-label="积分分布" aria-expanded="false">' + CREDIT_SUMMARY_ICON + '<span class="wbs-tool-label">积分分布</span></button>' +
+        '<button class="wbs-acct-eye wbs-acct-summary-tool" type="button" data-act="model-rate-limit-summary" title="模型限流" aria-label="模型限流" aria-expanded="false">' + MODEL_RATE_LIMIT_ICON + '<span class="wbs-tool-label">模型限流</span></button>' +
         '</div>' +
         '<div class="wbs-acct-actions">' +
         '<button class="wbs-acct-io wbs-acct-icon" type="button" data-act="usage-board" title="用量看板（统一版：按账号/模型/日期统计 token 与积分）" aria-label="用量看板">' + USAGE_BOARD_ICON + '</button>' +
@@ -312,8 +312,7 @@
       var toolRow = accountsPane.querySelector('.wbs-acct-actions');
       toolRow.parentNode.appendChild(accountTools);
       accountTools.appendChild(toolRow);
-      var toolNames = { 'credit-summary': '积分分布', 'model-rate-limit-summary': '模型限流',
-        'usage-board': '用量看板', 'thinking-perf': '模型效率', 'export': '导出账号',
+      var toolNames = { 'usage-board': '用量看板', 'thinking-perf': '模型效率', 'export': '导出账号',
         'import': '导入账号', 'account-more': '账号排序', 'ops': '上下文体检' };
       Object.keys(toolNames).forEach(function (action) {
         var control = accountsPane.querySelector('[data-act="' + action + '"]');

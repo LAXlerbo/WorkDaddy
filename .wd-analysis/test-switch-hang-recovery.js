@@ -181,8 +181,10 @@ function sliceBetween(startAnchor, endAnchor, from, label) {
   ok(cancelCheck > 0 && phaseSwitching > cancelCheck && phaseSwitching - cancelCheck < 2000,
     'C2 ⭐ 迟到的 CDP 回填在真正 switchTo 之前检查取消标记', { cancelCheck, phaseSwitching });
 
-  const explicit5000 = (daemonSrc.match(/\}, 0, 5000\);/g) || []).length;
-  ok(explicit5000 >= 2, 'C3 ⭐ 外观迁移与标题读取两处 CDP 调用都显式传 5 秒上限', explicit5000);
+  ok(daemonSrc.includes("await cdpSend('Runtime.evaluate', { expression: titleExpr, returnByValue: true }, 0, 5000);"),
+    'C3 标题读取明确设置 5 秒协议超时');
+  ok(!/(?:preserveAccountSwitchTheme|accountSwitchThemeExpression)\s*\(/.test(daemonSrc),
+    'C3b 切号不再等待外观迁移，不得复制其他账号的原生外观');
 
   const forceOnCancel = (daemonSrc.match(/forceReleaseAccountSwitchGate\('用户关闭弹窗/g) || []).length;
   ok(forceOnCancel >= 2, 'C4 ⭐ 取消弹窗的两条收尾路径都会释放陈旧闸门（用户可立刻重试）', forceOnCancel);

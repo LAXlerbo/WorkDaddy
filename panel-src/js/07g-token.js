@@ -35,7 +35,7 @@
           '<button type="button" class="wdt-ghost" id="wdt-none" data-wbs-i18n-skip>清空</button></div></div>' +
           '<div class="wdt-model-list" id="wdt-model-list"></div>' +
           '<div class="wdt-apply-row"><button type="button" class="wdt-primary" id="wdt-apply" data-wbs-i18n-skip>写入模型配置</button>' +
-          '<small>新增自定义模型配置（工具调用 / 图片输入 / 思考模式）默认开启，思考程度默认 high；取消勾选不会删除已配置模型；写入前将自动备份当前配置文件</small></div>' +
+          '<small>新增自定义模型配置（工具调用 / 图片输入）默认开启，思考模式锁定开启不可关闭，思考程度默认 high；取消勾选不会删除已配置模型；写入前将自动备份当前配置文件</small></div>' +
         '</section>' +
       '</div>';
       var keyInput = tokenPane.querySelector('#wdt-apikey');

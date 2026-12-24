@@ -71,8 +71,12 @@ async function waitFor(check,timeout=4000) {
   await waitFor(()=>row.querySelector('.wbs-detail-activity').textContent.includes('连续登录 3 天'));
   const tools = $('.wbs-account-tools');
   assert.equal(tools.open,false);
-  assert.equal(tools.querySelectorAll('button .wbs-tool-label').length,8);
-  assert.equal($('.wbs-acct-summary').querySelectorAll('button').length,0);
+  assert.equal(tools.querySelectorAll('button .wbs-tool-label').length,6);
+  assert.equal($('.wbs-acct-summary').querySelectorAll('button').length,2);
+  assert.equal($('.wbs-acct-summary [data-act="credit-summary"] .wbs-tool-label').textContent,'积分分布');
+  assert.equal($('.wbs-acct-summary [data-act="model-rate-limit-summary"] .wbs-tool-label').textContent,'模型限流');
+  assert.equal(tools.querySelector('[data-act="credit-summary"]'),null);
+  assert.equal(tools.querySelector('[data-act="model-rate-limit-summary"]'),null);
   assert.ok($('.wbs-panel > .wbs-brand .wd-mark'));
   assert.equal($('.wbs-title').textContent,'WorkDaddy');
   assert.equal($('.wd-page-title').textContent,'账号');

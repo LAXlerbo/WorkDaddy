@@ -530,7 +530,159 @@ module.exports = [
     // 上游 1.2.20（d34d4d1）原文：**无 themeId** ⇒ 选择器为 html[data-wbs-theme-id]（不带值），
     // 在所有主题下生效（这是补齐通用 dropdown 涂黑 reason-hit 触发区的通病）。
     desc: '工作空间列表的 reason-hit 是覆盖整行的透明提示触发区；通用 dropdown 背景和悬浮规则会将它涂黑并遮住名称。仅清除该触发区的底色、边框色和阴影，保留原生提示、点击、键盘及列表状态。',
-    css: 'html[data-wbs-theme-id] body[data-vscode-theme-name] .wb-popover.wb-dropdown.cr-workspace-picker-dropdown .wb-dropdown__item>.wb-dropdown__item-reason-hit{background:transparent !important;border-color:transparent !important;box-shadow:none !important;}',
+    css: 'html[data-wbs-theme="1"] body[data-vscode-theme-name] .wb-popover.wb-dropdown.cr-workspace-picker-dropdown .wb-dropdown__item>.wb-dropdown__item-reason-hit{background:transparent !important;border-color:transparent !important;box-shadow:none !important;}',
+  },
+  {
+    id: 'patch-109',
+    themeId: 'nebula',
+    desc: '表格滚动容器统一承载半透明底色，保留引用高亮和追问按钮交互态。',
+    css: `
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .cr-table-block {
+        --wd-table-glass: rgba(24,29,37,.34);
+        --wd-table-line: rgba(255,255,255,.16);
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .cr-table-block .cr-table-block__scroller {
+        background:var(--wd-table-glass) !important;
+        border-color:var(--wd-table-line);
+        backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .cr-table-block .cr-table-block__scroller :is(.cr-table-block__inner,table,thead,tbody,tr,th,td) {
+        background:transparent !important; border-color:var(--wd-table-line) !important;
+        backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .cr-table-block .cr-table-block__scroller .cr-table-block__inner thead th {
+        background:rgba(255,255,255,.08) !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .cr-table-block:is([data-message-quote-anchor-active="true"],:has([data-message-quote-anchor-active="true"])) {
+        --wd-table-glass:var(--cr-bg-brand-subtle); --wd-table-line:var(--cr-border-brand-subtle);
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] :is(.openui-follow-up-item,.colleague-chat-suggestions__item):not(:disabled) {
+        background:rgba(24,29,37,.36) !important; border-color:rgba(255,255,255,.18) !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] :is(.cr-code-like-box,.cr-tool-exp__content,.openui-follow-up-item,.colleague-chat-suggestions__item) {
+        backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] :is(.openui-follow-up-item,.colleague-chat-suggestions__item):not(:disabled):is(:hover,:focus-visible) {
+        background:rgba(24,29,37,.50) !important;
+      }
+    `,
+  },
+  {
+    id: 'patch-110',
+    themeId: 'nebula',
+    desc: '流畅和极速模式保留半透明底色，减少消息、工具栏与输入区的局部实时模糊。',
+    css: `html[data-wbs-theme-id="nebula"]:is([data-wbs-motion="lite"],[data-wbs-motion="turbo"]) body[data-vscode-theme-name] #root :is(
+      .workbuddy-topbar,.wb-scene-tabs,.quick-actions__list button,.conversation-list-tab-row:hover,
+      .wb-home-composer,.cr-input-container,[class*="chat-input"],[class*="userMessageBubble"],
+      .task-compact__content,.cb-message-queue.cb-expand,.cb-markdown table,.cb-markdown-pre-container,
+      .cb-markdown-pre-wrapper,.cb-markdown-pre__header,.cb-markdown pre,.user-message-editor,
+      .ask-user-question [class*="_questionAnswerDisplay_"]
+    ){backdrop-filter:none !important;-webkit-backdrop-filter:none !important;}`,
+  },
+  {
+    id: 'patch-111',
+    themeId: 'nebula',
+    desc: '移动端连接弹层沿用统一玻璃底色，去掉纯黑实心底和重边框。',
+    css: `
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .mobile-connect-popup-layer {
+        background:rgba(20,24,31,.86) !important;
+        border-color:rgba(255,255,255,.16) !important;
+        box-shadow:0 8px 32px rgba(0,0,0,.28) !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .mobile-connect-popup__switches {
+        border-color:rgba(255,255,255,.14) !important;
+      }
+    `,
+  },
+  {
+    id: 'patch-112',
+    themeId: 'nebula',
+    desc: '消息中心全屏面板改用半透明底色，透出底层壁纸并保持长文本可读性。',
+    css: `html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .notifications-panel {
+      background:rgba(20,24,31,.82) !important;
+      backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+    }`,
+  },
+  {
+    id: 'patch-113',
+    themeId: 'nebula',
+    desc: '弹窗、菜单与浮层统一玻璃参数：提高不透明度并增加适度实时模糊，保证亮色壁纸下文字可读；全屏消息中心与内容卡片不叠加模糊。',
+    css: `
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] :is(
+        .wb-popover,.wb-modal,.wb-drawer,.user-menu-popover,.mobile-connect-popup-layer,
+        .cr-popover,.cr-menu,.cr-add-menu__popover .cr-menu,.cr-context-usage-popover__surface,
+        .cr-connector-chip-popover,.wb-cascader-popover,.colleague-selector-popover,.task-list-popover,
+        .wb-tooltip,.cr-tooltip,.oneid-react-dialog,.t-dialog,.oneid-react-menu__popup,
+        ._popover_1a264_37,._popover_1ynl6_8,._popover_1jul8_12,._publishPopover_wn1dt_33,
+        ._wbMentionPanel_1ju0p_40,._dropdown_1rimk_36,._dropdownMenu_1ujke_139,
+        ._mode-selector-dropdown_1ri6s_82,._nav-menu-dropdown_1ri6s_352,._color-picker-popup_1ri6s_673
+      ){
+        background:var(--wd-glass-surface,rgba(20,24,31,.86)) !important;
+        border-color:rgba(255,255,255,.16) !important;
+        backdrop-filter:blur(14px) saturate(1.08) !important;
+        -webkit-backdrop-filter:blur(14px) saturate(1.08) !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] :is(
+        .connector-qr-modal,.network-check-modal,.self-check-modal,.keep-dialog-modal,
+        .share-task-dialog-container,.cb-add-marketplace-modal,.connector-token-config-modal,
+        .create-workspace-modal,.folder-picker-modal,.purchase-blocked-modal-card,
+        .wb-schedule-reminder-popup,.virtualization-approval-popup,.claw-sidebar-drawer,
+        .atm-detail-modal,.ec-share-modal,.ec-detail-modal,.expert-import-dialog-prompt,
+        .custom-menu-dialog,.cfp-folder-modal,.org-picker-view-dialog.oneid-react-dialog
+      ){
+        background:rgba(20,24,31,.86) !important;
+        border-color:rgba(255,255,255,.16) !important;
+        backdrop-filter:blur(14px) saturate(1.08) !important;
+        -webkit-backdrop-filter:blur(14px) saturate(1.08) !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .user-menu-popover .user-menu-section {
+        background:rgba(255,255,255,.035) !important;
+        border-color:rgba(255,255,255,.08) !important;
+      }
+      html[data-wbs-theme-id="nebula"]:is([data-wbs-motion="lite"],[data-wbs-motion="turbo"]) body[data-vscode-theme-name] :is(
+        .wb-popover,.wb-modal,.wb-drawer,.user-menu-popover,.mobile-connect-popup-layer,
+        .cr-popover,.cr-menu,.cr-add-menu__popover .cr-menu,.cr-context-usage-popover__surface,
+        .cr-connector-chip-popover,.wb-cascader-popover,.colleague-selector-popover,.task-list-popover,
+        .wb-tooltip,.cr-tooltip,.oneid-react-dialog,.t-dialog,.oneid-react-menu__popup,
+        .connector-qr-modal,.network-check-modal,.self-check-modal,.keep-dialog-modal,
+        .share-task-dialog-container,.cb-add-marketplace-modal,.connector-token-config-modal,
+        .create-workspace-modal,.folder-picker-modal,.purchase-blocked-modal-card,
+        .wb-schedule-reminder-popup,.virtualization-approval-popup,.claw-sidebar-drawer,
+        .atm-detail-modal,.ec-share-modal,.ec-detail-modal,.expert-import-dialog-prompt,
+        .custom-menu-dialog,.cfp-folder-modal,.org-picker-view-dialog.oneid-react-dialog
+      ){
+        backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+      }
+    `,
+  },
+  {
+    id: 'patch-114',
+    themeId: 'nebula',
+    desc: '产物文件卡、会话悬停卡与语音提示卡统一玻璃底色；悬停卡内层不再叠第二层实心底色。',
+    css: `
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .artifact-slot-panel__card {
+        background:rgba(24,29,37,.62) !important;
+        border-color:rgba(255,255,255,.14) !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .wb-tooltip:has(.task-hover-card) {
+        background:rgba(20,24,31,.86) !important;
+        border-color:rgba(255,255,255,.16) !important;
+        backdrop-filter:blur(14px) saturate(1.08) !important;
+        -webkit-backdrop-filter:blur(14px) saturate(1.08) !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .wb-tooltip .wb-tooltip__content .task-hover-card {
+        background:transparent !important;
+      }
+      html[data-wbs-theme-id="nebula"] body[data-vscode-theme-name] .mic-permission-hint {
+        background:rgba(20,24,31,.86) !important;
+        border-color:rgba(255,255,255,.16) !important;
+        backdrop-filter:blur(14px) saturate(1.08) !important;
+        -webkit-backdrop-filter:blur(14px) saturate(1.08) !important;
+      }
+      html[data-wbs-theme-id="nebula"]:is([data-wbs-motion="lite"],[data-wbs-motion="turbo"]) body[data-vscode-theme-name] :is(
+        .wb-tooltip:has(.task-hover-card),.mic-permission-hint
+      ){backdrop-filter:none !important;-webkit-backdrop-filter:none !important;}
+    `,
   },
   /* 原 patch-82（AI 端快捷短语弹层 z-index 抬升）已移入 inject.js 常驻样式：
      theme-patches 仅在非默认主题时注入，默认浅色主题下会失效；层级修复不依赖主题，随注入脚本常驻更可靠。 */

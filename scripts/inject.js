@@ -7,7 +7,7 @@
  *  2. 点击按钮弹出账号面板（白色主题）：面板右下角与按钮右下角重叠；面板打开时按钮隐藏，关闭后恢复
  *  3. 账号列表展示 昵称 / 手机（明文） / Token 过期时间（<7 天红字）；不展示 uid/uin/上次登录
  *  4. 每账号右侧为「发起会话」「切换」「删除」纯图标按钮；发起会话使用备份 token，不切换当前账号
- *  5. 面板底部「退出登录」（假退出：仅退回登录页，token 不过期，可随时切回）
+ *  5. 登录新账号：无感添加
  *  6. 每日签到由自动化任务管理，账号页只显示当天已确认的签到状态
  *  6. 备份由守护进程自动完成，面板不提供备份按钮
  *
@@ -1407,14 +1407,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // Theme settings. Wallpaper names and account images are not translated.
     '头像与机器人': 'Avatar & robot', '动效': 'Motion', '面板与动效': 'Panel & motion', '面板明暗': 'Panel appearance', '跟随客户端': 'Follow client', '浅色': 'Light', '深色': 'Dark', '自动': 'Auto', '仅调整 WorkDaddy 面板，不改变客户端主题。': 'Only the WorkDaddy panel changes, not the client theme.', '全部动效': 'Full motion', '流畅': 'Reduced', '极速': 'Static',
     '毛玻璃主题': 'Frosted theme', '内置壁纸': 'Built-in', '壁纸来源': 'Wallpaper source', '消息预览': 'Message preview',
+    '自定义图片': 'Custom', '视频壁纸': 'Video', '点击或拖入视频': 'Choose or drop a video', 'MP4 / WebM · 最大 128 MB': 'MP4 / WebM · Up to 128 MB',
+    '当前视频': 'Current video', '已保存的视频': 'Saved video', '更换': 'Replace', '移除视频': 'Remove video', '应用视频': 'Apply video',
+    '视频无法预览，请更换文件': 'Preview unavailable. Choose another file.', '视频加载中…': 'Loading video…',
+    '先预览，应用后静音循环播放。': 'Preview first. Plays muted on repeat once applied.', '应用后静音循环播放。': 'Plays muted on repeat.',
+    '切换到图片会保留视频。': 'Switching to an image keeps your video.', '当前使用图片壁纸。': 'Using an image.', '应用后替换已保存的视频。': 'Applying replaces your saved video.',
+    '视频壁纸已应用': 'Video applied', '已移除视频壁纸': 'Video removed', '再次点击确认移除视频': 'Click again to remove the video',
+    '仅支持 MP4 / WebM 视频': 'Only MP4 / WebM supported', '请选择不超过 128 MB 的非空视频': 'Choose a non-empty video up to 128 MB',
     '关闭后使用客户端原有外观，不影响头像和机器人。': 'Turn off to use the original appearance. Avatar and robot settings are independent.',
     '正在读取设置…': 'Reading settings…', '无法读取主题设置': 'Unable to read theme settings', '重新加载壁纸': 'Reload wallpapers',
     '点击或拖入图片，上传并应用': 'Choose or drop an image to apply it', '当前背景不在图库中': 'Current background not in library',
     '无法预览这张壁纸': 'Preview unavailable', '壁纸列表读取失败': 'Could not load wallpapers', '还没有自定义壁纸': 'No custom wallpapers yet',
-    '已恢复全部动效': 'Full motion restored', '已开启流畅模式：仅停装饰动画': 'Reduced motion: decorative animations are off',
+    '已恢复全部动效': 'Full motion restored', '已开启流畅模式：关闭装饰动画，减少局部模糊': 'Reduced motion: decorative animations off, less local blur',
     '已开启极速模式：页面内动画全部静止': 'Static mode: all page animations are paused',
     '保留装饰动画和加载提示。': 'Keep decorative animations and loading indicators.',
-    '关闭装饰动画，保留加载提示。': 'Stop decorative animations but keep loading indicators.',
+    '关闭装饰动画，减少局部模糊，保留加载提示。': 'Disable decorative animations and reduce local blur while keeping loading indicators.',
     '暂停页面动画，包括加载转圈。': 'Pause page animations, including loading spinners.',
     'WorkBuddy 跟随当前登录账号，WorkDaddy 使用内置机器人。': 'WorkBuddy uses your account photo. WorkDaddy uses the built-in robot.',
     '已保存，客户端尚未应用': 'Saved, not yet applied in the client', '保存失败，已恢复上次设置': 'Save failed. Previous settings restored.',
@@ -1569,7 +1576,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '电脑休眠': 'Computer sleep', '允许电脑休眠': 'Allow computer sleep', '持续禁止休眠': 'Keep awake', '所有会话结束允许休眠': 'Allow sleep when all sessions end', '系统默认，空闲后正常休眠': 'System default; sleep normally when idle', '保持唤醒，防黑屏锁屏': 'Stay awake to prevent screen lock', '任一会话运行中都保持唤醒': 'Stay awake while any session is running', '允许显示器休眠': 'Allow display sleep', '禁止休眠时，是否允许显示器单独黑屏': 'When sleep is blocked, allow the display to turn off',
     '发送错误诊断': 'Send error diagnostics', '推荐开启': 'Recommended', '由环境变量控制': 'Controlled by environment variable', '默认开启 · 设置读取失败': 'Enabled by default · failed to read setting', '保存中…': 'Saving…', '此开关控制脱敏错误诊断。匿名安装数和日活独立统计（随机安装标识、系统、架构、版本、客户端类型及出口国家），不受此开关影响。不包含账号、会话内容、Token 或 API Key。': 'This switch controls redacted error diagnostics. Anonymous installation and daily active counts are collected independently (random installation ID, system, architecture, version, client type, and network country). No accounts, session content, tokens, or API keys.', '查看错误诊断说明': 'View diagnostics details', '问题反馈': 'Report an issue', '会话监听日志': 'Session monitor log', '仅保存在当前页面内存': 'Stored only in this page memory',
     '权限免打扰': 'Permission quiet mode', '异常中断会话': 'Continue interrupted sessions', '决策弹窗': 'Decision prompts', '用弹窗提问': 'Ask with a dialog', '确认弹窗自动允许': 'Auto-allow confirmation dialogs', '自动同步所有会话': 'Auto-sync all sessions', '会话消息索引': 'Message index', 'md 快速查看': 'Quick md viewer', 'md 快速查看（插件内置）': 'Quick md viewer (built into plugin)', '默认开启。点对话里的 md 产物卡、或产物面板里的 md 条目，都不再等官方文档查看器冷启动（首开约 30 秒），改由插件内置渲染器在右侧面板秒开；关掉则完全走官方': 'On by default. Clicking an md artifact — either the card in the conversation or the entry in the artifacts panel — renders instantly in a right-side panel with the built-in viewer, instead of waiting for the official docs viewer to cold-start (~30 s). Turn off to always use the official one.', '用官方查看器打开': 'Open with official viewer', '复制正文': 'Copy source', '导出 HTML': 'Export HTML', '已复制 md 正文': 'md source copied', '复制失败，请手动选中': 'Copy failed — select manually', '正在读取…': 'Reading…', '文件太大，未渲染': 'File too large to render', '读不到文件': 'Cannot read file', '读取失败': 'Read failed', '导出失败': 'Export failed', '已导出 HTML': 'HTML exported', '此段数学公式请用官方查看器打开': 'Math in this block needs the official viewer', '此段 mermaid 图请用官方查看器打开': 'This mermaid block needs the official viewer', '行': 'lines', '渲染耗时': 'Rendered in', '已关闭 md 快速查看': 'Quick md viewer disabled', '已开启 md 快速查看': 'Quick md viewer enabled', 'md 快速查看器': 'md quick viewer', '拖动调整宽度': 'Drag to resize', '双击恢复默认宽度': 'Double-click to reset width', '复制': 'Copy', '已复制': 'Copied', '复制失败': 'Copy failed', '代码': 'CODE', '接管自动打开的 md': 'Adopt auto-opened md', '默认开启。任务跑完后官方自动打开 md 时，插件会立刻换成自己的面板（官方冷启动约 30 秒）。关掉则只拦手动点击': 'On by default. When WorkBuddy auto-opens an md after a task, the plugin swaps in its own panel right away (the official viewer cold-starts in ~30 s). Turn off to only intercept manual clicks.',
- '输入框下方实时显示 ≈ N tok/s，可拖动、双击复位': 'Live ≈ N tok/s under the input box; draggable, double-click to reset', '引用消息文本': 'Quote message text', '选择登录方式': 'Choose a login method', '假退出': 'Soft logout', '无感登录': 'Seamless login',
+ '输入框下方实时显示 ≈ N tok/s，可拖动、双击复位': 'Live ≈ N tok/s under the input box; draggable, double-click to reset', '引用消息文本': 'Quote message text', '登录新账号': 'Sign in to a new account', '无感添加': 'Add without switching',
     '未设置': 'Not set', '当前使用中': 'Currently active', '停止生成': 'Stop generating', '正常重启': 'Restart normally', '清空日志': 'Clear log', '开发者工具': 'Developer tools', '隐藏功能': 'Hidden feature', '卡死': 'Stuck', '任务': 'Task', '空间': 'Workspace', '全部': 'All', '今天': 'Today', '近 7 天': 'Last 7 days', '近 30 天': 'Last 30 days', '企业配额': 'Enterprise quota', '积分到期分布': 'Credit expiry distribution',
     '连接新服务…': 'Connecting to service…', '等待中': 'Waiting', '运行中': 'Running', '空闲': 'Idle', '已中断': 'Interrupted', '已停止': 'Stopped', '未确认': 'Unconfirmed', '等待确认': 'Waiting for confirmation', '等待新回复': 'Waiting for a new reply', '等待会话': 'Waiting for session', '等待允许': 'Waiting for approval', '整理中': 'Organizing', '恢复中': 'Restoring', '即将完成…': 'Finishing…', '已继续': 'Continued', '检测到会话异常中断，即将自动发送「': 'An interrupted session was detected. Sending “', '自动发送失败，请手动点击发送': 'Automatic send failed. Please click Send manually', '底层发送失败，请手动发送': 'Underlying send failed. Please send manually',
     '导入中…': 'Importing…', ' 个任务': ' task(s)', '导入任务': 'Import tasks', '导出任务': 'Export tasks', '请先勾选要导出的任务': 'Select tasks to export first', '选择 JSON 或 ZIP 任务文件': 'Choose a JSON or ZIP task file', '读取任务文件…': 'Reading task file…', '任务导出成功': 'Tasks exported', '导入失败': 'Import failed', '导出失败': 'Export failed', '可导入': 'Ready to import', '已存在，将跳过': 'Already exists; skipped', '不兼容，无法导入': 'Incompatible; cannot import', '导入后保持停用，可在任务列表中启用。相同 ID 的任务会跳过。': 'Imported tasks stay disabled until you enable them. Existing task IDs are skipped.', '任务文件不能超过 8 MiB': 'Task files must not exceed 8 MiB', '缺少必填参数': 'Required inputs are missing', '需要更新 WorkDaddy': 'Requires a newer WorkDaddy version', '不支持当前客户端或系统': 'Unsupported client or platform', '文件不是自动化任务 JSON': 'Not an automation task JSON file', '任务格式或能力不受支持': 'Unsupported task format or capabilities',
@@ -1626,7 +1633,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '已切换为「{name}」，开始领取积分…': 'Switched to “{name}”, claiming credits…', '已切换为「{name}」，正在同步已标记会话…': 'Switched to “{name}”, syncing marked sessions…', '已登录「{name}」': 'Logged in as “{name}”', '已发送「{text}」': 'Sent “{text}”', '「{name}」的备份': 'Backup of “{name}”', '「{name}」的本地备份，不可恢复': 'Local backup of “{name}”, cannot be restored', '「{name}」，请刷新 WorkBuddy 窗口': '“{name}”, please refresh the WorkBuddy window', '「{name}」，重启后生效': '“{name}”, effective after restart', '定位到第{n}条用户消息': 'Jump to user message {n}', '已关闭：{reason}': 'Disabled: {reason}', '已开启：{reason}': 'Enabled: {reason}', '已删除 {n} 项': 'Deleted {n} item(s)', '已复制 {n} 项': 'Copied {n} item(s)', '检测到会话异常中断，即将自动发送「{text}」': 'An interrupted session was detected. Sending “{text}”', '输入框非空，已放弃会话 {id} 的自动继续': 'Composer is not empty; skipped auto-continue for session {id}',
     // —— 第二批补齐（inject 剩余 + daemon 端会进入 UI/API 的文案）——
     '没有找到符合格式的账号，请先让 WorkBuddy 整理 JSON': 'No compatible accounts found. Ask WorkBuddy to format the JSON first.',
-    '免打扰': 'Quiet mode', 'WorkBuddy 即将退出并重新打开到登录页': 'WorkBuddy will exit and reopen to the login page', 'WorkBuddy 队列尚未准备完成': 'WorkBuddy queue is not ready yet', 'WorkBuddy 队列排序接口不可用': 'WorkBuddy queue sort API unavailable', 'WorkBuddy 队列立即发送接口不可用': 'WorkBuddy queue send-now API unavailable', '未找到 WorkBuddy 队列接口': 'WorkBuddy queue API not found',
+    '免打扰': 'Quiet mode', 'WorkBuddy 队列尚未准备完成': 'WorkBuddy queue is not ready yet', 'WorkBuddy 队列排序接口不可用': 'WorkBuddy queue sort API unavailable', 'WorkBuddy 队列立即发送接口不可用': 'WorkBuddy queue send-now API unavailable', '未找到 WorkBuddy 队列接口': 'WorkBuddy queue API not found',
     '一个基于': 'A ', '个备选': 'standby', '备选': 'standby', '个失败': ' failed', '个已不存在': ' no longer exist', '项失败': ' failed', '已选': ' selected', '例如 deepseek-v4-flash': 'e.g. deepseek-v4-flash', '例如我的 DeepSeek': 'e.g. my DeepSeek', '加载失败': 'Load failed', '发起授权失败:': 'Authorization failed:', '开启': 'Enable', '关闭': 'Close', '失败': 'Failed', '用户消息': 'User message',
     'OLED 纯黑': 'OLED Pure Black', '未发现 CDP 端口（WorkBuddy 需以 --remote-debugging-port 启动）': 'No CDP port found (start WorkBuddy with --remote-debugging-port)', '本地 API 未授权': 'Local API unauthorized', '仅支持 http(s) 链接': 'Only http(s) links are supported', '图片不能超过 10MB': 'Image must not exceed 10MB', '图片必须是 PNG/JPEG/WebP base64': 'Image must be PNG/JPEG/WebP base64', '遥测开关值必须是布尔值': 'Telemetry switch must be a boolean', 'blur 必须是数字': 'Blur must be a number', 'opacity 必须是数字': 'Opacity must be a number', '查询返回空结果': 'Query returned empty results',
     '正在解包新应用…': 'Unpacking new app…', '挂载 dmg 失败:': 'Failed to mount dmg:', '缺少解包后的新应用': 'Unpacked new app missing', '解包应用失败': 'Failed to unpack app', '缺少 apply-update.sh': 'apply-update.sh missing', '（仓库暂无 Release）': ' (no Releases in the repository yet)', 'auth/state 响应缺少 state': 'auth/state response is missing state',
@@ -1794,10 +1801,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'WorkBuddy 需要决策时可能改用文本询问': 'WorkBuddy may fall back to text prompts when a decision is needed',
     '已关闭：WorkBuddy 需要决策时可能改用文本询问': 'Disabled: WorkBuddy falls back to text prompts when a decision is needed',
     '已应用壁纸「': 'Wallpaper applied: “', '已删除当前壁纸（背景保留不变）': 'Current wallpaper deleted (background unchanged)', '删除壁纸': 'Delete wallpaper', '再次点击确认删除本地壁纸': 'Click again to confirm deleting the local wallpaper',
-    '已在系统浏览器打开授权页，扫码确认后会自动切换到新账号...': 'Authorization page opened in your system browser; after scanning, it will switch to the new account automatically...',
+    '请在浏览器扫码授权，完成后账号将加入列表': 'Scan the code in your browser to add the account.',
     '授权成功，但未获取到新账号 UID，请关闭后重试': 'Authorization succeeded, but the new account UID was not obtained; please close and retry',
-    '授权成功，正在切换到「': 'Authorization successful; switching to “', '已登录并切换到「': 'Logged in and switching to “',
-    '账号已授权，但自动切换失败：': 'Account authorized, but auto-switch failed:',
+    '账号已加入列表，未切换当前账号': 'Account added. Your current account has not changed.',
+    '无法打开授权页，请检查默认浏览器后重试': 'Could not open the authorization page. Check your default browser and try again.',
+    '登录超时，请重新发起': 'Login timed out. Please try again.',
+    '网络暂时失败，正在重试…': 'Network error. Retrying…',
     '上传壁纸失败': 'Wallpaper upload failed', '已添加并应用自定义壁纸': 'Custom wallpaper added and applied',
     '开启「外写文件免确认」？': 'Enable “write outside sandbox without confirmation”?',
     '开启后，npm、git、curl、python3 等命令可直接在本机执行，不再经过沙箱或逐次确认。': 'When enabled, commands like npm, git, curl, and python3 run directly on this machine without sandbox or per-command confirmation.',
@@ -1846,15 +1855,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '删除后会话将从列表中移除，该账号下的本地消息文件将被永久删除，此操作不可恢复。': 'The sessions are removed from the list and their local message files are permanently deleted; this cannot be undone.',
     '删除后会话将从列表中移除，本账号的会话及同步到其他账号的同源会话（本地消息文件）都将被永久删除，此操作不可恢复。': 'The sessions are removed from the list. These sessions and their synced counterparts in other accounts (local message files) are permanently deleted; this cannot be undone.',
     '含其他账号副本 {n} 个': ' including {n} other-account copies',
-    '以「不让当前账号登录身份过期」的方式切到登录页，可以登录新账号，也可以切回已登录账号': 'Goes to the login page without letting the current account expire; log in a new account or switch back to an existing one.',
-    '不退出 WorkBuddy，在浏览器完成授权后新账号自动加入列表': 'Keeps WorkBuddy running; after authorizing in the browser, the new account is added to the list automatically.',
-    // —— 登录方式悬停提示（优劣对比，鼠标悬停/键盘聚焦任一方式时显示）——
-    '把鼠标移到任一方式上，可查看它的优缺点': 'Hover either method to see its pros and cons.',
-    '优点': 'Pros', '缺点': 'Cons',
-    '无须浏览器授权，旧账号登录身份不过期，之后能随时切回': 'No browser authorization needed; the old account stays signed in and can be switched back to anytime.',
-    '要关掉并重开 WorkBuddy，当前会话与正在跑的任务会中断': 'Closes and reopens WorkBuddy, interrupting the current session and any running task.',
-    '不用退出或重开应用，授权成功后新账号自动加入列表并切换': 'WorkBuddy keeps running; once authorized, the new account is added to the list and switched to automatically.',
-    '必须在浏览器扫码完成授权，依赖官方接口与网络可用': 'Requires scanning a code in the browser to authorize; depends on the official API and network being available.',
+    '在浏览器扫码授权，只添加账号，不切换当前账号': 'Scan in your browser to add an account without switching.',
+    '需要客户端原生登录时，请从客户端头像菜单进入账号切换；该方式会撤销当前会话，且不会自动同步会话': 'To use the client native sign-in, open the account switcher from the profile menu; it revokes the current session and does not sync conversations automatically.',
     '正在发起授权…': 'Starting authorization…', '再想想': 'Not now',
     // ===== 云端残留（会话删除只删本机，其它设备看的是云端那份）=====
     '云端残留': 'Cloud leftovers',
@@ -6993,8 +6995,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<button class="wbs-acct-eye" type="button" title="隐藏敏感信息" aria-label="隐藏敏感信息">' + EYE_SVG + '</button>' +
         '<span class="wbs-acct-stat-divider"></span>' +
         '<div class="wbs-acct-stat"><span>总积分</span><strong id="wbs-acct-total">-</strong></div>' +
-        '<button class="wbs-acct-eye" type="button" data-act="credit-summary" title="汇总" aria-label="积分汇总" aria-expanded="false">' + CREDIT_SUMMARY_ICON + '</button>' +
-        '<button class="wbs-acct-eye" type="button" data-act="model-rate-limit-summary" title="模型限流" aria-label="模型限流" aria-expanded="false">' + MODEL_RATE_LIMIT_ICON + '</button>' +
+        '<button class="wbs-acct-eye wbs-acct-summary-tool" type="button" data-act="credit-summary" title="积分分布" aria-label="积分分布" aria-expanded="false">' + CREDIT_SUMMARY_ICON + '<span class="wbs-tool-label">积分分布</span></button>' +
+        '<button class="wbs-acct-eye wbs-acct-summary-tool" type="button" data-act="model-rate-limit-summary" title="模型限流" aria-label="模型限流" aria-expanded="false">' + MODEL_RATE_LIMIT_ICON + '<span class="wbs-tool-label">模型限流</span></button>' +
         '</div>' +
         '<div class="wbs-acct-actions">' +
         '<button class="wbs-acct-io wbs-acct-icon" type="button" data-act="usage-board" title="用量看板（统一版：按账号/模型/日期统计 token 与积分）" aria-label="用量看板">' + USAGE_BOARD_ICON + '</button>' +
@@ -7080,8 +7082,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var toolRow = accountsPane.querySelector('.wbs-acct-actions');
       toolRow.parentNode.appendChild(accountTools);
       accountTools.appendChild(toolRow);
-      var toolNames = { 'credit-summary': '积分分布', 'model-rate-limit-summary': '模型限流',
-        'usage-board': '用量看板', 'thinking-perf': '模型效率', 'export': '导出账号',
+      var toolNames = { 'usage-board': '用量看板', 'thinking-perf': '模型效率', 'export': '导出账号',
         'import': '导入账号', 'account-more': '账号排序', 'ops': '上下文体检' };
       Object.keys(toolNames).forEach(function (action) {
         var control = accountsPane.querySelector('[data-act="' + action + '"]');
@@ -14361,6 +14362,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (!open && panel.__memoryLeave) panel.__memoryLeave();
       if (!open && dashboard) dashboard.preferences.close(false);
       if (!open) {
+        closeLoginModal(panel.querySelector('#wbs-login-modal'));
         closeTaskLayers();
         if (sessionsPane && sessionsPane.dataset.built) showSessModal(false, false);
         closeModelOverlays(); resetAppearanceDelete();
@@ -14535,7 +14537,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     listen(window, 'workdaddy:panel-open', panelOpenBridge);
     registerDisposer(function () { try { window.removeEventListener('workdaddy:panel-open', panelOpenBridge); } catch (_) {} });
 
-    // 登录新账号：弹窗二选一 —— 方法一 假退出当前账号 / 方法二 无感登录
+    // 无感添加：只添加账号，不切换、不重启。
+    registerDisposer(function () {
+      closeLoginModal(panel && panel.querySelector('#wbs-login-modal'));
+    });
     if (logoutBtn) logoutBtn.addEventListener('click', function () {
       if (this.disabled) return;
       openLoginChoice();
@@ -14557,100 +14562,25 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       mask.id = 'wbs-login-modal';
       mask.innerHTML =
         '<div class="wbs-login-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-login-modal-title">' +
-        '<div class="wbs-login-modal-title" id="wbs-login-modal-title">选择登录方式</div>' +
-        '<div class="wbs-login-body" id="wbs-login-body" role="radiogroup" aria-label="登录方式">' +
-        '<label class="wbs-login-option selected" data-way="logout" aria-describedby="wbs-login-tip-logout">' +
-        '<input type="radio" name="wbs-login-way" value="logout" checked>' +
-        '<span class="wbs-login-option-copy"><span class="wbs-login-option-title">假退出</span>' +
-        '<span class="wbs-login-option-desc">以「不让当前账号登录身份过期」的方式切到登录页，可以登录新账号，也可以切回已登录账号</span></span>' +
-        '</label>' +
-        '<label class="wbs-login-option" data-way="seamless" aria-describedby="wbs-login-tip-seamless">' +
-        '<input type="radio" name="wbs-login-way" value="seamless">' +
-        '<span class="wbs-login-option-copy"><span class="wbs-login-option-title">无感登录</span>' +
-        '<span class="wbs-login-option-desc">不退出 WorkBuddy，在浏览器完成授权后新账号自动加入列表</span></span>' +
-        '</label>' +
+        '<div class="wbs-login-modal-title" id="wbs-login-modal-title">登录新账号</div>' +
+        '<div class="wbs-login-body" id="wbs-login-body">' +
+        '<div class="wbs-login-option selected" data-way="seamless">' +
+        '<span class="wbs-login-option-copy"><span class="wbs-login-option-title">无感添加</span>' +
+        '<span class="wbs-login-option-desc">在浏览器扫码授权，只添加账号，不切换当前账号</span></span>' +
         '</div>' +
-        // 悬停提示：鼠标移到（或键盘聚焦到）任一登录方式上，就在这块固定高度的槽位里显示该方式的优缺点。
-        // 槽位高度写死、卡片绝对定位淡入 —— 既不撑高弹窗（避免遮罩居中溢出被面板裁剪），也不会让选项在悬停时位移。
+        '</div>' +
         '<div class="wbs-login-tip" id="wbs-login-tip">' +
-        '<div class="wbs-login-tip-hint">把鼠标移到任一方式上，可查看它的优缺点</div>' +
-        '<div class="wbs-login-tip-card" id="wbs-login-tip-logout" data-tip-for="logout" role="tooltip" aria-hidden="true">' +
-        '<div class="wbs-login-tip-row"><span class="wbs-login-tip-tag pro">优点</span>' +
-        '<span class="wbs-login-tip-text">无须浏览器授权，旧账号登录身份不过期，之后能随时切回</span></div>' +
-        '<div class="wbs-login-tip-row"><span class="wbs-login-tip-tag con">缺点</span>' +
-        '<span class="wbs-login-tip-text">要关掉并重开 WorkBuddy，当前会话与正在跑的任务会中断</span></div>' +
-        '</div>' +
-        '<div class="wbs-login-tip-card" id="wbs-login-tip-seamless" data-tip-for="seamless" role="tooltip" aria-hidden="true">' +
-        '<div class="wbs-login-tip-row"><span class="wbs-login-tip-tag pro">优点</span>' +
-        '<span class="wbs-login-tip-text">不用退出或重开应用，授权成功后新账号自动加入列表并切换</span></div>' +
-        '<div class="wbs-login-tip-row"><span class="wbs-login-tip-tag con">缺点</span>' +
-        '<span class="wbs-login-tip-text">必须在浏览器扫码完成授权，依赖官方接口与网络可用</span></div>' +
-        '</div>' +
+        '<div class="wbs-login-tip-hint">需要客户端原生登录时，请从客户端头像菜单进入账号切换；该方式会撤销当前会话，且不会自动同步会话</div>' +
         '</div>' +
         '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" id="wbs-login-cancel">取消</button>' +
         '<button class="wbs-modal-btn wbs-modal-ok" type="button" id="wbs-login-confirm">确定</button></div>' +
         '</div>';
       (panel || root).appendChild(mask);
-      var body = mask.querySelector('#wbs-login-body');
       mask.querySelector('#wbs-login-cancel').addEventListener('click', function () { closeLoginModal(mask); });
       mask.addEventListener('click', function (ev) { if (ev.target === mask) closeLoginModal(mask); });
-
-      var options = mask.querySelectorAll('.wbs-login-option');
-      var syncSelected = function () {
-        for (var i = 0; i < options.length; i++) {
-          var input = options[i].querySelector('input');
-          options[i].classList.toggle('selected', !!(input && input.checked));
-        }
-      };
-      for (var oi = 0; oi < options.length; oi++) {
-        options[oi].querySelector('input').addEventListener('change', syncSelected);
-        options[oi].addEventListener('click', function () { syncSelected(); });
-      }
-
-      // 优缺点提示：hover / 键盘聚焦切换槽位内的卡片，移出选项组即回到初始提示语。
-      var tipSlot = mask.querySelector('#wbs-login-tip');
-      var tipCards = tipSlot ? tipSlot.querySelectorAll('.wbs-login-tip-card') : [];
-      var tipHint = tipSlot ? tipSlot.querySelector('.wbs-login-tip-hint') : null;
-      var showTip = function (way) {
-        if (tipHint) tipHint.classList.toggle('is-off', !!way);
-        for (var ti = 0; ti < tipCards.length; ti++) {
-          var on = !!way && tipCards[ti].getAttribute('data-tip-for') === way;
-          tipCards[ti].classList.toggle('is-on', on);
-          tipCards[ti].setAttribute('aria-hidden', on ? 'false' : 'true');
-        }
-      };
-      for (var pi = 0; pi < options.length; pi++) {
-        (function (opt) {
-          var way = opt.getAttribute('data-way');
-          opt.addEventListener('mouseenter', function () { showTip(way); });
-          opt.addEventListener('focusin', function () { showTip(way); });
-        })(options[pi]);
-      }
-      body.addEventListener('mouseleave', function () { showTip(null); });
-      body.addEventListener('focusout', function (ev) {
-        if (!ev.relatedTarget || !body.contains(ev.relatedTarget)) showTip(null);
-      });
-
       mask.querySelector('#wbs-login-confirm').addEventListener('click', function () {
-        var confirmBtn = this;
-        var selected = body.querySelector('input[name="wbs-login-way"]:checked');
-        if (!selected || confirmBtn.disabled) return;
-        if (selected.value === 'seamless') {
-          startSeamlessLogin(mask, body);
-          return;
-        }
-        confirmBtn.disabled = true;
-        confirmBtn.textContent = '处理中…';
-        api('/api/logout', { method: 'POST' })
-          .then(function () {
-            closeLoginModal(mask);
-            toast('WorkBuddy 即将退出并重新打开到登录页', false, root);
-          })
-          .catch(function (e) {
-            confirmBtn.disabled = false;
-            confirmBtn.textContent = '确定';
-            toast('退出失败: ' + (e.message || e), true, root);
-          });
+        if (this.disabled) return;
+        startSeamlessLogin(mask, mask.querySelector('#wbs-login-body'));
       });
     }
 
@@ -14676,18 +14606,24 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       api('/api/oauth/start', { method: 'POST' })
         .then(function (r) {
           if (cancelled) return;
-          // 自动在系统浏览器打开授权页；失败不阻断
-          api('/api/open-url', {
+          var expires = Date.now() + (Number(r.expiresIn) || 300) * 1000;
+          return api('/api/open-url', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ url: r.verificationUri }),
-          }).catch(function () {});
-          var el = statusEl();
-          if (el) {
-            el.textContent = '已在系统浏览器打开授权页，扫码确认后会自动切换到新账号...';
-          }
-          var poll = function () {
+          }).then(function () {
             if (cancelled) return;
+            statusEl().textContent = '请在浏览器扫码授权，完成后账号将加入列表';
+            pollTimer = setTimeout(poll, 1500);
+          }, function () {
+            if (!cancelled) statusEl().textContent = '无法打开授权页，请检查默认浏览器后重试';
+          });
+          function poll() {
+            if (cancelled) return;
+            if (Date.now() >= expires) {
+              statusEl().textContent = '登录超时，请重新发起';
+              return;
+            }
             api('/api/oauth/poll?loginId=' + encodeURIComponent(r.loginId))
               .then(function (p) {
                 if (cancelled) return;
@@ -14699,43 +14635,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
                     if (missingUidEl) missingUidEl.textContent = '授权成功，但未获取到新账号 UID，请关闭后重试';
                     return;
                   }
-                  var switchingEl = statusEl();
-                  if (switchingEl) switchingEl.textContent = '授权成功，正在切换到「' + (p.result.nickname || uid) + '」…';
-                  api('/api/switch', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ uid: uid, reload: true, currentConversationId: acSwitchConversationId() }),
-                  })
-                    .then(function (switched) {
-                      if (cancelled) return;
-                      closeLoginModal(mask);
-                      toast(
-                        switched && switched.reloaded
-                          ? '已登录并切换到「' + (switched.nickname || uid) + '」'
-                          : '已登录「' + (switched.nickname || uid) + '」，请刷新 WorkBuddy 窗口',
-                        false,
-                        root
-                      );
-                      setBuildTimeout(refresh, 1500);
-                    })
-                    .catch(function (e) {
-                      if (cancelled) return;
-                      var switchErrEl = statusEl();
-                      if (switchErrEl) switchErrEl.textContent = '账号已授权，但自动切换失败：' + (e.message || e) + '。可关闭后在列表中手动切换。';
-                    });
+                  closeLoginModal(mask);
+                  toast('账号已加入列表，未切换当前账号', false, root);
+                  refresh();
                 } else {
                   var errEl = statusEl();
                   if (errEl) errEl.textContent = p.error || '登录失败，请关闭后重试';
                 }
-              })
-              .catch(function (e) {
+              }, function () {
                 if (cancelled) return;
                 var errEl = statusEl();
                 if (errEl) errEl.textContent = '网络暂时失败，正在重试…';
                 pollTimer = setTimeout(poll, 1500);
               });
-          };
-          pollTimer = setTimeout(poll, 1500);
+          }
         })
         .catch(function (e) {
           if (cancelled) return;
@@ -15290,20 +15203,26 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<div class="wd-look-hint" role="status" id="wd-look-read">正在读取设置…</div>' +
         '<button type="button" class="wd-look-retry" id="wd-look-sync" hidden>重新读取</button>' +
         '<div class="wbs-theme-managed" id="wbs-wallpaper-card" style="display:none">' +
-        '<div class="wd-look-editor"><figure><div class="wd-look-scene"><img alt="" hidden><span>壁纸加载中…</span><b hidden>消息预览</b></div>' +
+        '<div class="wd-look-editor"><figure><div class="wd-look-scene"><img alt="" hidden><video muted loop playsinline disablepictureinpicture hidden></video><span>壁纸加载中…</span><b hidden>消息预览</b>' +
+        '<button type="button" id="wbs-video-play" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2L14 8 4 14Z"/></svg></button></div>' +
         '<figcaption data-wbs-i18n-skip></figcaption></figure><div>' + appearanceRange('mask','背景蒙版') + appearanceRange('bg-blur','背景毛玻璃') + '</div></div>' +
         appearanceSwitch('wbs-text-shadow','消息文字阴影','增强壁纸上的消息文字辨识度') +
         '<div class="wd-look-hint" id="wd-look-feedback" role="status"></div><button class="wd-look-retry" id="wd-look-fix" type="button" hidden>重新读取</button>' +
         '<div class="wd-look-sources" role="group" aria-label="壁纸来源"><button type="button" data-src="official" aria-pressed="true">内置壁纸</button>' +
-        '<button type="button" data-src="custom" aria-pressed="false">自定义壁纸</button></div>' +
+        '<button type="button" data-src="custom" aria-pressed="false">自定义图片</button>' +
+        '<button type="button" data-src="video" aria-pressed="false">视频壁纸</button></div>' +
         '<div class="wd-look-hint" role="status" id="wd-look-operation"></div>' +
         '<div data-src-panel="official"><div class="wbs-wallpapers" id="wbs-wallpapers"></div></div>' +
         '<div data-src-panel="custom" hidden><button type="button" id="wbs-bg-upload">点击或拖入图片，上传并应用<small>PNG / JPG / WebP</small></button>' +
         '<input type="file" id="wbs-theme-file" accept="image/png,image/jpeg,image/webp" hidden><div class="wbs-wallpapers" id="wbs-custom-wallpapers"></div></div>' +
-        '<div class="wd-look-video"><button type="button" id="wbs-video-upload">上传视频壁纸<small>MP4 / WebM，最大 128MB</small></button>' +
-        '<button type="button" id="wbs-video-remove" hidden>移除视频壁纸</button>' +
-        '<input type="file" id="wbs-video-file" accept="video/mp4,video/webm" hidden>' +
-        '<small id="wbs-video-status" role="status"></small></div>' +
+        '<div data-src-panel="video" class="wd-look-video" hidden>' +
+        '<button type="button" id="wbs-video-upload"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg>' +
+        '<span><strong>点击或拖入视频</strong><small id="wbs-video-status" role="status">MP4 / WebM · 最大 128 MB</small></span><span class="wd-video-change" hidden>更换</span></button>' +
+        '<input type="file" id="wbs-video-file" accept="video/mp4,video/webm,.mp4,.webm" hidden>' +
+        '<div class="wd-video-actions"><small id="wd-video-note">先预览，应用后静音循环播放。</small>' +
+        '<button type="button" id="wbs-video-remove" title="移除视频" hidden>移除视频</button>' +
+        '<button type="button" id="wbs-video-cancel" hidden>取消</button>' +
+        '<button type="button" id="wbs-video-apply" hidden>应用视频</button></div></div>' +
         '<button class="wd-look-retry" type="button" id="wd-look-reload" hidden>重新加载壁纸</button></div></section>';
     }
     // A miniature of the account panel. The split sample shows both palettes,
@@ -15325,7 +15244,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return '<span class="wd-panel-sample" aria-hidden="true">' + (mode === 'auto' ? scene('light') + scene('dark') : scene(mode)) + '</span>';
     }
     function appearanceModes() {
-      var modes = [['off','全部动效','保留装饰动画和加载提示。'],['lite','流畅','关闭装饰动画，保留加载提示。'],['turbo','极速','暂停页面动画，包括加载转圈。']];
+      var modes = [['off','全部动效','保留装饰动画和加载提示。'],['lite','流畅','关闭装饰动画，减少局部模糊，保留加载提示。'],['turbo','极速','暂停页面动画，包括加载转圈。']];
       return '<section data-look-view="motion" id="wbs-motion-card" hidden>' +
         '<div class="wd-look-setting"><h3 id="wd-panel-title">面板明暗</h3><small id="wd-panel-scope">仅调整 WorkDaddy 面板，不改变客户端主题。</small>' +
         '<div class="wd-look-modes wd-panel-picks" role="radiogroup" aria-labelledby="wd-panel-title" aria-describedby="wd-panel-scope">' +
@@ -15410,7 +15329,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             var applied = applyPerfMode(input.value);
             showMotionHint(applied);
             toast(applied === 'off' ? '已恢复全部动效'
-              : applied === 'lite' ? '已开启流畅模式：仅停装饰动画'
+              : applied === 'lite' ? '已开启流畅模式：关闭装饰动画，减少局部模糊'
               : '已开启极速模式：页面内动画全部静止', false, root);
           });
         });
@@ -15534,8 +15453,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var scene = find('.wd-look-scene'), shadow = find('#wbs-text-shadow');
       var feedback = find('#wd-look-feedback'), retry = find('#wd-look-fix');
       function paint() {
-        scene.style.setProperty('--look-dim', String(Number(find('#wbs-mask-range').value) / 100));
-        scene.style.setProperty('--look-blur', (Number(find('#wbs-bg-blur-range').value) * 0.32).toFixed(1) + 'px');
+        scene.style.setProperty('--look-dim', (Number(find('#wbs-mask-range').value) * 0.006).toFixed(3));
+        scene.style.setProperty('--look-blur', (Number(find('#wbs-bg-blur-range').value) * 0.12).toFixed(1) + 'px');
         scene.classList.toggle('shadow', shadow.checked);
       }
       editor.updateLock = function () {
@@ -15543,8 +15462,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         toggle.disabled = editor.locked || editor.busy || saving || pending;
         card.inert = editor.locked;
         card.setAttribute('aria-busy', String(editor.busy || saving));
-        card.querySelectorAll('[data-wp], [data-del], #wbs-bg-upload, #wbs-video-upload, #wbs-video-remove').forEach(function (b) {
-          b.disabled = editor.busy || saving || pending || editor.loading;
+        card.querySelectorAll('[data-wp], [data-del], #wbs-bg-upload, .wd-look-video button, [data-src]').forEach(function (b) {
+          b.disabled = editor.busy || saving || pending || editor.loading || (b.id === 'wbs-video-apply' && !editor.videoReady);
         });
         settings.forEach(function (s) { s.input.disabled = !s.ready || editor.busy; });
       };
@@ -15635,8 +15554,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           item.button.setAttribute('aria-label', text);
           if (item.name === selected) caption.textContent = text;
         });
+        if (showingVideo()) caption.textContent = videoActive && !draft ? panelText('当前 · 视频壁纸','Current · Video') : panelText('视频预览 · 未应用','Video preview · Not applied');
+        labelPlayback();
       };
       function display(item) {
+        if (showingVideo()) return;
         var ready = !!(item && item.url && !item.error);
         if (ready) preview.src = item.url; else preview.removeAttribute('src');
         preview.hidden = !ready;
@@ -15668,17 +15590,19 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           }).catch(fail);
       }
       function chooseSource(next) {
+        if (next !== source && !editor.busy) operation.textContent = '';
         resetAppearanceDelete(); source = next;
+        if (next !== 'video') draft = null;
         themePane.querySelectorAll('[data-src-panel]').forEach(function (el) { el.hidden = el.dataset.srcPanel !== next; });
         themePane.querySelectorAll('.wd-look-sources button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.src === next)); });
         items.forEach(function (item) { if (item.group === next || item.name === selected) fetchImage(item); });
+        refreshPreview();
       }
       function select(name) {
         selected = name;
         var current = items.find(function (item) { return item.name === selected; });
-        items.forEach(function (item) { item.button.setAttribute('aria-pressed', String(item === current)); });
-        display(current); editor.label();
-        chooseSource(!picked && current ? current.group : source);
+        items.forEach(function (item) { item.button.setAttribute('aria-pressed', String(!videoActive && item === current)); });
+        chooseSource(picked ? source : videoActive ? 'video' : current ? current.group : 'official');
       }
       function render(list, group) {
         var grid = grids[group];
@@ -15702,10 +15626,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (!d || !d.ok || !Array.isArray(d.wallpapers) || !Array.isArray(d.customWallpapers)) throw new Error('壁纸列表读取失败');
           release(); items = [];
           render(d.wallpapers,'official'); render(d.customWallpapers,'custom');
+          savedVideo = d.savedVideo || d.currentVideo || '';
+          videoActive = !!d.currentVideo;
           loaded = true; select(d.currentWallpaper || '');
-          var vStatus = find('#wbs-video-status'), vRemove = find('#wbs-video-remove');
-          if (vStatus) vStatus.textContent = d.currentVideo ? '当前使用视频壁纸：' + d.currentVideo : '';
-          if (vRemove) vRemove.hidden = !d.currentVideo;
           editor.updateLock();
           if (themePane.classList.contains('active') && !panel.classList.contains('wbs-quick')) lockPanelHeight();
         }).catch(function () {
@@ -15729,6 +15652,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var body = { id: themeSelectValue() }; body[custom ? 'custom' : 'wallpaper'] = name;
         return api('/api/theme-bg', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (d) {
           if (!d || !d.ok) throw new Error((d && d.error) || '切换壁纸失败');
+          videoActive = false;
           select(name);
           operation.textContent = d.applied === false ? '已保存，客户端尚未应用' : '壁纸已应用';
         });
@@ -15768,28 +15692,137 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       upload.addEventListener('drop', function (e) { e.preventDefault(); upload.classList.remove('drag'); addImage(e.dataTransfer && e.dataTransfer.files[0]); });
       var videoUpload = find('#wbs-video-upload'), videoRemove = find('#wbs-video-remove');
       var videoFile = find('#wbs-video-file'), videoStatus = find('#wbs-video-status');
-      function uploadVideo(f) {
-        if (!f || !alive) return;
-        if (!/\.(mp4|webm)$/i.test(f.name) && !/^video\/(mp4|webm)$/i.test(f.type)) {
-          toast('仅支持 MP4 / WebM 视频', true, root); return;
+      var video = stage.querySelector('video'), play = find('#wbs-video-play');
+      var applyVideo = find('#wbs-video-apply'), cancel = find('#wbs-video-cancel');
+      var savedVideo = '', videoActive = false, draft = null, clip = null, ownUrl = '', request = null;
+      video.muted = true;
+      function showingVideo() { return !!(draft || videoActive || (source === 'video' && savedVideo)); }
+      function labelPlayback() {
+        play.title = video.paused ? panelText('播放预览','Play preview') : panelText('暂停预览','Pause preview');
+        play.setAttribute('aria-label', play.title);
+        play.querySelector('path').setAttribute('d', video.paused ? 'M4 2L14 8 4 14Z' : 'M4 2h3v12H4zM9 2h3v12H9z');
+      }
+      function clearClip() {
+        if (request) request.abort();
+        request = null; clip = null; editor.videoReady = false;
+        if (video.hasAttribute('src')) { video.pause(); video.removeAttribute('src'); video.load(); }
+        if (ownUrl) URL.revokeObjectURL(ownUrl);
+        ownUrl = ''; video.hidden = play.hidden = true;
+      }
+      function unavailable() {
+        if (!clip) return;
+        clearClip(); editor.updateLock();
+        stage.querySelector('b').hidden = true;
+        stage.querySelector('span').hidden = false;
+        stage.querySelector('span').textContent = '视频无法预览，请更换文件';
+      }
+      var wallView = editor.card.closest('[data-look-view]');
+      function previewVisible() {
+        return !document.hidden && panel.classList.contains('show') && !panel.classList.contains('wbs-quick') &&
+          themePane.classList.contains('active') && !wallView.hidden && editor.card.style.display !== 'none';
+      }
+      function previewClip() {
+        if (!previewVisible()) { clearClip(); return; }
+        var next = draft || savedVideo;
+        if (next === clip) return;
+        clearClip(); clip = next;
+        preview.hidden = stage.querySelector('b').hidden = true;
+        stage.querySelector('span').hidden = false;
+        stage.querySelector('span').textContent = '视频加载中…';
+        var active = videoActive && document.querySelector('#wbs-video-wallpaper video');
+        if (draft) video.src = ownUrl = URL.createObjectURL(draft);
+        else if (active && active.src) video.src = active.src;
+        else {
+          var controller = request = new AbortController();
+          api('/api/theme-video?id=' + encodeURIComponent(themeSelectValue()), { responseType: 'blob', signal: controller.signal }).then(function (d) {
+            if (request === controller && alive) video.src = ownUrl = URL.createObjectURL(d.content);
+          }).catch(function () { if (request === controller) unavailable(); });
         }
-        run(function () {
-          videoStatus.textContent = '正在上传视频…';
-          return api('/api/theme-video/upload?id=' + encodeURIComponent(themeSelectValue()), {
-            method: 'POST', headers: { 'content-type': f.type || 'video/mp4' }, body: f,
-          }).then(function (d) {
-            videoStatus.textContent = d.mounted ? '视频壁纸已应用' : '视频已保存，客户端尚未挂载';
-            return editor.load(true);
-          });
-        });
+      }
+      function refreshPreview() {
+        var filled = !!(draft || savedVideo);
+        videoUpload.classList.toggle('filled', filled);
+        videoUpload.querySelector('.wd-video-change').hidden = !filled;
+        var titleEl = videoUpload.querySelector('strong');
+        titleEl.toggleAttribute('data-wbs-i18n-skip', !!draft);
+        titleEl.textContent = draft ? draft.name : videoActive ? '当前视频' : savedVideo ? '已保存的视频' : '点击或拖入视频';
+        videoStatus.textContent = draft ? (draft.size / 1048576).toFixed(1) + ' MB' : savedVideo ? savedVideo.split('.').pop().toUpperCase() + ' · ' + panelText('静音循环','Muted loop') : 'MP4 / WebM · 最大 128 MB';
+        find('#wd-video-note').textContent = draft ? savedVideo ? '应用后替换已保存的视频。' : '应用后静音循环播放。' : videoActive ? '切换到图片会保留视频。' : savedVideo ? '当前使用图片壁纸。' : '先预览，应用后静音循环播放。';
+        videoRemove.hidden = !savedVideo || !!draft;
+        cancel.hidden = !draft;
+        applyVideo.hidden = !draft && (!savedVideo || videoActive);
+        if (showingVideo()) previewClip();
+        else { clearClip(); display(items.find(function (item) { return item.name === selected; })); }
+        editor.label(); editor.updateLock();
+      }
+      video.addEventListener('loadeddata', function () {
+        if (!clip || !video.videoWidth) { unavailable(); return; }
+        video.hidden = play.hidden = stage.querySelector('b').hidden = false;
+        stage.querySelector('span').hidden = true;
+        editor.videoReady = true; editor.updateLock();
+        if (draft && video.getClientRects().length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) video.play().catch(labelPlayback);
+      });
+      video.addEventListener('error', unavailable);
+      video.addEventListener('play', labelPlayback);
+      video.addEventListener('pause', labelPlayback);
+      play.addEventListener('click', function () { if (video.paused) video.play().catch(unavailable); else video.pause(); });
+      var wasVisible = previewVisible();
+      function syncPreviewVisibility() {
+        var visible = previewVisible();
+        if (!alive || visible === wasVisible) return;
+        wasVisible = visible;
+        if (!showingVideo()) return;
+        if (visible) refreshPreview();
+        else { clearClip(); editor.updateLock(); }
+      }
+      var visibilityObserver = new MutationObserver(syncPreviewVisibility);
+      [panel, themePane, wallView, editor.card].forEach(function (node) {
+        visibilityObserver.observe(node, { attributes: true, attributeFilter: ['class','hidden','style'] });
+      });
+      var observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting && !video.paused) video.pause();
+      }) : null;
+      if (observer) observer.observe(video);
+      document.addEventListener('visibilitychange', syncPreviewVisibility);
+      registerDisposer(function () {
+        if (observer) observer.disconnect();
+        visibilityObserver.disconnect();
+        document.removeEventListener('visibilitychange', syncPreviewVisibility); clearClip(); draft = null;
+      });
+      function pickVideo(f) {
+        if (!f || !alive || videoUpload.disabled || source !== 'video') return;
+        if (!/\.(mp4|webm)$/i.test(f.name) && !/^video\/(mp4|webm)$/i.test(f.type)) { toast('仅支持 MP4 / WebM 视频', true, root); return; }
+        if (!f.size || f.size > 128 * 1048576) { toast('请选择不超过 128 MB 的非空视频', true, root); return; }
+        resetAppearanceDelete(); operation.textContent = ''; draft = f; refreshPreview();
       }
       videoUpload.addEventListener('click', function () { videoFile.click(); });
-      videoFile.addEventListener('change', function () { uploadVideo(videoFile.files[0]); videoFile.value = ''; });
+      videoFile.addEventListener('change', function () { pickVideo(videoFile.files[0]); videoFile.value = ''; });
+      videoUpload.addEventListener('dragover', function (e) { e.preventDefault(); if (!videoUpload.disabled) videoUpload.classList.add('drag'); });
+      videoUpload.addEventListener('dragleave', function () { videoUpload.classList.remove('drag'); });
+      videoUpload.addEventListener('drop', function (e) { e.preventDefault(); videoUpload.classList.remove('drag'); pickVideo(e.dataTransfer && e.dataTransfer.files[0]); });
+      cancel.addEventListener('click', function () { draft = null; operation.textContent = ''; refreshPreview(); videoUpload.focus(); });
+      applyVideo.addEventListener('click', function () {
+        if (!editor.videoReady) return;
+        run(function () {
+          var opts = { method: 'POST' };
+          if (draft) { opts.body = draft; opts.headers = { 'content-type': draft.type || 'application/octet-stream' }; }
+          return api('/api/theme-video' + (draft ? '/upload' : '') + '?id=' + encodeURIComponent(themeSelectValue()), opts).then(function (d) {
+            if (!alive) return;
+            savedVideo = d.video; videoActive = true; draft = null; picked = false;
+            if (editor.videoReady) { clip = savedVideo; video.pause(); }
+            select(selected);
+            operation.textContent = d.mounted ? '视频壁纸已应用' : '已保存，客户端尚未应用';
+          });
+        });
+      });
       videoRemove.addEventListener('click', function () {
+        if (!confirmAppearanceDelete(videoRemove, '再次点击确认移除视频')) return;
         run(function () {
           return api('/api/theme-video?id=' + encodeURIComponent(themeSelectValue()), { method: 'DELETE' }).then(function (d) {
-            videoStatus.textContent = d.removed ? '已移除视频壁纸' : '没有视频壁纸';
-            return editor.load(true);
+            if (!alive) return;
+            savedVideo = ''; videoActive = false; picked = false;
+            select(selected);
+            operation.textContent = d.applied === false ? '已保存，客户端尚未应用' : '已移除视频壁纸';
           });
         });
       });
@@ -16424,7 +16457,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           '<button type="button" class="wdt-ghost" id="wdt-none" data-wbs-i18n-skip>清空</button></div></div>' +
           '<div class="wdt-model-list" id="wdt-model-list"></div>' +
           '<div class="wdt-apply-row"><button type="button" class="wdt-primary" id="wdt-apply" data-wbs-i18n-skip>写入模型配置</button>' +
-          '<small>新增自定义模型配置（工具调用 / 图片输入 / 思考模式）默认开启，思考程度默认 high；取消勾选不会删除已配置模型；写入前将自动备份当前配置文件</small></div>' +
+          '<small>新增自定义模型配置（工具调用 / 图片输入）默认开启，思考模式锁定开启不可关闭，思考程度默认 high；取消勾选不会删除已配置模型；写入前将自动备份当前配置文件</small></div>' +
         '</section>' +
       '</div>';
       var keyInput = tokenPane.querySelector('#wdt-apikey');
@@ -24210,7 +24243,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.sq-tooltip-wrapper .sq-popover__locate-btn,.sq-tooltip-wrapper .sq-image-preview__locate-fab{display:none!important}',
     '.sq-tooltip-wrapper .sq-popover__row--selection{align-items:flex-start}',
     '.sq-tooltip-wrapper .sq-popover__preview{display:block;max-height:min(44vh,220px);overflow-x:hidden;overflow-y:auto;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap;text-overflow:clip;scrollbar-width:thin}',
-    'html.cb-dark .sq-tooltip-wrapper{background:var(--wb-bg-popover,#202126)!important;border-color:color-mix(in srgb,var(--wb-border-subtle,#ececec) 65%,transparent)!important;color:var(--wb-color-text-primary,#f2f3f5)}',
+    'html[data-wbs-theme="1"].cb-dark .sq-tooltip-wrapper{background:var(--wb-bg-popover,#202126)!important;border-color:color-mix(in srgb,var(--wb-border-subtle,#ececec) 65%,transparent)!important;color:var(--wb-color-text-primary,#f2f3f5)}',
     '.slate-selection-quote-sceneTag._hasCloseIcon:hover [class*="iconContainer"],.slate-selection-quote-sceneTag__readOnly._hasCloseIcon:hover [class*="iconContainer"]{visibility:hidden!important}',
     '.wbs-selection-quote-btn{position:fixed;z-index:1000;display:none;align-items:center;justify-content:center;min-width:64px;height:30px;box-sizing:border-box;padding:0 10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.18));border-radius:8px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);box-shadow:0 7px 18px rgba(20,24,32,.2);cursor:pointer;outline:none;font:inherit;font-size:12px;line-height:1;white-space:nowrap;transition:background .15s,border-color .15s,box-shadow .15s;color-scheme:light}',
     '.wbs-selection-quote-btn:hover,.wbs-selection-quote-btn:focus-visible{background:color-mix(in srgb,var(--wb-bg-hover,#f3f3f3) 86%,transparent);border-color:var(--wb-border-default,#d5d5d5);box-shadow:0 8px 20px rgba(20,24,32,.2),inset 0 1px 0 rgba(255,255,255,.35)}',
@@ -25476,6 +25509,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel .wbs-account-tools[open]{flex:1 0 100%}.wbs-panel .wbs-account-tools[open] .wbs-acct-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--wbx-s5) * 6)),1fr));gap:var(--wbx-s1);margin:var(--wbx-s1) 0}',
     '@container accounts (min-width:501px){.wbs-panel .wbs-acct-toolbar:has(.wbs-account-tools[open]){display:grid;grid-template-columns:1fr}.wbs-panel .wbs-acct-toolbar:has(.wbs-account-tools[open]) .wbs-acct-summary{grid-area:1/1;justify-self:start;align-self:start;z-index:1;max-width:70%;min-height:var(--wbx-btn-h)}.wbs-panel .wbs-account-tools[open]{grid-area:1/1;width:100%}}',
     '.wbs-panel .wbs-acct-actions button:is(.wbs-acct-io,.wbs-acct-eye){width:100%;height:auto;min-height:32px;padding:var(--wbx-s1) var(--wbx-s2);justify-content:flex-start;gap:var(--wbx-s2);color:var(--wbx-text-secondary);font:500 var(--wbx-fs-meta)/1.4 var(--wbx-font-body)}.wbs-panel .wbs-acct-actions button .wbs-tool-label{white-space:normal;text-align:left}',
+    '.wbs-panel .wbs-acct-summary .wbs-acct-summary-tool{width:auto;height:auto;min-height:var(--wbx-btn-h);padding:0 var(--wbx-s2);gap:var(--wbx-s1);white-space:nowrap;color:var(--wbx-text-secondary);font:500 var(--wbx-fs-meta)/1.4 var(--wbx-font-body)}',
     '.wbs-panel .wbs-acct-list{display:flex;flex-direction:column;padding:0;overscroll-behavior:contain}.wbs-panel .wbs-acct-list .wbs-card{flex:none;margin:0;padding:var(--wbx-s3) var(--account-pad);border-radius:0;border:0;border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline);box-shadow:none;background:var(--wbx-surface)}',
     '.wbs-panel .wbs-acct-list .wbs-card:hover{background:var(--wbx-surface-subtle)}.wbs-panel :not(.wbs-fixed-order):is([data-pane="account"]) .wbs-card.cur,.wbs-panel.wbs-quick .wbs-acct-list .wbs-card.cur{order:-1}',
     '.wbs-panel .wbs-acct-list .wbs-info{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,32%) var(--account-action);grid-template-areas:"identity balance action" "detail detail detail";align-items:center;column-gap:var(--wbx-s3)}',
@@ -25780,6 +25814,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel.wbs-primary-nav:not(.wbs-quick) [data-pane="account"] .wbs-acct-toolbar{order:2;background:transparent;padding:var(--wbx-s3) var(--wd-pad);border:0;min-height:18px;box-sizing:content-box}',
     '.wbs-primary-nav .wbs-acct-toolbar.wd-filtering .wbs-acct-summary{display:none}.wbs-primary-nav .wd-match-count,.wbs-primary-nav .wbs-acct-summary .wbs-acct-stat span{font:400 var(--wd-meta)/1.5 var(--wbx-font-body);color:var(--wd-sub)}',
     '.wbs-primary-nav .wbs-acct-summary .wbs-acct-stat strong{font-size:var(--wbx-fs-tab);color:var(--wbx-text);font-weight:600}.wbs-primary-nav .wbs-acct-summary .wbs-acct-stat-divider{height:var(--wbx-s3);background:var(--wd-line)}',
+    '.wbs-primary-nav .wbs-acct-summary .wbs-acct-summary-tool{color:var(--wd-sub);font:400 var(--wd-meta)/1.5 var(--wbx-font-body)}.wbs-primary-nav .wbs-acct-summary .wbs-acct-summary-tool svg{width:15px;height:15px;flex:none}',
     '.wbs-primary-nav:not(.wbs-quick) .wd-feed{order:3;flex:1 1 auto;min-height:96px;overflow:auto;overscroll-behavior:contain;padding:0 var(--wd-pad);scroll-padding-block:var(--wd-gap)}',
     '.wbs-primary-nav:not(.wbs-quick) .wd-no-results:not([hidden]){display:flex;align-items:center;justify-content:center;gap:var(--wd-gap);padding:var(--wd-pad)}',
     '.wbs-panel.wbs-primary-nav:not(.wbs-quick) [data-pane="account"] .wbs-day-summary:not([hidden]){',
@@ -26088,7 +26123,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wd-look-row>label:first-child{flex:1;min-width:0;cursor:pointer}',
     '.wd-look-editor{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:center;gap:var(--wbx-s4);padding-top:var(--wbx-s4)}',
     '.wd-look-scene{position:relative;isolation:isolate;display:grid;place-items:center;aspect-ratio:16/9;overflow:hidden;border-radius:var(--wbx-r-card);background:var(--wbx-surface-sunken);color:var(--wd-sub);text-align:center}',
-    '.wd-look-scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(var(--look-blur,0)) brightness(calc(1 - var(--look-dim,0)));transform:scale(1.14);z-index:-1}',
+    '.wd-look-scene :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(var(--look-blur,0)) brightness(calc(1 - var(--look-dim,0)));transform:scale(1.14);z-index:-1}',
     '.wd-look-scene b{color:white;font:500 var(--wbx-fs-tab)/1.5 var(--wbx-font-body);padding:var(--wbx-s1) var(--wbx-s2);background:rgb(0 0 0 / 55%);border-radius:var(--wbx-r-control)}',
     '.wd-look-scene.shadow b{text-shadow:0 1px 3px black,0 0 1px black}',
     '.wbs-panel [data-look-view] figcaption{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center}',
@@ -26128,11 +26163,25 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel [data-look-view] :is([data-del],.wbs-avatar-delete):is(:hover,.armed){color:var(--wbx-danger);border-color:currentColor}',
     '.wbs-panel #wbs-bg-upload{display:block;padding:var(--wbx-s3);width:100%;border:1px dashed var(--wbx-border-control);background:var(--wbx-surface-subtle);color:var(--wd-ink);border-radius:var(--wbx-r-control);font:500 var(--wbx-fs-tab)/1.4 var(--wbx-font-body);cursor:pointer}',
     '.wbs-panel #wbs-bg-upload:is(:hover,.drag){background:var(--wd-wash);border-color:var(--wd-ink)}',
-    '.wd-look-video{display:flex;flex-wrap:wrap;align-items:center;gap:var(--wbx-s2);margin-top:var(--wbx-s3)}',
-    '.wd-look-video button{height:30px;padding:0 12px;border:1px solid var(--wbx-border-control);border-radius:var(--wbx-r-control);background:var(--wbx-surface-subtle);color:var(--wd-ink);font:500 var(--wbx-fs-tab)/1.3 var(--wbx-font-body);cursor:pointer}',
-    '.wd-look-video button:hover{background:var(--wd-wash);border-color:var(--wd-ink)}',
-    '.wd-look-video button small{margin-left:6px;color:var(--wbx-text-secondary,#59656c);font-weight:400}',
-    '.wd-look-video small{flex:1;min-width:120px;color:var(--wbx-text-secondary,#59656c);font:400 var(--wbx-fs-meta,11px)/1.4 var(--wbx-font-body)}',
+    '.wbs-panel #wbs-video-play:not([hidden]){position:absolute;bottom:var(--wbx-s2);right:var(--wbx-s2);display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:50%;background:rgb(0 0 0 / 60%);color:white;padding:0;cursor:pointer}',
+    '.wbs-panel #wbs-video-upload{width:100%;display:flex;align-items:center;justify-content:center;gap:var(--wbx-s3);padding:var(--wbx-s4);font:500 var(--wbx-fs-tab)/1.5 var(--wbx-font-body);color:var(--wd-ink);border:1px dashed var(--wbx-border-control);border-radius:var(--wbx-r-card);background:var(--wbx-surface-subtle);cursor:pointer;text-align:left}',
+    '.wbs-panel #wbs-video-upload>*{pointer-events:none}',
+    '.wbs-panel #wbs-video-upload svg{flex:none}',
+    '.wbs-panel #wbs-video-upload strong{font-weight:550;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.wbs-panel #wbs-video-upload>span{min-width:0}',
+    '.wbs-panel #wbs-video-upload.filled{border-style:solid;padding:var(--wbx-s3)}',
+    '.wbs-panel #wbs-video-upload.filled>span:first-of-type{flex:1;color:var(--wbx-text)}',
+    '.wbs-panel #wbs-video-upload:is(:hover,.drag){background:var(--wd-wash);border-color:var(--wd-ink)}',
+    '.wd-video-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--wbx-s2);margin-top:var(--wbx-s2)}',
+    '.wbs-panel .wd-video-actions small{margin:0;flex:1 1 8em}',
+    '.wbs-panel .wd-video-actions button{min-height:32px;padding:var(--wbx-s1) var(--wbx-s3);border-radius:var(--wbx-r-control);border:1px solid var(--wbx-border-control);font:500 var(--wbx-fs-tab)/1.4 var(--wbx-font-body);background:var(--wbx-surface);color:var(--wbx-text);cursor:pointer}',
+    '.wbs-panel #wbs-video-apply{color:var(--wbx-on-accent);background:var(--wd-ink);border-color:transparent}',
+    '.wbs-panel #wbs-video-remove{border-color:transparent;color:var(--wd-sub)}',
+    '.wbs-panel #wbs-video-remove:is(:hover,.armed){color:var(--wbx-danger);border-color:currentColor}',
+    '.wbs-panel .wd-look-video button:disabled{opacity:.6}',
+    '.wbs-panel .wd-look-video button:not(:disabled):hover{box-shadow:0 1px 3px var(--wd-line)}',
+    '.wbs-panel .wd-look-sources [data-src]:hover{color:var(--wd-ink)}',
+    '.wbs-panel .wd-look-editor figure{min-width:0}',
     '.wbs-panel [data-look-view] .wbs-avatar-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:var(--wbx-s2);margin:var(--wbx-s4) 0;padding-bottom:var(--wbx-s4);border-bottom:1px solid var(--wd-line)}',
     '.wbs-panel [data-look-view] .wbs-avatar-option{color:var(--wd-sub);font:500 var(--wd-meta)/1.4 var(--wbx-font-body);gap:var(--wbx-s2)}',
     '.wbs-panel [data-look-view] .wbs-avatar-option img,.wbs-panel [data-look-view] .wbs-avatar-add{width:54px;height:54px;background:var(--wbx-surface-subtle);border-color:var(--wbx-border-control);border-radius:50%;color:var(--wd-sub);justify-self:center}',

@@ -203,7 +203,7 @@ function main() {
   {
     ok(code.includes('重新启动客户端并恢复'),
       'B14 状态页给出一键恢复按钮（用户可见文案）');
-    ok(/fetch\("\/api\/client\/relaunch",\s*\{\s*method:\s*"POST"\s*\}\)/.test(code),
+    ok(code.includes('window.confirm(') && code.includes('fetch("/api/client/relaunch",{method:"POST",headers:{"X-WD-Confirm-Restart"'),
       'B15 按钮确实 POST 到恢复路由（不是只画了个按钮）');
     ok(/needRelaunch = clientDebugState\.needsDebugRelaunch/.test(code),
       'B16 状态页按标记条件渲染（未命中时不显示告警块）');

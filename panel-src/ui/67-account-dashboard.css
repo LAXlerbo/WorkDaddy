@@ -57,6 +57,7 @@
 .wbs-panel.wbs-primary-nav:not(.wbs-quick) [data-pane="account"] .wbs-acct-toolbar{order:2;background:transparent;padding:var(--wbx-s3) var(--wd-pad);border:0;min-height:18px;box-sizing:content-box}
 .wbs-primary-nav .wbs-acct-toolbar.wd-filtering .wbs-acct-summary{display:none}.wbs-primary-nav .wd-match-count,.wbs-primary-nav .wbs-acct-summary .wbs-acct-stat span{font:400 var(--wd-meta)/1.5 var(--wbx-font-body);color:var(--wd-sub)}
 .wbs-primary-nav .wbs-acct-summary .wbs-acct-stat strong{font-size:var(--wbx-fs-tab);color:var(--wbx-text);font-weight:600}.wbs-primary-nav .wbs-acct-summary .wbs-acct-stat-divider{height:var(--wbx-s3);background:var(--wd-line)}
+.wbs-primary-nav .wbs-acct-summary .wbs-acct-summary-tool{color:var(--wd-sub);font:400 var(--wd-meta)/1.5 var(--wbx-font-body)}.wbs-primary-nav .wbs-acct-summary .wbs-acct-summary-tool svg{width:15px;height:15px;flex:none}
 .wbs-primary-nav:not(.wbs-quick) .wd-feed{order:3;flex:1 1 auto;min-height:96px;overflow:auto;overscroll-behavior:contain;padding:0 var(--wd-pad);scroll-padding-block:var(--wd-gap)}
 .wbs-primary-nav:not(.wbs-quick) .wd-no-results:not([hidden]){display:flex;align-items:center;justify-content:center;gap:var(--wd-gap);padding:var(--wd-pad)}
 /* Align the overview and preferences with the account rows. */

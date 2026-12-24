@@ -107,6 +107,14 @@ w.fetch = async (url, opts = {}) => {
   }
   if (route.startsWith('/wallpapers/')) return {ok:true,blob:async()=>route};
   if (route === '/api/wallpapers') { if (badGallery) throw new Error('Offline'); data = gallery; }
+  if (route === '/api/theme-video/upload') {
+    assert.ok(opts.body instanceof w.File);
+    data = {ok:true,video:'background.webm',mounted:true};
+  }
+  if (route === '/api/theme-video') {
+    if (!opts.method) return {ok:true,blob:async()=>route,headers:{get:()=>null}};
+    data = opts.method === 'DELETE' ? {ok:true,removed:true,applied:true} : {ok:true,video:'background.webm',mounted:true};
+  }
   if (route === '/api/theme-bg') {
     const body = JSON.parse(opts.body); themeWrites.push(body);
     if (badApply) throw new Error('Offline');
@@ -244,7 +252,8 @@ async function waitFor(check) {
   assert.equal($('.wd-look-scene img').src,'blob:/wallpapers/custom-demo.webp');
   const slide=(el,n)=>{el.value=String(n);el.dispatchEvent(new w.Event('input',{bubbles:true}));};
   slide(mask,35); slide(mask,45); slide(blur,25);
-  assert.equal($('.wd-look-scene').style.getPropertyValue('--look-blur'),'8.0px');
+  assert.equal($('.wd-look-scene').style.getPropertyValue('--look-blur'),'3.0px');
+  assert.equal(Number($('.wd-look-scene').style.getPropertyValue('--look-dim')),Number($('#wbs-mask-range').value)*0.006);
   assert.equal($('#wbs-mask-val').textContent,'45%'); assert.ok(takeover.disabled);
   await waitFor(()=>looks.blur===0.25 && !takeover.disabled);
   assert.equal(looks.opacity,0.45); assert.equal(themeWrites.length,2);
@@ -265,6 +274,44 @@ async function waitFor(check) {
   assert.ok(!calls.includes('/api/custom-wallpapers')); $('[data-del]').click();
   await waitFor(()=>!takeover.disabled && !$('[data-del]')); assert.equal(revoked.length,13);
   assert.equal($('.wd-look-scene img').src,'blob:/wallpapers/wallpaper-01.webp');
+  const movie = $('.wd-look-scene video'), applyMovie = $('#wbs-video-apply');
+  const videoTab = $('[data-src="video"]'), uploader = $('#wbs-video-upload');
+  movie.pause = movie.load = () => {};
+  Object.defineProperty(movie,'videoWidth',{value:640});
+  const dropMovie = () => uploader.dispatchEvent(Object.assign(new w.Event('drop'), {dataTransfer:{files:[new w.File(['sample'],'sample.webm',{type:'video/webm'})]}}));
+  assert.ok(uploader.closest('[data-src-panel]').hidden);
+  videoTab.click(); dropMovie();
+  assert.ok(applyMovie.disabled && !calls.includes('/api/theme-video/upload'));
+  movie.dispatchEvent(new w.Event('error')); assert.ok(applyMovie.disabled);
+  $('#wbs-video-cancel').click(); assert.ok(movie.hidden && !$('.wd-look-scene img').hidden);
+  dropMovie(); movie.dispatchEvent(new w.Event('loadeddata'));
+  assert.ok(!movie.hidden && !applyMovie.disabled && !calls.includes('/api/theme-video/upload'));
+  const beforeClose = revoked.length;
+  panel.classList.remove('show');
+  await waitFor(()=>movie.hidden && !movie.hasAttribute('src'));
+  assert.equal(revoked.length,beforeClose+1);
+  assert.ok(applyMovie.disabled);
+  panel.classList.add('show');
+  await waitFor(()=>movie.hasAttribute('src'));
+  movie.dispatchEvent(new w.Event('loadeddata'));
+  assert.equal(uploader.querySelector('strong').textContent,'sample.webm');
+  look('motion'); await waitFor(()=>!movie.hasAttribute('src'));
+  look('wall'); await waitFor(()=>movie.hasAttribute('src'));
+  movie.dispatchEvent(new w.Event('loadeddata'));
+  assert.ok(!applyMovie.disabled && !calls.includes('/api/theme-video/upload'));
+  applyMovie.click(); await waitFor(()=>!takeover.disabled && !$('#wbs-video-remove').hidden);
+  assert.equal(calls.filter(x=>x==='/api/theme-video/upload').length,1);
+  assert.ok(!$('[data-wp][aria-pressed="true"]'));
+  $('[data-src="official"]').click(); assert.ok(!movie.hidden);
+  $('#wbs-wallpapers [data-wp]').click(); await waitFor(()=>!takeover.disabled && movie.hidden);
+  videoTab.click(); await waitFor(()=>movie.hasAttribute('src'));
+  movie.dispatchEvent(new w.Event('loadeddata')); applyMovie.click();
+  await waitFor(()=>!takeover.disabled && applyMovie.hidden);
+  assert.equal(calls.filter(x=>x==='/api/theme-video/upload').length,1);
+  $('#wbs-video-remove').click(); assert.ok($('#wbs-video-remove').classList.contains('armed'));
+  $('#wbs-video-remove').click(); await waitFor(()=>!takeover.disabled && movie.hidden);
+  assert.ok(!$('.wd-look-scene img').hidden && $('#wbs-video-remove').hidden);
+  console.log('PASS: wallpaper video preview, cancel, apply, image fallback, reuse and confirmed removal');
   takeover.click(); await waitFor(()=>!takeover.disabled && !prefs.themeTakeoverEnabled);
   assert.equal($('#wbs-wallpaper-card').style.display,'none'); look('identity');
   assert.equal($('[data-look-view]:not([hidden])').dataset.lookView,'identity');

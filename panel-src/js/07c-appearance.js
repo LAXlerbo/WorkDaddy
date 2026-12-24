@@ -36,20 +36,26 @@
         '<div class="wd-look-hint" role="status" id="wd-look-read">正在读取设置…</div>' +
         '<button type="button" class="wd-look-retry" id="wd-look-sync" hidden>重新读取</button>' +
         '<div class="wbs-theme-managed" id="wbs-wallpaper-card" style="display:none">' +
-        '<div class="wd-look-editor"><figure><div class="wd-look-scene"><img alt="" hidden><span>壁纸加载中…</span><b hidden>消息预览</b></div>' +
+        '<div class="wd-look-editor"><figure><div class="wd-look-scene"><img alt="" hidden><video muted loop playsinline disablepictureinpicture hidden></video><span>壁纸加载中…</span><b hidden>消息预览</b>' +
+        '<button type="button" id="wbs-video-play" hidden><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2L14 8 4 14Z"/></svg></button></div>' +
         '<figcaption data-wbs-i18n-skip></figcaption></figure><div>' + appearanceRange('mask','背景蒙版') + appearanceRange('bg-blur','背景毛玻璃') + '</div></div>' +
         appearanceSwitch('wbs-text-shadow','消息文字阴影','增强壁纸上的消息文字辨识度') +
         '<div class="wd-look-hint" id="wd-look-feedback" role="status"></div><button class="wd-look-retry" id="wd-look-fix" type="button" hidden>重新读取</button>' +
         '<div class="wd-look-sources" role="group" aria-label="壁纸来源"><button type="button" data-src="official" aria-pressed="true">内置壁纸</button>' +
-        '<button type="button" data-src="custom" aria-pressed="false">自定义壁纸</button></div>' +
+        '<button type="button" data-src="custom" aria-pressed="false">自定义图片</button>' +
+        '<button type="button" data-src="video" aria-pressed="false">视频壁纸</button></div>' +
         '<div class="wd-look-hint" role="status" id="wd-look-operation"></div>' +
         '<div data-src-panel="official"><div class="wbs-wallpapers" id="wbs-wallpapers"></div></div>' +
         '<div data-src-panel="custom" hidden><button type="button" id="wbs-bg-upload">点击或拖入图片，上传并应用<small>PNG / JPG / WebP</small></button>' +
         '<input type="file" id="wbs-theme-file" accept="image/png,image/jpeg,image/webp" hidden><div class="wbs-wallpapers" id="wbs-custom-wallpapers"></div></div>' +
-        '<div class="wd-look-video"><button type="button" id="wbs-video-upload">上传视频壁纸<small>MP4 / WebM，最大 128MB</small></button>' +
-        '<button type="button" id="wbs-video-remove" hidden>移除视频壁纸</button>' +
-        '<input type="file" id="wbs-video-file" accept="video/mp4,video/webm" hidden>' +
-        '<small id="wbs-video-status" role="status"></small></div>' +
+        '<div data-src-panel="video" class="wd-look-video" hidden>' +
+        '<button type="button" id="wbs-video-upload"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3Z"/></svg>' +
+        '<span><strong>点击或拖入视频</strong><small id="wbs-video-status" role="status">MP4 / WebM · 最大 128 MB</small></span><span class="wd-video-change" hidden>更换</span></button>' +
+        '<input type="file" id="wbs-video-file" accept="video/mp4,video/webm,.mp4,.webm" hidden>' +
+        '<div class="wd-video-actions"><small id="wd-video-note">先预览，应用后静音循环播放。</small>' +
+        '<button type="button" id="wbs-video-remove" title="移除视频" hidden>移除视频</button>' +
+        '<button type="button" id="wbs-video-cancel" hidden>取消</button>' +
+        '<button type="button" id="wbs-video-apply" hidden>应用视频</button></div></div>' +
         '<button class="wd-look-retry" type="button" id="wd-look-reload" hidden>重新加载壁纸</button></div></section>';
     }
     // A miniature of the account panel. The split sample shows both palettes,
@@ -71,7 +77,7 @@
       return '<span class="wd-panel-sample" aria-hidden="true">' + (mode === 'auto' ? scene('light') + scene('dark') : scene(mode)) + '</span>';
     }
     function appearanceModes() {
-      var modes = [['off','全部动效','保留装饰动画和加载提示。'],['lite','流畅','关闭装饰动画，保留加载提示。'],['turbo','极速','暂停页面动画，包括加载转圈。']];
+      var modes = [['off','全部动效','保留装饰动画和加载提示。'],['lite','流畅','关闭装饰动画，减少局部模糊，保留加载提示。'],['turbo','极速','暂停页面动画，包括加载转圈。']];
       return '<section data-look-view="motion" id="wbs-motion-card" hidden>' +
         '<div class="wd-look-setting"><h3 id="wd-panel-title">面板明暗</h3><small id="wd-panel-scope">仅调整 WorkDaddy 面板，不改变客户端主题。</small>' +
         '<div class="wd-look-modes wd-panel-picks" role="radiogroup" aria-labelledby="wd-panel-title" aria-describedby="wd-panel-scope">' +
@@ -156,7 +162,7 @@
             var applied = applyPerfMode(input.value);
             showMotionHint(applied);
             toast(applied === 'off' ? '已恢复全部动效'
-              : applied === 'lite' ? '已开启流畅模式：仅停装饰动画'
+              : applied === 'lite' ? '已开启流畅模式：关闭装饰动画，减少局部模糊'
               : '已开启极速模式：页面内动画全部静止', false, root);
           });
         });
@@ -280,8 +286,8 @@
       var scene = find('.wd-look-scene'), shadow = find('#wbs-text-shadow');
       var feedback = find('#wd-look-feedback'), retry = find('#wd-look-fix');
       function paint() {
-        scene.style.setProperty('--look-dim', String(Number(find('#wbs-mask-range').value) / 100));
-        scene.style.setProperty('--look-blur', (Number(find('#wbs-bg-blur-range').value) * 0.32).toFixed(1) + 'px');
+        scene.style.setProperty('--look-dim', (Number(find('#wbs-mask-range').value) * 0.006).toFixed(3));
+        scene.style.setProperty('--look-blur', (Number(find('#wbs-bg-blur-range').value) * 0.12).toFixed(1) + 'px');
         scene.classList.toggle('shadow', shadow.checked);
       }
       editor.updateLock = function () {
@@ -289,8 +295,8 @@
         toggle.disabled = editor.locked || editor.busy || saving || pending;
         card.inert = editor.locked;
         card.setAttribute('aria-busy', String(editor.busy || saving));
-        card.querySelectorAll('[data-wp], [data-del], #wbs-bg-upload, #wbs-video-upload, #wbs-video-remove').forEach(function (b) {
-          b.disabled = editor.busy || saving || pending || editor.loading;
+        card.querySelectorAll('[data-wp], [data-del], #wbs-bg-upload, .wd-look-video button, [data-src]').forEach(function (b) {
+          b.disabled = editor.busy || saving || pending || editor.loading || (b.id === 'wbs-video-apply' && !editor.videoReady);
         });
         settings.forEach(function (s) { s.input.disabled = !s.ready || editor.busy; });
       };
@@ -381,8 +387,11 @@
           item.button.setAttribute('aria-label', text);
           if (item.name === selected) caption.textContent = text;
         });
+        if (showingVideo()) caption.textContent = videoActive && !draft ? panelText('当前 · 视频壁纸','Current · Video') : panelText('视频预览 · 未应用','Video preview · Not applied');
+        labelPlayback();
       };
       function display(item) {
+        if (showingVideo()) return;
         var ready = !!(item && item.url && !item.error);
         if (ready) preview.src = item.url; else preview.removeAttribute('src');
         preview.hidden = !ready;
@@ -414,17 +423,19 @@
           }).catch(fail);
       }
       function chooseSource(next) {
+        if (next !== source && !editor.busy) operation.textContent = '';
         resetAppearanceDelete(); source = next;
+        if (next !== 'video') draft = null;
         themePane.querySelectorAll('[data-src-panel]').forEach(function (el) { el.hidden = el.dataset.srcPanel !== next; });
         themePane.querySelectorAll('.wd-look-sources button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.src === next)); });
         items.forEach(function (item) { if (item.group === next || item.name === selected) fetchImage(item); });
+        refreshPreview();
       }
       function select(name) {
         selected = name;
         var current = items.find(function (item) { return item.name === selected; });
-        items.forEach(function (item) { item.button.setAttribute('aria-pressed', String(item === current)); });
-        display(current); editor.label();
-        chooseSource(!picked && current ? current.group : source);
+        items.forEach(function (item) { item.button.setAttribute('aria-pressed', String(!videoActive && item === current)); });
+        chooseSource(picked ? source : videoActive ? 'video' : current ? current.group : 'official');
       }
       function render(list, group) {
         var grid = grids[group];
@@ -448,10 +459,9 @@
           if (!d || !d.ok || !Array.isArray(d.wallpapers) || !Array.isArray(d.customWallpapers)) throw new Error('壁纸列表读取失败');
           release(); items = [];
           render(d.wallpapers,'official'); render(d.customWallpapers,'custom');
+          savedVideo = d.savedVideo || d.currentVideo || '';
+          videoActive = !!d.currentVideo;
           loaded = true; select(d.currentWallpaper || '');
-          var vStatus = find('#wbs-video-status'), vRemove = find('#wbs-video-remove');
-          if (vStatus) vStatus.textContent = d.currentVideo ? '当前使用视频壁纸：' + d.currentVideo : '';
-          if (vRemove) vRemove.hidden = !d.currentVideo;
           editor.updateLock();
           if (themePane.classList.contains('active') && !panel.classList.contains('wbs-quick')) lockPanelHeight();
         }).catch(function () {
@@ -475,6 +485,7 @@
         var body = { id: themeSelectValue() }; body[custom ? 'custom' : 'wallpaper'] = name;
         return api('/api/theme-bg', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (d) {
           if (!d || !d.ok) throw new Error((d && d.error) || '切换壁纸失败');
+          videoActive = false;
           select(name);
           operation.textContent = d.applied === false ? '已保存，客户端尚未应用' : '壁纸已应用';
         });
@@ -514,28 +525,137 @@
       upload.addEventListener('drop', function (e) { e.preventDefault(); upload.classList.remove('drag'); addImage(e.dataTransfer && e.dataTransfer.files[0]); });
       var videoUpload = find('#wbs-video-upload'), videoRemove = find('#wbs-video-remove');
       var videoFile = find('#wbs-video-file'), videoStatus = find('#wbs-video-status');
-      function uploadVideo(f) {
-        if (!f || !alive) return;
-        if (!/\.(mp4|webm)$/i.test(f.name) && !/^video\/(mp4|webm)$/i.test(f.type)) {
-          toast('仅支持 MP4 / WebM 视频', true, root); return;
+      var video = stage.querySelector('video'), play = find('#wbs-video-play');
+      var applyVideo = find('#wbs-video-apply'), cancel = find('#wbs-video-cancel');
+      var savedVideo = '', videoActive = false, draft = null, clip = null, ownUrl = '', request = null;
+      video.muted = true;
+      function showingVideo() { return !!(draft || videoActive || (source === 'video' && savedVideo)); }
+      function labelPlayback() {
+        play.title = video.paused ? panelText('播放预览','Play preview') : panelText('暂停预览','Pause preview');
+        play.setAttribute('aria-label', play.title);
+        play.querySelector('path').setAttribute('d', video.paused ? 'M4 2L14 8 4 14Z' : 'M4 2h3v12H4zM9 2h3v12H9z');
+      }
+      function clearClip() {
+        if (request) request.abort();
+        request = null; clip = null; editor.videoReady = false;
+        if (video.hasAttribute('src')) { video.pause(); video.removeAttribute('src'); video.load(); }
+        if (ownUrl) URL.revokeObjectURL(ownUrl);
+        ownUrl = ''; video.hidden = play.hidden = true;
+      }
+      function unavailable() {
+        if (!clip) return;
+        clearClip(); editor.updateLock();
+        stage.querySelector('b').hidden = true;
+        stage.querySelector('span').hidden = false;
+        stage.querySelector('span').textContent = '视频无法预览，请更换文件';
+      }
+      var wallView = editor.card.closest('[data-look-view]');
+      function previewVisible() {
+        return !document.hidden && panel.classList.contains('show') && !panel.classList.contains('wbs-quick') &&
+          themePane.classList.contains('active') && !wallView.hidden && editor.card.style.display !== 'none';
+      }
+      function previewClip() {
+        if (!previewVisible()) { clearClip(); return; }
+        var next = draft || savedVideo;
+        if (next === clip) return;
+        clearClip(); clip = next;
+        preview.hidden = stage.querySelector('b').hidden = true;
+        stage.querySelector('span').hidden = false;
+        stage.querySelector('span').textContent = '视频加载中…';
+        var active = videoActive && document.querySelector('#wbs-video-wallpaper video');
+        if (draft) video.src = ownUrl = URL.createObjectURL(draft);
+        else if (active && active.src) video.src = active.src;
+        else {
+          var controller = request = new AbortController();
+          api('/api/theme-video?id=' + encodeURIComponent(themeSelectValue()), { responseType: 'blob', signal: controller.signal }).then(function (d) {
+            if (request === controller && alive) video.src = ownUrl = URL.createObjectURL(d.content);
+          }).catch(function () { if (request === controller) unavailable(); });
         }
-        run(function () {
-          videoStatus.textContent = '正在上传视频…';
-          return api('/api/theme-video/upload?id=' + encodeURIComponent(themeSelectValue()), {
-            method: 'POST', headers: { 'content-type': f.type || 'video/mp4' }, body: f,
-          }).then(function (d) {
-            videoStatus.textContent = d.mounted ? '视频壁纸已应用' : '视频已保存，客户端尚未挂载';
-            return editor.load(true);
-          });
-        });
+      }
+      function refreshPreview() {
+        var filled = !!(draft || savedVideo);
+        videoUpload.classList.toggle('filled', filled);
+        videoUpload.querySelector('.wd-video-change').hidden = !filled;
+        var titleEl = videoUpload.querySelector('strong');
+        titleEl.toggleAttribute('data-wbs-i18n-skip', !!draft);
+        titleEl.textContent = draft ? draft.name : videoActive ? '当前视频' : savedVideo ? '已保存的视频' : '点击或拖入视频';
+        videoStatus.textContent = draft ? (draft.size / 1048576).toFixed(1) + ' MB' : savedVideo ? savedVideo.split('.').pop().toUpperCase() + ' · ' + panelText('静音循环','Muted loop') : 'MP4 / WebM · 最大 128 MB';
+        find('#wd-video-note').textContent = draft ? savedVideo ? '应用后替换已保存的视频。' : '应用后静音循环播放。' : videoActive ? '切换到图片会保留视频。' : savedVideo ? '当前使用图片壁纸。' : '先预览，应用后静音循环播放。';
+        videoRemove.hidden = !savedVideo || !!draft;
+        cancel.hidden = !draft;
+        applyVideo.hidden = !draft && (!savedVideo || videoActive);
+        if (showingVideo()) previewClip();
+        else { clearClip(); display(items.find(function (item) { return item.name === selected; })); }
+        editor.label(); editor.updateLock();
+      }
+      video.addEventListener('loadeddata', function () {
+        if (!clip || !video.videoWidth) { unavailable(); return; }
+        video.hidden = play.hidden = stage.querySelector('b').hidden = false;
+        stage.querySelector('span').hidden = true;
+        editor.videoReady = true; editor.updateLock();
+        if (draft && video.getClientRects().length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) video.play().catch(labelPlayback);
+      });
+      video.addEventListener('error', unavailable);
+      video.addEventListener('play', labelPlayback);
+      video.addEventListener('pause', labelPlayback);
+      play.addEventListener('click', function () { if (video.paused) video.play().catch(unavailable); else video.pause(); });
+      var wasVisible = previewVisible();
+      function syncPreviewVisibility() {
+        var visible = previewVisible();
+        if (!alive || visible === wasVisible) return;
+        wasVisible = visible;
+        if (!showingVideo()) return;
+        if (visible) refreshPreview();
+        else { clearClip(); editor.updateLock(); }
+      }
+      var visibilityObserver = new MutationObserver(syncPreviewVisibility);
+      [panel, themePane, wallView, editor.card].forEach(function (node) {
+        visibilityObserver.observe(node, { attributes: true, attributeFilter: ['class','hidden','style'] });
+      });
+      var observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting && !video.paused) video.pause();
+      }) : null;
+      if (observer) observer.observe(video);
+      document.addEventListener('visibilitychange', syncPreviewVisibility);
+      registerDisposer(function () {
+        if (observer) observer.disconnect();
+        visibilityObserver.disconnect();
+        document.removeEventListener('visibilitychange', syncPreviewVisibility); clearClip(); draft = null;
+      });
+      function pickVideo(f) {
+        if (!f || !alive || videoUpload.disabled || source !== 'video') return;
+        if (!/\.(mp4|webm)$/i.test(f.name) && !/^video\/(mp4|webm)$/i.test(f.type)) { toast('仅支持 MP4 / WebM 视频', true, root); return; }
+        if (!f.size || f.size > 128 * 1048576) { toast('请选择不超过 128 MB 的非空视频', true, root); return; }
+        resetAppearanceDelete(); operation.textContent = ''; draft = f; refreshPreview();
       }
       videoUpload.addEventListener('click', function () { videoFile.click(); });
-      videoFile.addEventListener('change', function () { uploadVideo(videoFile.files[0]); videoFile.value = ''; });
+      videoFile.addEventListener('change', function () { pickVideo(videoFile.files[0]); videoFile.value = ''; });
+      videoUpload.addEventListener('dragover', function (e) { e.preventDefault(); if (!videoUpload.disabled) videoUpload.classList.add('drag'); });
+      videoUpload.addEventListener('dragleave', function () { videoUpload.classList.remove('drag'); });
+      videoUpload.addEventListener('drop', function (e) { e.preventDefault(); videoUpload.classList.remove('drag'); pickVideo(e.dataTransfer && e.dataTransfer.files[0]); });
+      cancel.addEventListener('click', function () { draft = null; operation.textContent = ''; refreshPreview(); videoUpload.focus(); });
+      applyVideo.addEventListener('click', function () {
+        if (!editor.videoReady) return;
+        run(function () {
+          var opts = { method: 'POST' };
+          if (draft) { opts.body = draft; opts.headers = { 'content-type': draft.type || 'application/octet-stream' }; }
+          return api('/api/theme-video' + (draft ? '/upload' : '') + '?id=' + encodeURIComponent(themeSelectValue()), opts).then(function (d) {
+            if (!alive) return;
+            savedVideo = d.video; videoActive = true; draft = null; picked = false;
+            if (editor.videoReady) { clip = savedVideo; video.pause(); }
+            select(selected);
+            operation.textContent = d.mounted ? '视频壁纸已应用' : '已保存，客户端尚未应用';
+          });
+        });
+      });
       videoRemove.addEventListener('click', function () {
+        if (!confirmAppearanceDelete(videoRemove, '再次点击确认移除视频')) return;
         run(function () {
           return api('/api/theme-video?id=' + encodeURIComponent(themeSelectValue()), { method: 'DELETE' }).then(function (d) {
-            videoStatus.textContent = d.removed ? '已移除视频壁纸' : '没有视频壁纸';
-            return editor.load(true);
+            if (!alive) return;
+            savedVideo = ''; videoActive = false; picked = false;
+            select(selected);
+            operation.textContent = d.applied === false ? '已保存，客户端尚未应用' : '已移除视频壁纸';
           });
         });
       });
