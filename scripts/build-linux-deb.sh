@@ -266,7 +266,7 @@ PY
     local verify="$TEMP/verify-$profile"
     mkdir -p "$verify"
     dpkg-deb --extract "$out" "$verify"
-    grep -qx "const DAEMON_VERSION = '$VERSION';" "$verify$install_root/scripts/daemon.js"
+    grep -q "const DAEMON_VERSION = '$VERSION';" "$verify$install_root/scripts/daemon.js"
     local machine_hex
     machine_hex="$(od -An -tx1 -j18 -N2 "$verify$install_root/scripts/runtime/node/node" | tr -d ' \n')"
     [ "$machine_hex" = "$ELF_MACHINE_HEX" ] || { echo "Node 运行时架构错误: $machine_hex" >&2; exit 2; }

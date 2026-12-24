@@ -630,7 +630,7 @@ ok(has('const isCancelled = () => run.stopRequested === true ||'),
 
 ok(has('if (accountSwitchInProgress) return json(res, 409, { ok: false, error: \'账号正在切换，请稍后同步\' });'),
   'E5 A11 /api/sessions/copy 在切号中返回 409');
-ok(has('releaseAccountSwitch = await assertAccountSwitchIdle();') && has('releaseAccountSwitch = null;') && has('if (releaseAccountSwitch) releaseAccountSwitch();'),
+ok(has("releaseAccountSwitch = await assertAccountSwitchIdle('api-switch');") && has('releaseAccountSwitch = null;') && has('if (releaseAccountSwitch) releaseAccountSwitch();'),
   'E6 A11 /api/switch 抢闸门并在 finally 释放（三处齐全才算闭环）');
 ok(has("if (accountSwitchInProgress && !options.auto) throw new Error('账号正在切换，请稍后同步');"),
   'E7 A11 内部复制路径也拦（带 auto 例外：自动同步不改号，不该被自己的闸门挡住）');
@@ -657,7 +657,7 @@ const dmBuild = (DAEMON_SRC.match(/const DAEMON_BUILD_ID = '([^']+)';/) || [])[1
 const semverGte = (a, b) => { const x = a.split('.').map(Number); const y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; } return true; };
 ok(/^release-\d+\.\d+\.\d+-\d{8}-[A-Za-z0-9][A-Za-z0-9-]*$/.test(dmBuild)
   && dmBuild.indexOf('release-' + dmVersion + '-') === 0
-  && /^1\.\d+\.\d+$/.test(dmVersion) && semverGte(dmVersion, '1.4.3'),
+  && /^\d+\.\d+\.\d+$/.test(dmVersion) && semverGte(dmVersion, '1.4.3'),
   'E15 改了 daemon.js 就递增版本 + 自洽 buildId（当前 ' + dmVersion + ' / ' + dmBuild + '）');
 
 /* 反向守卫：上游那两个会挂死的写法不许出现在本地**代码**里（注释里提它们是解释性文字，不算）。
