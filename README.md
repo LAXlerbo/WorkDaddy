@@ -50,7 +50,7 @@ WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只�
 
 全程不改动 WorkBuddy 的安装文件，卸载本工具不影响客户端本身。
 
-**运行环境**：Windows 10 及以上（x64）、macOS。
+**运行环境**：Windows 10 及以上（x64）、macOS（Intel）、Linux（x64，Debian / Ubuntu）。
 
 **前置条件**：本机需已安装 **WorkBuddy** 桌面客户端。本工具是它的增强插件，**不含 WorkBuddy 本体**。
 
@@ -74,25 +74,19 @@ WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只�
 | **记忆** | 会话范围隔离的事实 / 原话 / 时间线 / 搜索、实体索引、重复事实整理与历史回滚、索引管理；自动索引、带入、提炼、整理、临时清理均为独立开关 |
 | **主题** | 主题与壁纸切换、面板明暗与动效、界面文案与配色增强 |
 | **电脑** | 本机运行状态、防休眠策略、日志查看与维护操作 |
-| **关于** | 本工具与 WorkBuddy 版本信息、检查更新 |
+| **关于** | 本工具当前版本信息、检查更新 |
 
 ---
 
 ## 与上游的差异
 
-本分支基于上游 **WorkDaddy 1.2.20** 持续维护，当前发布版本 **1.11.9**。在保留上游全部能力的基础上，主要做了五类工作：
+本分支独立维护，当前发布版本 **1.11.9**。主要做了五类工作：
 
 - **账号与会话**：多账号一键切换、切号前自动同步会话与产物、限流自动切号续跑、闲置自动切回主账号、云端残留清理、单向级联删除。
 - **用量与成本**：统一用量看板（账号 × 模型 × 日期三维筛选）、单会话成本卡、token 速度读数、模型效率面板，口径以官方账单为权威源。
 - **界面与体验**：快捷面板 + 完整管理、十个主页面与记忆页统一设计系统、主题与壁纸接管、面板独立明暗主题、md 快速查看器、消息导航 Markdown 详情浮层、中文思考开关、窄面板响应式布局与语义化按钮层级。弹窗、提示、空状态与加载态共用统一规范。
 - **记忆系统**：按会话隔离的原文与事实索引、真实原话溯源、实体索引、重复整理与回滚、临时文件清理。记忆为独立可剥离扩展，开关逐项独立，默认不自动处理真实对话。
-- **工程与发行**：反代网关（OpenAI 兼容 API）、Linux / macOS 支持、GitHub Actions 双平台构建、全量回归接入 CI、测试路径可移植化。
-
-> ⚠️ 两处「基线」不是一回事，别混：
-> - **面板显示的「上游基线」= 1.2.20**（`daemon.js` 的 `UPSTREAM_VERSION`）—— 指**已吸纳到的上游发布版本**。
-> - **`scripts/session-sync.js` 的 fixture 基线仍标 1.2.8** —— 那是**产物溯源**用的真实原文（逐字节可与上游 diff），已通过 delta 表（`delta-5a..5l`）记录 1.2.9 / 1.2.10 / 1.2.11 的吸纳条目。
->
-> ⚠️ **维护提醒**：每次吸纳上游新版，**必须同时更新 `daemon.js` 的 `UPSTREAM_VERSION`** —— 漏更会导致「检查更新」永远误报「上游有新版」。
+- **工程与发行**：反代网关（OpenAI 兼容 API）、Linux / macOS / Windows 三平台支持、GitHub Actions 三平台四 profile 构建、全量回归接入 CI、测试路径可移植化。
 
 逐版本的完整改动（含每条的落地提交）见 [`CHANGELOG.md`](CHANGELOG.md)；跨版本的已办 / 待办总清单见 [`docs/DONE-TODO.md`](docs/DONE-TODO.md)。
 
@@ -105,17 +99,44 @@ WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只�
 1. 打开本仓库的 [Releases](../../releases) 页面，下载与你的客户端匹配的最新安装包：
    - `WorkDaddy-Setup-<版本>.exe` —— 对应 **WorkBuddy**（`workbuddy-cn`）
    - `WorkDaddy-AI-Setup-<版本>.exe` —— 对应 **WorkBuddy AI**（`workbuddy-ai`）
+   - `WorkDaddy-Code-CN-Setup-<版本>.exe` —— 对应 **WorkBuddy Code CN**（`codebuddy-cn`，兼容旧名 CodeBuddy CN）
+   - `WorkDaddy-Code-Setup-<版本>.exe` —— 对应 **WorkBuddy Code**（`codebuddy-intl`，兼容旧名 CodeBuddy）
+   - 同名 `Portable.zip` 为免安装便携版
 2. 直接双击安装（**无需管理员权限**，也**不要**选「以管理员身份运行」）
-3. 安装程序会自动识别本机的 WorkBuddy 客户端；如未识别到，手动选择 `WorkBuddy.exe`
+3. 安装程序会自动识别本机的 WorkBuddy / WorkBuddy Code 客户端；如未识别到，手动选择对应 exe
 4. 装完双击桌面快捷方式即可
 
 安装位置默认为 `%LOCALAPPDATA%\Programs\WorkBuddy 助手`。
 
 ### macOS
 
-从 [Releases](../../releases) 下载 `WorkDaddy-<版本>.dmg`（workbuddy-cn）或 `WorkDaddy-AI-<版本>.dmg`（workbuddy-ai），双击挂载后把 `WorkDaddy.app` 拖进「应用程序」。首次双击时启动器会拉起守护进程，并以调试模式重启 WorkBuddy 以注入面板；右下角的悬浮球即为面板入口。
+从 [Releases](../../releases) 下载对应 DMG，双击挂载后把 `WorkDaddy.app` 拖进「应用程序」。首次双击时启动器会拉起守护进程，并以调试模式重启客户端以注入面板；右下角的悬浮球即为面板入口。
+
+| DMG | 对应客户端 |
+|---|---|
+| `WorkDaddy-<版本>.dmg` | WorkBuddy（`workbuddy-cn`） |
+| `WorkDaddy-AI-<版本>.dmg` | WorkBuddy AI（`workbuddy-ai`） |
+| `WorkDaddy-Code-CN-<版本>.dmg` | WorkBuddy Code CN（`codebuddy-cn`） |
+| `WorkDaddy-Code-<版本>.dmg` | WorkBuddy Code（`codebuddy-intl`） |
 
 > macOS 用的是「启动器 + 内置脚本」的自包含壳（见 `scripts/assets/macos-shell/`），无需另装 Node。启动器会从 PATH 与常见位置探测，并**优先选择内置 SQLite + FTS5 可用的 Node 版本**——否则「记忆」页会因缺少 SQLite 而静默降级不可用。如果悬浮球不出现，看 `~/Library/Application Support/WorkDaddy/launcher.log` 里 `manual inject result` 一行；记忆库状态可在守护进程日志中查 `[ck-memory] mounted ... sqlite=true database=readable`。
+
+### Linux
+
+从 [Releases](../../releases) 下载 amd64 `.deb` 并安装：
+
+| DEB | 对应客户端 |
+|---|---|
+| `WorkDaddy_<版本>_amd64.deb` | WorkBuddy（`workbuddy-cn`） |
+| `WorkDaddy-AI_<版本>_amd64.deb` | WorkBuddy AI（`workbuddy-ai`） |
+| `WorkDaddy-Code-CN_<版本>_amd64.deb` | WorkBuddy Code CN（`codebuddy-cn`） |
+| `WorkDaddy-Code_<版本>_amd64.deb` | WorkBuddy Code（`codebuddy-intl`） |
+
+```bash
+sudo dpkg -i WorkDaddy_<版本>_amd64.deb
+```
+
+.deb 自带 Linux Node 运行时与桌面入口，无需另装 Node；安装后按需执行 `scripts/install-linux.sh`（注册守护进程与桌面菜单）、`scripts/systemd-install-linux.sh`（可选 systemd 用户服务）或 `scripts/uninstall-linux.sh`（卸载，默认保留备份）。
 
 ### 更新
 
@@ -166,30 +187,31 @@ WorkBuddy 桌面客户端在本地保存登录信息，同一台电脑同时只�
 
 ### GitHub Actions（推荐）
 
-推一个 `v*` 标签，或在 Actions 页面手动触发 `Build & Verify Windows Setup` / `Build macOS DMG`（可留空版本号，自动从 `scripts/daemon.js` 的 `DAEMON_VERSION` 读取）：
+推一个 `v*` 标签，或在 Actions 页面手动触发 `Build & Verify Windows Setup` / `Build macOS DMG` / `Build Linux DEB`（可留空版本号，自动从 `scripts/daemon.js` 的 `DAEMON_VERSION` 读取）。三条流水线共用四 profile 矩阵：`workbuddy-cn`、`workbuddy-ai`、`codebuddy-cn`、`codebuddy-intl`。
 
 ```
 Go 1.27 编译 Windows 原生启动器
    ↓
 scripts/build-win-zip.sh        打暂存包（含 Node 运行时、内置壁纸）
    ↓
-Inno Setup 6.7.1                生成 WorkDaddy-Setup-<版本>.exe
-                                与 WorkDaddy-AI-Setup-<版本>.exe
+Inno Setup 6.7.1                生成 4 个 Setup.exe + 4 个 Portable.zip
    ↓
 scripts/verify-win.cmd          自检（关键文件 / JS 语法 / PS1 语法）
    ↓
 发布到 GitHub Release
 ```
 
-构建前会强制校验两件事：受跟踪的 `.cmd` 文件必须是纯 CRLF；`scripts/builtin/` 下的内置资产（`nebula/theme.json` 与 `wallpapers/`）必须存在。Release 正文会带上两个安装包的 SHA-256，作为客户端校验兜底。
+构建前会强制校验两件事：受跟踪的 `.cmd` 文件必须是纯 CRLF；`scripts/builtin/` 下的内置资产（`nebula/theme.json` 与 `wallpapers/`）必须存在。Release 正文会带上安装包的 SHA-256，作为客户端校验兜底。
 
 产物同时作为 Actions artifact 保留。
 
-macOS 侧 `Build macOS DMG` 会先用 `scripts/prepare-mac-shell.sh` 从版本化壳骨架重建 `WorkDaddy.app`，再打 CN / AI 两个 DMG；产物挂到 Release（仅 `v*` 标签）或保留为 artifact。打包前校验白名单闭包、更新器配置与全量回归，DMG 生成后用 `hdiutil verify` 验完整性。
+macOS 侧 `Build macOS DMG` 会先用 `scripts/prepare-mac-shell.sh` 从版本化壳骨架重建 `WorkDaddy.app`，再打 4 个 DMG；Linux 侧 `Build Linux DEB` 由 `scripts/build-linux-deb.sh` 打 4 个 amd64 `.deb`。产物挂到 Release（仅 `v*` 标签）或保留为 artifact。打包前校验白名单闭包、更新器配置与全量回归，DMG 生成后用 `hdiutil verify` 验完整性。
 
 ### 本地构建
 
-需要本机具备 **Go 1.27**、**Inno Setup 6.7.1** 与 Node.js 运行时，然后依次执行 `scripts/build-win-zip.sh` 与 `scripts/build-win-installer.ps1`（按 profile 传 `-Profile workbuddy-cn` / `workbuddy-ai`）。
+- Windows：需要 **Go 1.27**、**Inno Setup 6.7.1** 与 Node.js 运行时，依次执行 `scripts/build-win-zip.sh` 与 `scripts/build-win-installer.ps1`（`-Profile` 传四个 profile id 之一）。
+- macOS：`bash scripts/build-mac-dmg.sh`（不带 `WORKDADDY_BUILD_PROFILE` 时循环打四个 profile）。
+- Linux：`bash scripts/build-linux-deb.sh`（自带 Linux Node 与 `ws` 依赖，macOS 上也可交叉打包 amd64 deb）。
 
 ---
 

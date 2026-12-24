@@ -10,6 +10,9 @@ const ALLOWED_WORKBUDDY_PROCESS_NAMES = new Set([
   'codebuddy.exe',
   // CodeBuddy CN 实机主程序名带空格（安装在 D 盘 CodeBuddy CN 目录）
   'codebuddy cn.exe',
+  // WorkBuddy Code 5.1+ 更名后的进程名
+  'workbuddy code cn.exe',
+  'workbuddy code.exe',
 ]);
 
 function detectWindowsPrivilege(run = spawnSync) {

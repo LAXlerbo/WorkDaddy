@@ -155,10 +155,46 @@ end;
 
 function ExpectedWorkBuddyName(): String;
 begin
-  if '{#ProfileId}' = 'workbuddy-ai' then
+  if '{#ProfileId}' = 'codebuddy-cn' then
+    Result := 'WorkBuddy Code CN.exe'
+  else if '{#ProfileId}' = 'codebuddy-intl' then
+    Result := 'WorkBuddy Code.exe'
+  else if '{#ProfileId}' = 'workbuddy-ai' then
     Result := 'WorkBuddyAI.exe'
   else
     Result := 'WorkBuddy.exe';
+end;
+
+function ClientExecutableNameCount(): Integer;
+begin
+  if '{#ProfileId}' = 'codebuddy-cn' then
+    Result := 3
+  else if '{#ProfileId}' = 'codebuddy-intl' then
+    Result := 2
+  else
+    Result := 1;
+end;
+
+function ClientExecutableNameAt(Index: Integer): String;
+begin
+  if '{#ProfileId}' = 'codebuddy-cn' then
+  begin
+    if Index = 0 then
+      Result := 'WorkBuddy Code CN.exe'
+    else if Index = 1 then
+      Result := 'CodeBuddy CN.exe'
+    else
+      Result := 'CodeBuddy.exe';
+  end
+  else if '{#ProfileId}' = 'codebuddy-intl' then
+  begin
+    if Index = 0 then
+      Result := 'WorkBuddy Code.exe'
+    else
+      Result := 'CodeBuddy.exe';
+  end
+  else
+    Result := ExpectedWorkBuddyName();
 end;
 
 function UsableClientFile(const Candidate: String): Boolean;
@@ -168,9 +204,22 @@ begin
 end;
 
 function OfficialClientFile(const Candidate: String): Boolean;
+var
+  Name: String;
+  Idx: Integer;
 begin
-  Result := UsableClientFile(Candidate) and
-    (CompareText(ExtractFileName(Candidate), ExpectedWorkBuddyName()) = 0);
+  Result := False;
+  if not UsableClientFile(Candidate) then
+    exit;
+  Name := ExtractFileName(Candidate);
+  for Idx := 0 to ClientExecutableNameCount() - 1 do
+  begin
+    if CompareText(Name, ClientExecutableNameAt(Idx)) = 0 then
+    begin
+      Result := True;
+      exit;
+    end;
+  end;
 end;
 
 function NextVersionComponent(const Version: String; var Offset: Integer): Integer;
@@ -361,6 +410,7 @@ var
   Candidate: String;
   Candidates: TArrayOfString;
   Index: Integer;
+  NameIdx: Integer;
 begin
   Result := False;
   Name := ExpectedWorkBuddyName();
@@ -374,13 +424,16 @@ begin
   ConsiderUninstallClients(HKLM32,
     'Software\Microsoft\Windows\CurrentVersion\Uninstall', Candidate);
 
-  Key := 'Software\Microsoft\Windows\CurrentVersion\App Paths\' + Name;
-  if RegQueryStringValue(HKCU, Key, '', Value) then
-    ConsiderClientCandidate(Value, Candidate);
-  if IsWin64 and RegQueryStringValue(HKLM64, Key, '', Value) then
-    ConsiderClientCandidate(Value, Candidate);
-  if RegQueryStringValue(HKLM32, Key, '', Value) then
-    ConsiderClientCandidate(Value, Candidate);
+  for NameIdx := 0 to ClientExecutableNameCount() - 1 do
+  begin
+    Key := 'Software\Microsoft\Windows\CurrentVersion\App Paths\' + ClientExecutableNameAt(NameIdx);
+    if RegQueryStringValue(HKCU, Key, '', Value) then
+      ConsiderClientCandidate(Value, Candidate);
+    if IsWin64 and RegQueryStringValue(HKLM64, Key, '', Value) then
+      ConsiderClientCandidate(Value, Candidate);
+    if RegQueryStringValue(HKLM32, Key, '', Value) then
+      ConsiderClientCandidate(Value, Candidate);
+  end;
 
   SetArrayLength(Candidates, 5);
   if '{#ProfileId}' = 'workbuddy-ai' then
@@ -391,6 +444,22 @@ begin
     Candidates[3] := ExpandConstant('{pf}\WorkBuddy AI\' + Name);
     Candidates[4] := ExpandConstant('{pf32}\WorkBuddyAI\' + Name);
   end
+  else if '{#ProfileId}' = 'codebuddy-cn' then
+  begin
+    Candidates[0] := ExpandConstant('{localappdata}\Programs\WorkBuddy Code CN');
+    Candidates[1] := ExpandConstant('{localappdata}\Programs\CodeBuddy CN');
+    Candidates[2] := ExpandConstant('{pf}\WorkBuddy Code CN');
+    Candidates[3] := ExpandConstant('{pf}\CodeBuddy CN');
+    Candidates[4] := ExpandConstant('{pf32}\CodeBuddy CN');
+  end
+  else if '{#ProfileId}' = 'codebuddy-intl' then
+  begin
+    Candidates[0] := ExpandConstant('{localappdata}\Programs\WorkBuddy Code');
+    Candidates[1] := ExpandConstant('{localappdata}\Programs\CodeBuddy');
+    Candidates[2] := ExpandConstant('{pf}\WorkBuddy Code');
+    Candidates[3] := ExpandConstant('{pf}\CodeBuddy');
+    Candidates[4] := ExpandConstant('{pf32}\CodeBuddy');
+  end
   else
   begin
     Candidates[0] := ExpandConstant('{localappdata}\Programs\WorkBuddy\' + Name);
@@ -400,7 +469,15 @@ begin
     Candidates[4] := ExpandConstant('{userappdata}\WorkBuddy\' + Name);
   end;
   for Index := 0 to GetArrayLength(Candidates) - 1 do
-    ConsiderClientCandidate(Candidates[Index], Candidate);
+  begin
+    if ('{#ProfileId}' = 'codebuddy-cn') or ('{#ProfileId}' = 'codebuddy-intl') then
+    begin
+      for NameIdx := 0 to ClientExecutableNameCount() - 1 do
+        ConsiderClientCandidate(Candidates[Index] + '\' + ClientExecutableNameAt(NameIdx), Candidate);
+    end
+    else
+      ConsiderClientCandidate(Candidates[Index], Candidate);
+  end;
 
   Binary := Candidate;
   Result := Binary <> '';

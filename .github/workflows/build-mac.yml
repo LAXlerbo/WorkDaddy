@@ -87,7 +87,10 @@ jobs:
           VERSION: ${{ steps.version.outputs.value }}
         run: |
           set -euo pipefail
-          for dmg in "release/macos/WorkDaddy-${VERSION}.dmg" "release/macos/WorkDaddy-AI-${VERSION}.dmg"; do
+          for dmg in "release/macos/WorkDaddy-${VERSION}.dmg" \
+                     "release/macos/WorkDaddy-AI-${VERSION}.dmg" \
+                     "release/macos/WorkDaddy-Code-CN-${VERSION}.dmg" \
+                     "release/macos/WorkDaddy-Code-${VERSION}.dmg"; do
             test -f "$dmg" || { echo "缺少产物: $dmg" >&2; exit 1; }
             hdiutil verify "$dmg" >/dev/null
             echo "校验通过: $dmg ($(du -h "$dmg" | cut -f1))"

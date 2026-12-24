@@ -1,0 +1,105 @@
+name: Build Linux DEB
+
+# Linux 版 deb 构建：内置 Node 运行时与 ws 依赖，产出 WorkBuddy 双 profile 的自包含安装包。
+# 触发方式：
+#   - 推 v* 标签（与 Windows / macOS 流水线并行，产物挂到同一个 Release）
+#   - 手动触发（只出 artifact，不挂 Release，方便验证）
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '版本号（如 1.2.3），留空则从 scripts/daemon.js 读取'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb:
+    name: Build DEB (amd64)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 解析版本号
+        id: version
+        shell: bash
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          if [ -z "$VERSION" ]; then
+            VERSION="$(grep -o "DAEMON_VERSION = '[^']*'" scripts/daemon.js | head -1 | cut -d"'" -f2)"
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "错误：版本号必须是 x.y.z，实际为 $VERSION" >&2
+            exit 2
+          fi
+          echo "value=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "构建版本: $VERSION"
+
+      - name: 校验内置资产 builtin（安装包必须包含）
+        shell: bash
+        run: |
+          SRC="scripts/builtin"
+          if [ ! -f "$SRC/nebula/theme.json" ] || [ ! -d "$SRC/wallpapers" ]; then
+            echo "::error::缺少内置资产 $SRC（需要 nebula/theme.json 和 wallpapers/）"
+            exit 1
+          fi
+          COUNT=$(find "$SRC/wallpapers" -maxdepth 1 -type f -iname '*.webp' | wc -l | tr -d ' ')
+          if [ "$COUNT" -lt 1 ]; then
+            echo "::error::内置资产没有任何官方壁纸"
+            exit 1
+          fi
+          echo "已校验 builtin 资产：$COUNT 张壁纸"
+
+      - name: 构建 amd64 deb
+        shell: bash
+        env:
+          WORKDADDY_BUILD_VERSION: ${{ steps.version.outputs.value }}
+        run: bash scripts/build-linux-deb.sh
+
+      - name: 产物自检
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+        run: |
+          set -euo pipefail
+          for deb in release/linux/WorkDaddy_${VERSION}_amd64.deb \
+                     release/linux/WorkDaddy-AI_${VERSION}_amd64.deb \
+                     release/linux/WorkDaddy-Code-CN_${VERSION}_amd64.deb \
+                     release/linux/WorkDaddy-Code_${VERSION}_amd64.deb; do
+            test -f "$deb" || { echo "::error::缺少产物 $deb" >&2; exit 1; }
+            pkg_version="$(dpkg-deb --field "$deb" Version)"
+            [ "$pkg_version" = "$VERSION" ] || { echo "::error::$deb 版本 $pkg_version != $VERSION" >&2; exit 1; }
+            contents="$(dpkg-deb --contents "$deb")"
+            case "$contents" in
+              *"scripts/runtime/node/node"*) ;;
+              *) echo "::error::$deb 缺少内置 Node 运行时" >&2; exit 1 ;;
+            esac
+            if grep -q '安装失败自主解决提示词' <<< "$contents" || grep -q '\.zip$' <<< "$contents"; then
+              echo "::error::$deb 包含禁止交付的文件" >&2
+              exit 1
+            fi
+            echo "校验通过: $deb"
+          done
+          ls -lh release/linux/
+
+      - name: 上传构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-deb-${{ steps.version.outputs.value }}
+          path: release/linux/*.deb
+          if-no-files-found: error
+
+      # 仅挂资产、不写正文，避免与 build-win.yml 的 Release 正文并发冲突
+      - name: 挂到 Release（仅 v* 标签）
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/linux/*.deb
+          fail_on_unmatched_files: true
+          overwrite_files: true

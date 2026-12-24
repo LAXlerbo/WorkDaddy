@@ -28,14 +28,17 @@ DMG_BACKGROUND_SVG="$DIR/scripts/assets/macos-dmg-background.svg"
 SKIP_FINDER="${WORKDADDY_SKIP_FINDER:-}"
 PROFILE="${WORKDADDY_BUILD_PROFILE:-}"
 if [ -z "$PROFILE" ]; then
-  for profile in workbuddy-cn workbuddy-ai; do
+  for profile in workbuddy-cn workbuddy-ai codebuddy-cn codebuddy-intl; do
     WORKDADDY_BUILD_PROFILE="$profile" bash "$0" || exit $?
   done
   exit 0
 fi
 case "$PROFILE" in
   workbuddy-ai) PACKAGE_APP_NAME="WorkDaddy AI"; OUT="release/macos/WorkDaddy-AI-${VERSION}.dmg" ;;
-  *) PROFILE="workbuddy-cn"; PACKAGE_APP_NAME="WorkDaddy"; OUT="release/macos/WorkDaddy-${VERSION}.dmg" ;;
+  codebuddy-cn) PACKAGE_APP_NAME="WorkDaddy Code CN"; OUT="release/macos/WorkDaddy-Code-CN-${VERSION}.dmg" ;;
+  codebuddy-intl) PACKAGE_APP_NAME="WorkDaddy Code"; OUT="release/macos/WorkDaddy-Code-${VERSION}.dmg" ;;
+  workbuddy-cn) PACKAGE_APP_NAME="WorkDaddy"; OUT="release/macos/WorkDaddy-${VERSION}.dmg" ;;
+  *) echo "未知 profile: $PROFILE" >&2; exit 2 ;;
 esac
 
 echo "==> profile: ${PROFILE}"
@@ -231,9 +234,9 @@ if marker not in source:
     [ "$candidate" = "$preferred" ] && continue
     name="$(basename "$candidate" .app)"
     case "$PROFILE:$name" in
-      workbuddy-ai:WorkBuddy|workbuddy-ai:WorkBuddy\ CN|workbuddy-ai:CodeBuddy*) continue ;;
+      workbuddy-ai:WorkBuddy|workbuddy-ai:WorkBuddy\ CN|workbuddy-ai:CodeBuddy*|workbuddy-ai:WorkBuddy\ Code*) continue ;;
       workbuddy-ai:*) printf '%s' "$name" | grep -qi 'ai' || continue ;;
-      workbuddy-cn:WorkBuddy\ AI*|workbuddy-cn:WorkBuddyAI*|workbuddy-cn:CodeBuddy*) continue ;;
+      workbuddy-cn:WorkBuddy\ AI*|workbuddy-cn:WorkBuddyAI*|workbuddy-cn:CodeBuddy*|workbuddy-cn:WorkBuddy\ Code*) continue ;;
     esac
     matches+=("$candidate")
   done
@@ -341,11 +344,22 @@ replacement = r'''is_workbuddy_cdp() {
       printf '%s' "$body" | grep -qiE 'WorkBuddy[[:space:]]*AI|WorkBuddyAI'
       ;;
     workbuddy-cn)
+      # WorkBuddy Code CN 的 UA 里也带 WorkBuddy/5.0.0，不能只凭 WorkBuddy 字样认端口，
+      # 否则会把 WorkDaddy Code 的 9224 当成 WorkBuddy，daemon 按 CN profile 拒绝连接。
       printf '%s' "$body" | grep -qi 'WorkBuddy' &&
-        ! printf '%s' "$body" | grep -qiE 'WorkBuddy[[:space:]]*AI|WorkBuddyAI'
+        ! printf '%s' "$body" | grep -qiE 'WorkBuddy[[:space:]]*AI|WorkBuddyAI|WorkBuddy[[:space:]]*Code|CodeBuddy'
+      ;;
+    codebuddy-cn|codebuddy-intl)
+      local native_port=9244
+      [ "$PROFILE" = codebuddy-intl ] && native_port=9245
+      curl -fsS --max-time 1 "http://127.0.0.1:$native_port/json/list" >/dev/null 2>&1 || return 1
+      body="$(curl -fsS --max-time 1 "http://127.0.0.1:${p}/json/list" 2>/dev/null || true)"
+      local expected="$APP_NAME"
+      expected="${expected// /%20}"
+      printf '%s' "$body" | grep -Fqi "/${expected}.app/"
       ;;
     *)
-      printf '%s' "$body" | grep -qiE 'WorkBuddy|CodeBuddy'
+      return 1
       ;;
   esac
 }'''
@@ -355,10 +369,52 @@ if count != 1:
 with open(path, 'w', encoding='utf-8', newline='') as f:
     f.write(updated)
 PY
-if [ "$PROFILE" = "workbuddy-ai" ]; then
-  perl -0pi -e 's/<string>WorkDaddy<\/string>/<string>WorkDaddy AI<\/string>/g' "$PACKAGE_APP/Contents/Info.plist"
-  perl -0pi -e 's/<string>com\.workdaddy\.launcher<\/string>/<string>com.workdaddy.ai.launcher<\/string>/g' "$PACKAGE_APP/Contents/Info.plist"
+# WorkBuddy Code 5.1+ 将 macOS 应用包改名为 WorkBuddy Code CN.app / WorkBuddy Code.app；
+# 优先新路径，旧版客户端仍回退到 CodeBuddy*.app。
+python3 - "$PACKAGE_APP/Contents/MacOS/launcher" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text(encoding='utf-8')
+replacements = [
+    ('APP_NAME="CodeBuddy CN"; APP_BIN="/Applications/CodeBuddy CN.app/Contents/MacOS/Electron"',
+     'APP_NAME="WorkBuddy Code CN"; APP_BIN="/Applications/WorkBuddy Code CN.app/Contents/MacOS/Electron"; if [ ! -x "$APP_BIN" ]; then APP_NAME="CodeBuddy CN"; APP_BIN="/Applications/CodeBuddy CN.app/Contents/MacOS/Electron"; fi'),
+    ('APP_NAME="CodeBuddy"; APP_BIN="/Applications/CodeBuddy.app/Contents/MacOS/Electron"',
+     'APP_NAME="WorkBuddy Code"; APP_BIN="/Applications/WorkBuddy Code.app/Contents/MacOS/Electron"; if [ ! -x "$APP_BIN" ]; then APP_NAME="CodeBuddy"; APP_BIN="/Applications/CodeBuddy.app/Contents/MacOS/Electron"; fi'),
+]
+for old, new in replacements:
+    if old in source:
+        source = source.replace(old, new, 1)
+path.write_text(source, encoding='utf-8', newline='')
+PY
+python3 - "$PACKAGE_APP/Contents/MacOS/launcher" "$PACKAGE_APP_NAME" <<'PYBRAND'
+from pathlib import Path
+import sys
+file, brand = Path(sys.argv[1]), sys.argv[2]
+text = file.read_text()
+if brand in ('WorkDaddy Code CN', 'WorkDaddy Code'):
+    marker = '# VPC/便携版可把 app 路径写到数据目录的 workbuddy-target.json；环境变量优先。'
+    guard = '''if ! "$NODE_BIN" -e "require('node:sqlite')" >/dev/null 2>&1; then
+  notify "WorkDaddy" "需要支持 SQLite 的 Node.js 22.13 或更新版本，请升级 Node.js 后重试"
+  exit 1
 fi
+'''
+    if marker not in text:
+        raise SystemExit('macOS launcher 缺少 Node.js 能力检查插入点')
+    text = text.replace(marker, guard + marker, 1)
+text = text.replace('notify "WorkDaddy"', 'notify "' + brand + '"').replace('with title "WorkDaddy"', 'with title "' + brand + '"')
+file.write_text(text)
+PYBRAND
+/usr/libexec/PlistBuddy -c "Set :CFBundleName $PACKAGE_APP_NAME" "$PACKAGE_APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName $PACKAGE_APP_NAME" "$PACKAGE_APP/Contents/Info.plist" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string $PACKAGE_APP_NAME" "$PACKAGE_APP/Contents/Info.plist"
+case "$PROFILE" in
+  workbuddy-cn) BUNDLE_ID=com.workdaddy.launcher ;;
+  workbuddy-ai) BUNDLE_ID=com.workdaddy.ai.launcher ;;
+  codebuddy-cn) BUNDLE_ID=com.workdaddy.code.cn.launcher ;;
+  codebuddy-intl) BUNDLE_ID=com.workdaddy.code.launcher ;;
+esac
+/usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" "$PACKAGE_APP/Contents/Info.plist"
 # LaunchServices must own the target app identity, rather than inheriting the shell launcher.
 python3 - "$PACKAGE_APP/Contents/MacOS/launcher" <<'PY'
 import sys
@@ -371,16 +427,23 @@ if [ "$TARGET_APP_BUNDLE" = "$APP_BIN" ] || [ ! -d "$TARGET_APP_BUNDLE" ]; then
   notify "WorkDaddy" "WorkBuddy 应用路径无效，启动失败"
   exit 1
 fi
-if ! /usr/bin/open -a "$TARGET_APP_BUNDLE" --args "--remote-debugging-port=$PORT"; then
+OPEN_ARGS=(--args "--remote-debugging-port=$PORT")
+case "$PROFILE" in
+  codebuddy-cn) OPEN_ARGS+=(--inspect=127.0.0.1:9244) ;;
+  codebuddy-intl) OPEN_ARGS+=(--inspect=127.0.0.1:9245) ;;
+esac
+if ! /usr/bin/open -a "$TARGET_APP_BUNDLE" "${OPEN_ARGS[@]}"; then
   notify "WorkDaddy" "无法启动 WorkBuddy，请重试"
   exit 1
 fi'''
-# 1.2.11 及之后的壳已改用 OPEN_ARGS 数组形态启动（等价且更完整），
-# 同样视为「已改造」：既不再注入旧代码，也不因锚点缺失误判失败。
-open_args_variant = 'TARGET_APP_BUNDLE="${APP_BIN%/Contents/MacOS/*}"'
-if old not in s and new not in s and open_args_variant not in s:
-    raise SystemExit('macOS launcher 缺少应用启动锚点')
-p.write_text(s.replace(old, new))
+if old in s:
+    s = s.replace(old, new)
+elif new not in s:
+    # 品牌改写可能已改过 notify 文案，按 LaunchServices 块形态兜底校验
+    import re
+    if not re.search(r'TARGET_APP_BUNDLE="\$\{APP_BIN%/Contents/MacOS/\*\}".*?/usr/bin/open -a "\$TARGET_APP_BUNDLE"', s, re.S):
+        raise SystemExit('macOS launcher 缺少应用启动锚点')
+p.write_text(s)
 PY
 # 注入完成后把目标 WorkBuddy 置前台，避免复用已有 CDP 时 Dock 仍停留在启动器上。
 python3 - "$PACKAGE_APP/Contents/MacOS/launcher" <<'PY'
@@ -553,10 +616,13 @@ else
   # 产物保留与 Finder 布局版本一致的观感。默认取仓库内的布局源（scripts/assets/dmg-layout）。
   DSSTORE_SOURCE="${WORKDADDY_DSSTORE_SOURCE:-}"
   if [ -z "$DSSTORE_SOURCE" ]; then
-    DSSTORE_FALLBACK="scripts/assets/dmg-layout/workdaddy.DS_Store"
-    if [ "$PROFILE" = "workbuddy-ai" ]; then
-      DSSTORE_FALLBACK="scripts/assets/dmg-layout/workdaddy-ai.DS_Store"
-    fi
+    case "$PROFILE" in
+      workbuddy-ai) DSSTORE_FALLBACK="scripts/assets/dmg-layout/workdaddy-ai.DS_Store" ;;
+      codebuddy-cn) DSSTORE_FALLBACK="scripts/assets/dmg-layout/workdaddy-code-cn.DS_Store" ;;
+      codebuddy-intl) DSSTORE_FALLBACK="scripts/assets/dmg-layout/workdaddy-code.DS_Store" ;;
+      *) DSSTORE_FALLBACK="scripts/assets/dmg-layout/workdaddy.DS_Store" ;;
+    esac
+    [ -f "$DIR/$DSSTORE_FALLBACK" ] || DSSTORE_FALLBACK="scripts/assets/dmg-layout/workdaddy.DS_Store"
     if [ -f "$DIR/$DSSTORE_FALLBACK" ]; then
       DSSTORE_SOURCE="$DIR/$DSSTORE_FALLBACK"
     fi
