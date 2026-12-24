@@ -153,7 +153,7 @@ async function fetchOptionalJson(apiHost, accessToken, paths, options) {
 }
 
 async function postGrowthJson(accessToken, endpoint, body, label, options = {}) {
-  const apiHost = String(options.apiHost || 'https://www.codebuddy.cn').replace(/\/+$/, '');
+  const apiHost = String(options.apiHost || 'https://www.workbuddy.cn').replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   if (!accessToken || typeof fetchImpl !== 'function') throw new Error(`${label}参数不完整`);
   const controller = new AbortController();
@@ -216,7 +216,7 @@ function summarizeGrowthActionReward(kind, data) {
 }
 
 async function acceptGrowthTasks(accessToken, taskCodes, options = {}) {
-  const apiHost = String(options.apiHost || 'https://www.codebuddy.cn').replace(/\/+$/, '');
+  const apiHost = String(options.apiHost || 'https://www.workbuddy.cn').replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const codes = Array.isArray(taskCodes) ? taskCodes.map((code) => String(code || '').trim()) : [];
   if (!accessToken || typeof fetchImpl !== 'function') throw new Error('成长任务接取参数不完整');
@@ -250,7 +250,7 @@ async function acceptGrowthTasks(accessToken, taskCodes, options = {}) {
 }
 
 async function claimBuddyTravelReward(accessToken, options = {}) {
-  const apiHost = String(options.apiHost || 'https://www.codebuddy.cn').replace(/\/+$/, '');
+  const apiHost = String(options.apiHost || 'https://www.workbuddy.cn').replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   if (!accessToken || typeof fetchImpl !== 'function') throw new Error('Buddy 旅行领奖参数不完整');
   const controller = new AbortController();
@@ -280,7 +280,7 @@ async function claimBuddyTravelReward(accessToken, options = {}) {
 }
 
 async function departBuddyTravel(accessToken, options = {}) {
-  const apiHost = String(options.apiHost || 'https://www.codebuddy.cn').replace(/\/+$/, '');
+  const apiHost = String(options.apiHost || 'https://www.workbuddy.cn').replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   if (!accessToken || typeof fetchImpl !== 'function') throw new Error('Buddy 旅行派出参数不完整');
   const requestOptions = {
@@ -305,7 +305,7 @@ async function selectCurrentBuddy(accessToken, instanceId, options = {}) {
 }
 
 async function fetchDailyProgress(accessToken, options = {}) {
-  const apiHost = String(options.apiHost || 'https://www.codebuddy.cn').replace(/\/+$/, '');
+  const apiHost = String(options.apiHost || 'https://www.workbuddy.cn').replace(/\/+$/, '');
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const now = options.now || Date.now;
   if (!accessToken || typeof fetchImpl !== 'function') throw new Error('成长中心查询参数不完整');

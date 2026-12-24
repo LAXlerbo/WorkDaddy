@@ -29,6 +29,9 @@ const TOKEN_FIELDS = {
   cacheWrite: ['cache_write_input_tokens', 'cacheWriteInputTokens', 'cache_creation_input_tokens', 'cache_write_tokens', 'prompt_cache_write_tokens', 'cacheWriteTokens', 'cachedWriteTokens'],
 };
 
+// 快速预筛：不含任何 token 用量字段名的行不可能产出用量记录，跳过昂贵的 JSON.parse。
+const USAGE_FIELD_HINT = new RegExp('"(?:' + Array.from(new Set(Object.values(TOKEN_FIELDS).flat())).join('|') + ')"\\s*:');
+
 // 思维链 token。实测（2026-09-23，本机 88 个 jsonl / 52858 条 usage 行）：
 // `completion_thinking_tokens` 每条 usage 行都有且**只出现一次**；
 // 而 `reasoning_tokens` 会在同一条记录里重复出现 3 次（会算成 3 倍）⇒ 只用前者。
@@ -238,6 +241,18 @@ function parseRecords(root, options = {}) {
     const occurrences = new Map();
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim()) continue;
+      if (!USAGE_FIELD_HINT.test(line)) {
+        const candidate = options.legacyParseErrors
+          ? /^\s*[\[{]/.test(line)
+          : /^\s*\{/.test(line) && /"(?:usage|input_tokens|output_tokens|model)"/i.test(line);
+        if (candidate) {
+          try { JSON.parse(line); } catch (_) {
+            parseErrors++;
+            parseErrorFiles.add(relative);
+          }
+        }
+        continue;
+      }
       let record;
       try { record = JSON.parse(line); } catch (_) {
         // Only object-like lines are likely structured records. WorkBuddy may
@@ -367,11 +382,18 @@ function cacheFile(root, options = {}) {
   return options.cacheFile || path.join(root, '.workdaddy-token-stats-cache.json');
 }
 
+// 缓存文件可达数百 MB：按 mtime/size 记住最近一次解析结果，避免每次请求都同步重读并 JSON.parse。
+let statsCacheMemo = { file: '', mtimeMs: 0, size: 0, value: null };
+
 function readCache(file) {
   try {
+    const st = fs.statSync(file);
+    if (statsCacheMemo.file === file && statsCacheMemo.mtimeMs === st.mtimeMs &&
+        statsCacheMemo.size === st.size && statsCacheMemo.value) return statsCacheMemo.value;
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!value || value.version !== CACHE_VERSION || !Array.isArray(value.historicalBuckets) || !value.todayFiles || typeof value.todayFiles !== 'object') return null;
     if (Object.values(value.todayFiles).some(item => !item || !Array.isArray(item.entries))) return null;
+    statsCacheMemo = { file, mtimeMs: st.mtimeMs, size: st.size, value };
     return value;
   } catch (_) { return null; }
 }
@@ -392,6 +414,10 @@ function writeCache(file, payload) {
     const tmp = file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(payload), { mode: 0o600 });
     fs.renameSync(tmp, file);
+    try {
+      const st = fs.statSync(file);
+      statsCacheMemo = { file, mtimeMs: st.mtimeMs, size: st.size, value: payload };
+    } catch (_) {}
     return true;
   } catch (_) { return false; /* cache failure must not break statistics */ }
 }

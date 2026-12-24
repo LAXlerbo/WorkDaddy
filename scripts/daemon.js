@@ -3171,6 +3171,10 @@ async function connectCdp() {
       cdp.connected = false;
       cdp.error = `连接 ${cdp.port} WebSocket 失败`;
       log(`[cdp] 连接错误: ${cdp.error}`);
+      const pending = Array.from(cdp.pending.values());
+      cdp.pending.clear();
+      for (const p of pending) { try { p.reject(new Error(`CDP 连接错误: ${cdp.error}`)); } catch (_) {} }
+      if (pending.length) log(`[cdp] 连接错误，已中止 ${pending.length} 个未完成请求`);
       resolve(false);
     };
     ws.onclose = () => {
@@ -4868,16 +4872,37 @@ function recordAccountSyncResult(job) {
     });
   }
 }
-function assertAccountSwitchIdle() {
+function switchGateLog(message) {
+  if (typeof log !== 'function') return;
+  const text = typeof redactDiagnosticText === 'function'
+    ? redactDiagnosticText(String(message), 240)
+    : String(message).slice(0, 240);
+  log(text);
+}
+function assertAccountSwitchIdle(owner = 'switch') {
   clearStaleAccountSwitchGate();
-  if (accountSwitchInProgress) throw new Error('账号正在切换，请稍后重试');
-  if (autoCopyWorkerRunning || autoCopyQueue.length || sessionCopyLocks.size) throw new Error('会话同步尚未完成，请稍后切换账号');
+  const ownerLabel = String(owner || 'switch').slice(0, 40);
+  if (accountSwitchInProgress) {
+    const heldMs = accountSwitchGateAt ? Math.max(0, Date.now() - accountSwitchGateAt) : 0;
+    switchGateLog(`[switch-gate] 拒绝获取 owner=${ownerLabel} held=${heldMs}ms`);
+    throw new Error('账号正在切换，请稍后重试');
+  }
+  const busyReasons = [];
+  if (autoCopyWorkerRunning) busyReasons.push('auto-copy-worker');
+  if (autoCopyQueue.length) busyReasons.push(`auto-copy-queue=${autoCopyQueue.length}`);
+  if (sessionCopyLocks.size) busyReasons.push(`session-copy-locks=${sessionCopyLocks.size}`);
+  if (busyReasons.length) {
+    switchGateLog(`[switch-gate] 等待会话同步 owner=${ownerLabel} reasons=${busyReasons.join(',')}`);
+    throw new Error('会话同步尚未完成，请稍后切换账号');
+  }
   accountSwitchInProgress = true;
   accountSwitchGateAt = Date.now();
   const token = ++accountSwitchGateToken;
+  switchGateLog(`[switch-gate] 获取 owner=${ownerLabel} token=${token}`);
   return () => {
     // 陈旧强制释放后，旧流程迟到的 release 绝不能清掉新一轮的占用。
     if (token !== accountSwitchGateToken || !accountSwitchInProgress) return;
+    switchGateLog(`[switch-gate] 释放 owner=${ownerLabel} token=${token} held=${Math.max(0, Date.now() - accountSwitchGateAt)}ms`);
     accountSwitchInProgress = false;
     accountSwitchGateAt = 0;
   };
@@ -4929,7 +4954,7 @@ async function acquireAutomationAccountSwitch(options) {
       for (const job of autoCopyJobs.values()) if (job.targetUid === uid) latest = job;
       assertAutoCopySucceeded(latest);
       // 空闲判定与「占位」之间不能有 await，否则两个调用者会同时以为自己拿到了锁。
-      return assertAccountSwitchIdle();
+      return assertAccountSwitchIdle('automation-switch');
     }
     const pending = Array.from(autoCopyJobs.values()).find((job) => job.status === 'queued' || job.status === 'running');
     automationSwitchProgress(options, 'waiting-sync', pending);
@@ -6418,6 +6443,7 @@ function automationSwitchAccount(account) {
     const releaseRendererReload = beginRendererReloadPriority();
     try {
       await preserveAccountSwitchTheme(uid);
+      await prepareLiveAuthBeforeSwitch();
       const acct = switchTo(DATA_DIR, uid, log);
       pendingAutomationAccountSwitch = { account: { uid: acct.uid, nickname: acct.nickname } };
       await reloadWorkBuddyPage();
@@ -6933,6 +6959,8 @@ const backupAuthRuntimeCache = new Map();
 //   ② `accountTokenRefreshInFlight` 复用进行中的批次 ⇒ 快速开关面板不会产生刷新风暴；
 //   ③ 单账号并发上限 3。
 let accountTokenRefreshInFlight = null;
+// 按 uid 复用进行中的单账号刷新任务，切号前等待其落盘，避免与登录文件写入交错。
+const accountTokenRefreshes = new Map();
 const TOKEN_REFRESH_STATE_FILE = path.join(DATA_DIR, 'token-refresh-state.json');
 let tokenRefreshState = null;
 
@@ -7042,8 +7070,19 @@ function persistRefreshedAccount(uid, file, root, stored, sourceSignature, sourc
   return { root, refreshed: true, persisted: true };
 }
 
-/** 账号备份刷新：读 → 刷 → 按原信封加密写回。加密态在刷新前先预检可写性。 */
+/** 账号备份刷新：同 uid 复用在途任务，读 → 刷 → 按原信封加密写回。 */
 async function refreshAccountBackupToken(uid, options = {}) {
+  const key = String(uid || '').trim();
+  const existing = key ? accountTokenRefreshes.get(key) : null;
+  if (existing) return existing;
+  const task = refreshAccountBackupTokenExecute(uid, options).finally(() => {
+    if (key && accountTokenRefreshes.get(key) === task) accountTokenRefreshes.delete(key);
+  });
+  if (key) accountTokenRefreshes.set(key, task);
+  return task;
+}
+
+async function refreshAccountBackupTokenExecute(uid, options = {}) {
   const file = accountBackupFile(uid);
   let root;
   let stored;
@@ -7117,10 +7156,16 @@ async function refreshAllAccountTokensOnPanelOpen() {
     const accounts = listAccounts(DATA_DIR);
     const results = new Array(accounts.length);
     let next = 0;
+    // 当前账号由客户端自行维护登录态与令牌轮换，后台批量刷新只处理其他账号。
+    const activeUid = String((currentAccount() || {}).uid || '').trim();
     const worker = async () => {
       while (next < accounts.length) {
         const index = next++;
         const uid = accounts[index].uid;
+        if (activeUid && uid === activeUid) {
+          results[index] = { refreshed: false, skipped: true, failed: false, reason: 'active-account' };
+          continue;
+        }
         try {
           const result = await refreshAccountBackupToken(uid, { dailyKeepalive: true, force: true });
           results[index] = { refreshed: result.refreshed === true, skipped: result.skipped === true, failed: !!result.error };
@@ -7143,6 +7188,21 @@ async function refreshAllAccountTokensOnPanelOpen() {
   });
   accountTokenRefreshInFlight = wrapped;
   return wrapped;
+}
+
+/** 切号前等在途刷新落盘，并把当前实时登录态对齐备份，避免切走后备份仍是过期凭据。 */
+async function prepareLiveAuthBeforeSwitch() {
+  if (accountTokenRefreshes.size) {
+    await Promise.allSettled(Array.from(accountTokenRefreshes.values()));
+  }
+  try { alignOfficialAuthStore('切号前对齐'); } catch (e) {
+    log(`[switch] 切号前官方凭证对齐失败: ${String(e && e.message || e).slice(0, 160)}`);
+  }
+  try {
+    if (AUTH_FILE && fs.existsSync(AUTH_FILE)) backupCurrent(DATA_DIR, log);
+  } catch (e) {
+    log(`[switch] 切号前实时登录态备份失败: ${String(e && e.message || e).slice(0, 160)}`);
+  }
 }
 
 /**
@@ -10486,7 +10546,7 @@ async function preSyncBeforeSwitch(fromUid, toUid, meta) {
   let releaseGate = null;
   // ⭐ holdGate：成功时把闸门**移交调用方**（由它在切号结束后释放），本函数不释放。
   let gateHandedOff = false;
-  try { releaseGate = assertAccountSwitchIdle(); }
+  try { releaseGate = assertAccountSwitchIdle('pre-sync'); }
   catch (busy) {
     const reason = '已有会话同步在进行，暂不能切号（请等它完成后再试）';
     setSwitchFlowPhase('failed', { error: reason });
@@ -21128,7 +21188,7 @@ function handleApiRoute(req, res) {
         // 只在「没有拿到预同步移交的闸门」时才自己占（同账号切换 / 源账号为空等跳过预同步的场合）。
         // 失败折成 409（handleApi 认 statusCode），让面板能区分「稍后重试」与真正的服务端错误。
         if (!releaseAccountSwitch) {
-          try { releaseAccountSwitch = await assertAccountSwitchIdle(); }
+          try { releaseAccountSwitch = await assertAccountSwitchIdle('api-switch'); }
           catch (busy) { const conflict = new Error(busy.message); conflict.statusCode = 409; throw conflict; }
         }
         // A9（上游 1.2.6）：renderer 可以把「切换前正在看的会话」带过来。
@@ -21164,6 +21224,7 @@ function handleApiRoute(req, res) {
         //   位置刻意放在 `preserveAccountSwitchTheme` 之后、`switchTo` 之前：
         //   前者是普通的 CDP 读写（不 reload），不需要被保护；后者到 reload 结束才是要保护的窗口。
         releaseRendererReload = body.reload ? beginRendererReloadPriority() : null;
+        await prepareLiveAuthBeforeSwitch();
         const acct = switchTo(DATA_DIR, uid, log);
         // [2026-10-02 吸纳上游 1.2.11] 文案修正：原来说「重启 WorkBuddy」，但实际**只需刷新窗口**
         // （daemon 已经在下面调 reloadWorkBuddyPage 做 CDP 刷新）。说「重启」会让用户多做一个多余动作。
