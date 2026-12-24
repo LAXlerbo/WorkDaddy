@@ -153,6 +153,8 @@ const {
   getAutoCopyLineageSyncedAt,
   setAutoCopyLineageSyncedAt,
   workbuddyModelsFile,
+  readModelsFile,
+  writeModelsFile,
   buildModelsFileDoc,
   normalizeModelsFileFormat,
   listOfficialModels,
@@ -177,6 +179,7 @@ const {
   setAccountNote,
 } = require('./lib.js');
 const { createThirdPartyImport } = require('./third-party-models.js');
+const { fetchRelayModels, applyRelayModels } = require('./token-relay.js');
 const { extractCreditSegments, sortCreditSegments, mergeCreditSegments, parseEnterpriseUsage, ENTERPRISE_EDITIONS } = require('./credit-segments.js');
 const { buildCreditResourceBody } = require('./credit-resource-queries.js');
 const { fetchUsageSinceAnchor, startOfLocalDay } = require('./credit-request-usage.js');
@@ -857,7 +860,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 //         CIM 查询加 -Filter 服务端过滤、周期性刷新 5s→15s）与 **1.2.41 失效卷保护**（会话工作目录巡检
 //         跳过卷已不存在的 cwd，同卷根只提示一次）；1.2.42–1.2.46 的「同步个性化」（persona 共享）
 //         **明确不吸纳**（用户判定对自己没用）。
-const DAEMON_VERSION = '1.11.9';
+const DAEMON_VERSION = '2.0.0';
 // 本「修改版」所基于的上游基线版本（原作者仓库 babygoton/WorkDaddy 的发布版本号）。
 // 「关于」页同时展示两个版本号：上游基线 + 本修改版；合并上游新版后由维护者手工更新此常量。
 //
@@ -918,7 +921,7 @@ const UPSTREAM_VERSION = '1.2.20';
 //         .wd-analysis/fixtures/session-sync.deltas.js 的 UPSTREAM_VERSION 已是 1.2.5），只有 daemon 这个常量漏更，
 //         导致「检查更新」把上游基线显示成 1.2.3、与代码事实不符。同步改了 README「与上游的差异」一节。
 //         ⚠️ 行为变化：semverCompare(原作者 latest, UPSTREAM_VERSION) 不再把 1.2.4/1.2.5 报成「上游有新版」。
-const DAEMON_BUILD_ID = 'release-1.11.9-20261220-client-account-sync-r15';
+const DAEMON_BUILD_ID = 'release-2.0.0-20261224-token-guide-r1';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
@@ -19807,6 +19810,32 @@ function handleApiRoute(req, res) {
         const result = await thirdPartyModels.import(body);
         return json(res, 200, { ok: true, confirmationRequired: result.confirmationRequired, duplicateIds: result.duplicateIds, imported: result.imported, replaced: result.replaced, sameIdSkipped: result.sameIdSkipped });
       } catch (_) { return json(res, 400, { ok: false, error: '第三方模型导入失败，请重新读取列表并确认；原配置备份会保留在本地' }); }
+    });
+  }
+  if (req.method === 'POST' && p === '/api/token-relay/models') {
+    return readBody(req).then(async (body) => {
+      try {
+        const models = await fetchRelayModels(body && body.apiKey);
+        return json(res, 200, { ok: true, models, count: models.length });
+      } catch (e) {
+        return json(res, 400, { ok: false, error: e.message || '拉取模型失败' });
+      }
+    });
+  }
+  if (req.method === 'POST' && p === '/api/token-relay/apply') {
+    return readBody(req).then(async (body) => {
+      try {
+        const result = await applyRelayModels({
+          apiKey: body && body.apiKey,
+          ids: body && body.ids,
+          readModelsFile: () => readModelsFile(workbuddyModelsFile()),
+          writeModelsFile: (parsed, models) => writeModelsFile(parsed, models),
+          backupDir: path.join(DATA_DIR, 'models-backups'),
+        });
+        return json(res, 200, { ok: true, ...result });
+      } catch (e) {
+        return json(res, 400, { ok: false, error: e.message || '写入模型配置失败' });
+      }
     });
   }
   if (req.method === 'POST' && p === '/api/models/backup') {

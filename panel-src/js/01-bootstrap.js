@@ -431,7 +431,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '领奖(mp)：task_code 为空': 'Claim reward (mp): task_code is empty',
     'Buddy 协议': 'Buddy agreement',
     ' 待领取': ' pending', 'Buddy 旅行': 'Buddy travel', '开启盲盒': 'Open blind box', '待抽奖': 'Draw chances', '未派出': 'Not departed', '刷新于 ': 'Refreshed at ', '尚未刷新': 'Not refreshed', '连续登录 ': 'Current streak ', '连续登录读取中': 'Loading streak', '连续登录读取失败': 'Streak unavailable', '补登卡': 'Makeup cards', ' 张': '', '入门档': 'Starter', '进阶档': 'Advanced', '巅峰档': 'Peak', '还差 ': '', ' 天': ' days remaining', '可领取': 'Available', '每日积分趋势': 'Daily Credits trend', '每日 Token 趋势': 'Daily Token trend',
-    '账号': 'Accounts', '主题': 'Theme', '会话': 'Sessions', '模型': 'Models', '增强': 'Enhance', '自动化': 'Automation', '电脑': 'Computer', '关于': 'About', '设置': 'Settings',
+    '账号': 'Accounts', '主题': 'Theme', '会话': 'Sessions', '模型': 'Models', '增强': 'Enhance', '词元': 'Tokens', '自动化': 'Automation', '电脑': 'Computer', '关于': 'About', '设置': 'Settings',
     // Theme settings. Wallpaper names and account images are not translated.
     '头像与机器人': 'Avatar & robot', '动效': 'Motion', '面板与动效': 'Panel & motion', '面板明暗': 'Panel appearance', '跟随客户端': 'Follow client', '浅色': 'Light', '深色': 'Dark', '自动': 'Auto', '仅调整 WorkDaddy 面板，不改变客户端主题。': 'Only the WorkDaddy panel changes, not the client theme.', '全部动效': 'Full motion', '流畅': 'Reduced', '极速': 'Static',
     '毛玻璃主题': 'Frosted theme', '内置壁纸': 'Built-in', '壁纸来源': 'Wallpaper source', '消息预览': 'Message preview',

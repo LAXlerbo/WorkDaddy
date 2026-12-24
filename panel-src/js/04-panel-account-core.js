@@ -68,6 +68,7 @@
     var spacesPane = root.querySelector('[data-pane="spaces"]');
     var modelsPane = root.querySelector('[data-pane="models"]');
     var enhancePane = root.querySelector('[data-pane="enhance"]');
+    var tokenPane = root.querySelector('[data-pane="token"]');
     var automationPane = root.querySelector('[data-pane="automations"]');
     var pcPane = root.querySelector('[data-pane="pc"]');
     var aboutPane = root.querySelector('[data-pane="about"]');

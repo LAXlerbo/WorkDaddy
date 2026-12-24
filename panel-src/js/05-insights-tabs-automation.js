@@ -269,7 +269,7 @@
     if (tabBar && modeButton) {
       tabBar.id = 'wbs-primary-tabs';
       tabBar.setAttribute('aria-orientation', 'vertical');
-      ['account','credits','sessions','automations','spaces','models','enhance','theme','pc','settings','about'].forEach(function (name) {
+      ['account','credits','sessions','automations','spaces','models','enhance','token','theme','pc','settings','about'].forEach(function (name) {
         var tab = tabBar.querySelector('[data-tab="' + name + '"]');
         if (tab) tabBar.appendChild(tab);
       });
@@ -378,6 +378,7 @@
       else { try { stopSessionCostPolling(); } catch (e) {} }
       if (name === 'models' && modelsPane && !modelsPane.dataset.built) buildModelsPane();
       if (name === 'enhance' && enhancePane && !enhancePane.dataset.built) buildEnhancePane();
+      if (name === 'token' && tokenPane && !tokenPane.dataset.built) buildTokenPane();
       if (name === 'automations' && automationPane && !automationPane.dataset.built) buildAutomationPane();
       // 轮询已改为「可见才跑」，故进入本页时主动补一次加载（已内置过则走 __wbsReload）
       if (name === 'automations' && automationPane && typeof automationPane.__wbsReload === 'function') { try { automationPane.__wbsReload(); } catch (e) {} }

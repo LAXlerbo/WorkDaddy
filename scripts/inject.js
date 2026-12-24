@@ -1403,7 +1403,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '领奖(mp)：task_code 为空': 'Claim reward (mp): task_code is empty',
     'Buddy 协议': 'Buddy agreement',
     ' 待领取': ' pending', 'Buddy 旅行': 'Buddy travel', '开启盲盒': 'Open blind box', '待抽奖': 'Draw chances', '未派出': 'Not departed', '刷新于 ': 'Refreshed at ', '尚未刷新': 'Not refreshed', '连续登录 ': 'Current streak ', '连续登录读取中': 'Loading streak', '连续登录读取失败': 'Streak unavailable', '补登卡': 'Makeup cards', ' 张': '', '入门档': 'Starter', '进阶档': 'Advanced', '巅峰档': 'Peak', '还差 ': '', ' 天': ' days remaining', '可领取': 'Available', '每日积分趋势': 'Daily Credits trend', '每日 Token 趋势': 'Daily Token trend',
-    '账号': 'Accounts', '主题': 'Theme', '会话': 'Sessions', '模型': 'Models', '增强': 'Enhance', '自动化': 'Automation', '电脑': 'Computer', '关于': 'About', '设置': 'Settings',
+    '账号': 'Accounts', '主题': 'Theme', '会话': 'Sessions', '模型': 'Models', '增强': 'Enhance', '词元': 'Tokens', '自动化': 'Automation', '电脑': 'Computer', '关于': 'About', '设置': 'Settings',
     // Theme settings. Wallpaper names and account images are not translated.
     '头像与机器人': 'Avatar & robot', '动效': 'Motion', '面板与动效': 'Panel & motion', '面板明暗': 'Panel appearance', '跟随客户端': 'Follow client', '浅色': 'Light', '深色': 'Dark', '自动': 'Auto', '仅调整 WorkDaddy 面板，不改变客户端主题。': 'Only the WorkDaddy panel changes, not the client theme.', '全部动效': 'Full motion', '流畅': 'Reduced', '极速': 'Static',
     '毛玻璃主题': 'Frosted theme', '内置壁纸': 'Built-in', '壁纸来源': 'Wallpaper source', '消息预览': 'Message preview',
@@ -3546,6 +3546,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       '<button class="wbs-tab" type="button" data-tab="spaces"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6q0-2 2-2h5l2 3h8q1 0 1 2v9q0 2-2 2H5q-2 0-2-2Z"/></svg><span>空间</span></button>',
       '<button class="wbs-tab" type="button" data-tab="models"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></svg><span>模型</span></button>',
       '<button class="wbs-tab" type="button" data-tab="enhance"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></svg><span>增强</span></button>',
+      '<button class="wbs-tab" type="button" data-tab="token"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h5M9.5 14.5h5"/></svg><span>词元</span></button>',
       '<button class="wbs-tab" type="button" data-tab="automations"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg><span>自动化</span></button>',
       '<button class="wbs-tab" type="button" data-tab="pc"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>电脑</span></button>',
       '<button class="wbs-tab" type="button" data-tab="about"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span>关于</span></button>',
@@ -3558,6 +3559,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       '<div class="wbs-pane" data-pane="spaces"></div>',
       '<div class="wbs-pane" data-pane="models"></div>',
       '<div class="wbs-pane" data-pane="enhance"></div>',
+      '<div class="wbs-pane" data-pane="token"></div>',
       '<div class="wbs-pane" data-pane="automations"></div>',
       '<div class="wbs-pane" data-pane="pc"></div>',
       '<div class="wbs-pane" data-pane="about"></div>',
@@ -6834,6 +6836,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     var spacesPane = root.querySelector('[data-pane="spaces"]');
     var modelsPane = root.querySelector('[data-pane="models"]');
     var enhancePane = root.querySelector('[data-pane="enhance"]');
+    var tokenPane = root.querySelector('[data-pane="token"]');
     var automationPane = root.querySelector('[data-pane="automations"]');
     var pcPane = root.querySelector('[data-pane="pc"]');
     var aboutPane = root.querySelector('[data-pane="about"]');
@@ -9704,7 +9707,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     if (tabBar && modeButton) {
       tabBar.id = 'wbs-primary-tabs';
       tabBar.setAttribute('aria-orientation', 'vertical');
-      ['account','credits','sessions','automations','spaces','models','enhance','theme','pc','settings','about'].forEach(function (name) {
+      ['account','credits','sessions','automations','spaces','models','enhance','token','theme','pc','settings','about'].forEach(function (name) {
         var tab = tabBar.querySelector('[data-tab="' + name + '"]');
         if (tab) tabBar.appendChild(tab);
       });
@@ -9813,6 +9816,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       else { try { stopSessionCostPolling(); } catch (e) {} }
       if (name === 'models' && modelsPane && !modelsPane.dataset.built) buildModelsPane();
       if (name === 'enhance' && enhancePane && !enhancePane.dataset.built) buildEnhancePane();
+      if (name === 'token' && tokenPane && !tokenPane.dataset.built) buildTokenPane();
       if (name === 'automations' && automationPane && !automationPane.dataset.built) buildAutomationPane();
       // 轮询已改为「可见才跑」，故进入本页时主动补一次加载（已内置过则走 __wbsReload）
       if (name === 'automations' && automationPane && typeof automationPane.__wbsReload === 'function') { try { automationPane.__wbsReload(); } catch (e) {} }
@@ -16348,6 +16352,130 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         }, 1000);
       });
     }
+    var TOKEN_RELAY_DASHBOARD = 'https://api.subnest.top/dashboard';
+    var TOKEN_RELAY_URL = 'https://api.subnest.top/v1';
+    function buildTokenPane() {
+      if (!tokenPane) return;
+      tokenPane.dataset.built = '1';
+      tokenPane.innerHTML = '<div class="wd-token-guide">' +
+        '<header class="wdt-head"><div><h3>词元中转站配置</h3><small>按步骤获取密钥，拉取可用模型并写入客户端配置</small></div>' +
+        '<button type="button" class="wdt-link" id="wdt-open-dash" data-wbs-i18n-skip>打开控制台</button></header>' +
+        '<div class="wdt-flow" aria-hidden="true">' +
+          '<svg viewBox="0 0 360 52" width="100%" height="52" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+            '<rect x="6" y="7" width="74" height="38" rx="8"/><path d="M20 20h46M20 29h32"/>' +
+            '<path d="M90 26h22m-6-6 6 6-6 6"/>' +
+            '<rect x="122" y="7" width="74" height="38" rx="8"/><path d="M136 26h46m-32-9h18v18h-18z"/>' +
+            '<path d="M206 26h22m-6-6 6 6-6 6"/>' +
+            '<rect x="238" y="7" width="116" height="38" rx="8"/><path d="M252 20h66M252 29h48"/>' +
+          '</svg>' +
+        '</div>' +
+        '<ol class="wdt-steps">' +
+          '<li><b>注册并登录</b><span>点击「打开控制台」，在 ' + esc(TOKEN_RELAY_DASHBOARD.replace(/^https:\/\//, '')) + ' 注册账号。</span></li>' +
+          '<li><b>创建 API Key</b><span>在控制台的密钥管理页面新建密钥并复制完整字符串（仅显示一次）。</span></li>' +
+          '<li><b>粘贴并导入</b><span>填入下方输入框，拉取模型后勾选需要的条目，一键写入客户端配置。</span></li>' +
+        '</ol>' +
+        '<section class="wdt-key-card">' +
+          '<label for="wdt-apikey">API Key</label>' +
+          '<div class="wdt-key-row">' +
+            '<input id="wdt-apikey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 API Key（sk-...）">' +
+            '<button type="button" class="wdt-ghost" id="wdt-toggle-key" data-wbs-i18n-skip>显示</button>' +
+            '<button type="button" class="wdt-primary" id="wdt-fetch" data-wbs-i18n-skip>拉取模型</button>' +
+          '</div>' +
+          '<div class="wdt-status" id="wdt-status" role="status"></div>' +
+        '</section>' +
+        '<section class="wdt-models" id="wdt-models" hidden>' +
+          '<div class="wdt-models-head"><b>可用模型 <span id="wdt-count"></span></b>' +
+          '<div><button type="button" class="wdt-ghost" id="wdt-all" data-wbs-i18n-skip>全选</button>' +
+          '<button type="button" class="wdt-ghost" id="wdt-none" data-wbs-i18n-skip>清空</button></div></div>' +
+          '<div class="wdt-model-list" id="wdt-model-list"></div>' +
+          '<div class="wdt-apply-row"><button type="button" class="wdt-primary" id="wdt-apply" data-wbs-i18n-skip>写入模型配置</button>' +
+          '<small>新增自定义模型配置（工具调用 / 图片输入 / 思考模式）默认开启，思考程度默认 high；取消勾选不会删除已配置模型；写入前将自动备份当前配置文件</small></div>' +
+        '</section>' +
+      '</div>';
+      var keyInput = tokenPane.querySelector('#wdt-apikey');
+      var statusEl = tokenPane.querySelector('#wdt-status');
+      var modelsBox = tokenPane.querySelector('#wdt-models');
+      var modelList = tokenPane.querySelector('#wdt-model-list');
+      var countEl = tokenPane.querySelector('#wdt-count');
+      var fetchBtn = tokenPane.querySelector('#wdt-fetch');
+      var applyBtn = tokenPane.querySelector('#wdt-apply');
+      var available = [];
+      var configured = new Set();
+      function setStatus(text, isError) {
+        statusEl.textContent = text || '';
+        statusEl.classList.toggle('wdt-error', !!isError);
+      }
+      function loadConfigured() {
+        return api('/api/models').then(function (data) {
+          configured = new Set((data.official || []).filter(function (m) {
+            return String(m.url || '').trim() === TOKEN_RELAY_URL;
+          }).map(function (m) { return String(m.id || m.name || ''); }));
+        }).catch(function () {});
+      }
+      function renderModels() {
+        countEl.textContent = '(' + available.length + ')';
+        modelList.innerHTML = available.map(function (m) {
+          var ready = configured.has(m.id);
+          return '<label class="wdt-model-row"><input type="checkbox" value="' + escAttr(m.id) + '"' + (ready ? ' checked' : '') + '>' +
+            '<span class="wdt-model-name">' + esc(m.id) + '</span>' +
+            (ready ? '<em class="wdt-ready">已配置</em>' : '') + '</label>';
+        }).join('');
+        modelsBox.hidden = false;
+      }
+      function postJson(url, body) {
+        return api(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      }
+      tokenPane.querySelector('#wdt-open-dash').addEventListener('click', function () {
+        postJson('/api/open-url', { url: TOKEN_RELAY_DASHBOARD })
+          .catch(function (error) { setStatus(error.message || '无法打开控制台', true); });
+      });
+      tokenPane.querySelector('#wdt-toggle-key').addEventListener('click', function () {
+        var show = keyInput.type === 'password';
+        keyInput.type = show ? 'text' : 'password';
+        this.textContent = show ? '隐藏' : '显示';
+      });
+      fetchBtn.addEventListener('click', function () {
+        var apiKey = keyInput.value.trim();
+        if (!apiKey) { setStatus('请先粘贴 API Key', true); keyInput.focus(); return; }
+        fetchBtn.disabled = true;
+        setStatus('正在拉取可用模型…');
+        postJson('/api/token-relay/models', { apiKey: apiKey }).then(function (data) {
+          available = data.models || [];
+          return loadConfigured().then(function () {
+            renderModels();
+            var readyCount = available.filter(function (m) { return configured.has(m.id); }).length;
+            setStatus('拉取成功，共 ' + available.length + ' 个可用模型；其中已配置 ' + readyCount + ' 个。');
+          });
+        }).catch(function (error) {
+          modelsBox.hidden = true;
+          setStatus(error.message || '拉取失败，请检查 Key 是否正确', true);
+        }).finally(function () { fetchBtn.disabled = false; });
+      });
+      tokenPane.querySelector('#wdt-all').addEventListener('click', function () {
+        modelList.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.checked = true; });
+      });
+      tokenPane.querySelector('#wdt-none').addEventListener('click', function () {
+        modelList.querySelectorAll('input[type="checkbox"]').forEach(function (box) { box.checked = false; });
+      });
+      applyBtn.addEventListener('click', function () {
+        var apiKey = keyInput.value.trim();
+        var ids = Array.from(modelList.querySelectorAll('input[type="checkbox"]:checked'), function (box) { return box.value; });
+        if (!apiKey) { setStatus('请先粘贴 API Key', true); return; }
+        if (!ids.length) { setStatus('请先勾选至少一个模型', true); return; }
+        applyBtn.disabled = true;
+        setStatus('正在写入模型配置…');
+        postJson('/api/token-relay/apply', { apiKey: apiKey, ids: ids }).then(function (data) {
+          ids.forEach(function (id) { configured.add(id); });
+          renderModels();
+          var backupHint = data.backup ? '；已自动备份为 ' + data.backup.split(/[\\/]/).pop() : '';
+          setStatus('写入完成：新增 ' + data.added + '、覆盖 ' + data.updated + (data.skipped ? '、去重 ' + data.skipped : '') + backupHint + '。');
+          toast('已写入 ' + (data.added + data.updated) + ' 个模型配置', false, root);
+        }).catch(function (error) {
+          setStatus(error.message || '写入失败，请重试', true);
+        }).finally(function () { applyBtn.disabled = false; });
+      });
+      loadConfigured();
+    }
     // ===== 主题系统（WorkDaddy 换肤）：segmented 切换 =====
     // 主题 = CSS 变量覆盖（--wb-* / --dc-*），daemon 通过 CDP 注入 <style>。
     // 只提供四个入口：官方主题(default) 与 WorkDaddy 官方主题(nebula)、官方内置深色主题(eye-care/cyber-purple)
@@ -16388,7 +16516,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         setTimeout: setBuildTimeout, clearTimeout: function (id) { clearTimeout(id); },
         openWebsite: function () {
           api('/api/open-url', { method: 'POST', headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ url: 'https://www.workdaddy.dev' })
+            body: JSON.stringify({ url: 'https://github.com/LAXlerbo/WorkDaddy' })
           }).catch(function (e) { toast('打开官网失败: ' + (e.message || e), true, root); });
         },
         unlockDebug: function () {
@@ -26072,6 +26200,46 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel .wd-decision input{accent-color:var(--wd-ink)}',
     '.wbs-panel .wd-decision :is(button,input,select):focus-visible{outline:2px solid var(--wd-ink);outline-offset:2px}',
     '@container hub (max-width:440px){.wbs-panel .wd-decision .wbs-modal{padding:var(--wbx-s3)}.wbs-panel .wd-decision .wbs-modal-title{font-size:var(--wbx-fs-card-title)}.wbs-panel .wd-decision .wbs-sync-row{align-items:stretch;flex-direction:column;gap:var(--wbx-s1)}.wbs-panel .wd-decision .wbs-sync-select{flex:auto;width:100%}}',
+    '.wd-token-guide{display:flex;flex-direction:column;gap:var(--wbx-s3,12px);flex:1;min-height:0;padding:var(--wbx-s3,12px);overflow-y:auto;overscroll-behavior:contain;background:var(--wbx-surface,#fff);color:var(--wbx-text,#192324);border-radius:var(--wbx-r-card,10px);border:var(--wbx-hairline-w,1px) solid var(--wbx-hairline,#e5e8ea)}',
+    '.wdt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}',
+    '.wdt-head h3{margin:0;font:600 14px/1.4 var(--wbx-font-body)}',
+    '.wdt-head small{display:block;margin-top:3px;color:var(--wbx-text-secondary,#59656c);font:400 11px/1.5 var(--wbx-font-body)}',
+    '.wdt-link{flex:none;height:28px;padding:0 10px;border:1px solid var(--wbx-hairline,#e5e8ea);border-radius:var(--wbx-r-control,7px);background:var(--wbx-accent-soft,#e3f4ec);color:var(--wbx-accent-strong,#09694d);font:500 11px/1 var(--wbx-font-body);cursor:pointer}',
+    '.wdt-link:hover{filter:brightness(.96)}',
+    '.wdt-flow{padding:8px 12px;border-radius:var(--wbx-r-control,8px);background:var(--wbx-surface-subtle,#f5f7f7);color:var(--wbx-text-secondary,#59656c)}',
+    '.wdt-steps{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}',
+    '.wdt-steps li{display:flex;flex-direction:column;gap:2px;padding:9px 12px;border:1px solid var(--wbx-hairline,#e5e8ea);border-radius:var(--wbx-r-control,8px);background:var(--wbx-surface-subtle,#f5f7f7)}',
+    '.wdt-steps li b{font:600 12px/1.4 var(--wbx-font-body)}',
+    '.wdt-steps li b:before{content:counter(step);display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:7px;border-radius:50%;background:var(--wbs-primary,#22c55e);color:#fff;font-size:10px}',
+    '.wdt-steps{counter-reset:step}',
+    '.wdt-steps li b{counter-increment:step}',
+    '.wdt-steps li span{color:var(--wbx-text-secondary,#59656c);font:400 11px/1.55 var(--wbx-font-body);overflow-wrap:anywhere}',
+    '.wdt-key-card,.wdt-models{display:flex;flex-direction:column;gap:8px;padding:11px 12px;border:1px solid var(--wbx-hairline,#e5e8ea);border-radius:var(--wbx-r-control,8px)}',
+    '.wdt-key-card label{font:600 12px/1.4 var(--wbx-font-body)}',
+    '.wdt-key-row{display:flex;gap:6px;flex-wrap:wrap}',
+    '.wdt-key-row input{flex:1;min-width:150px;height:30px;padding:0 9px;border:1px solid var(--wbx-hairline,#e5e8ea);border-radius:var(--wbx-r-control,7px);background:var(--wbx-surface,#fff);color:var(--wbx-text,#192324);font:400 11px/1 var(--wbx-font-mono,ui-monospace,monospace)}',
+    '.wdt-key-row input:focus-visible{outline:2px solid var(--wbs-primary);outline-offset:1px}',
+    '.wdt-primary,.wdt-ghost{flex:none;height:30px;padding:0 11px;border-radius:var(--wbx-r-control,7px);font:500 11px/1 var(--wbx-font-body);cursor:pointer;white-space:nowrap}',
+    '.wdt-primary{border:0;background:var(--wbs-primary,#22c55e);color:#fff}',
+    '.wdt-primary:disabled,.wdt-ghost:disabled{opacity:.55;cursor:wait}',
+    '.wdt-ghost{border:1px solid var(--wbx-hairline,#e5e8ea);background:var(--wbx-surface-subtle,#f5f7f7);color:var(--wbx-text,#192324)}',
+    '.wdt-status{min-height:16px;color:var(--wbx-text-secondary,#59656c);font:400 11px/1.5 var(--wbx-font-body);overflow-wrap:anywhere}',
+    '.wdt-status.wdt-error{color:var(--wbx-danger,#d92d20)}',
+    '.wdt-models[hidden]{display:none}',
+    '.wdt-models-head{display:flex;align-items:center;justify-content:space-between;gap:8px}',
+    '.wdt-models-head b{font:600 12px/1.4 var(--wbx-font-body)}',
+    '.wdt-models-head b span{color:var(--wbx-text-secondary,#59656c);font-weight:400}',
+    '.wdt-models-head>div{display:flex;gap:5px}',
+    '.wdt-models-head .wdt-ghost{height:24px;padding:0 8px}',
+    '.wdt-model-list{display:flex;flex-direction:column;gap:4px;max-height:240px;overflow-y:auto;overscroll-behavior:contain}',
+    '.wdt-model-row{display:flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid var(--wbx-hairline,#e5e8ea);border-radius:6px;cursor:pointer;font:400 11px/1.4 var(--wbx-font-body)}',
+    '.wdt-model-row:hover{background:var(--wbx-surface-subtle,#f5f7f7)}',
+    '.wdt-model-name{flex:none;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}',
+    '.wdt-model-row code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--wbx-text-secondary,#59656c);font:400 10px/1.4 var(--wbx-font-mono,ui-monospace,monospace)}',
+    '.wdt-ready{flex:none;font-style:normal;font-size:10px;color:var(--wbx-accent-strong,#09694d)}',
+    '.wdt-apply-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
+    '.wdt-apply-row small{flex:1;min-width:140px;color:var(--wbx-text-secondary,#59656c);font:400 10px/1.4 var(--wbx-font-body)}',
+    '.wdt-primary:focus-visible,.wdt-ghost:focus-visible,.wdt-link:focus-visible{outline:2px solid var(--wbs-primary);outline-offset:2px}',
     '.wbs-panel.wbs-primary-nav .wd-find>input[type="search"]:focus{outline:none;box-shadow:none;border:0;background:transparent}',
     '.wbs-panel :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:2px}',
     '.wbs-panel :is(.wbs-ops-popover,.wbs-modal){animation:none;transform:translateY(0);transition:opacity var(--wbx-dur-pop) var(--wbx-ease-enter),transform var(--wbx-dur-pop) var(--wbx-ease-enter)}',
