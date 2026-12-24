@@ -180,6 +180,11 @@ const {
 } = require('./lib.js');
 const { createThirdPartyImport } = require('./third-party-models.js');
 const { fetchRelayModels, applyRelayModels } = require('./token-relay.js');
+const {
+  VIDEO_MAX_BYTES, VIDEO_HEAD_BYTES, VIDEO_LAYER_CSS,
+  sniffVideo, resolveVideoFile, videoRootBackground,
+  updateVideoInRenderer, disposeVideoInRenderer,
+} = require('./wallpaper-video.js');
 const { extractCreditSegments, sortCreditSegments, mergeCreditSegments, parseEnterpriseUsage, ENTERPRISE_EDITIONS } = require('./credit-segments.js');
 const { buildCreditResourceBody } = require('./credit-resource-queries.js');
 const { fetchUsageSinceAnchor, startOfLocalDay } = require('./credit-request-usage.js');
@@ -15154,6 +15159,155 @@ function readBackgroundBlur() {
   return blur;
 }
 
+/** 主题元数据文件位置：兼容 themes/<id>.json 与 themes/<id>/theme.json。 */
+function themeMetaFile(rawId) {
+  const safeId = String(rawId || '').replace(/[^A-Za-z0-9_-]/g, '_');
+  if (!safeId) return null;
+  const dir = path.join(THEMES_DIR, safeId);
+  const flat = path.join(THEMES_DIR, safeId + '.json');
+  return { id: safeId, dir, file: fs.existsSync(flat) ? flat : path.join(dir, 'theme.json') };
+}
+
+/** 流式落盘视频上传，保留文件头用于格式嗅探。 */
+function streamVideoBodyToFile(req, dest, maxBytes) {
+  return new Promise((resolve, reject) => {
+    const headChunks = [];
+    let headBytes = 0, size = 0, failure = null, settled = false;
+    const finish = (fn, arg) => { if (!settled) { settled = true; fn(arg); } };
+    const stream = fs.createWriteStream(dest, { mode: 0o600 });
+    stream.on('error', (e) => { failure = failure || e; });
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        failure = failure || new Error('视频不能超过 ' + Math.round(maxBytes / 1048576) + 'MB');
+        req.destroy(); stream.destroy(); return;
+      }
+      if (headBytes < VIDEO_HEAD_BYTES) {
+        const take = chunk.subarray(0, VIDEO_HEAD_BYTES - headBytes);
+        headChunks.push(take); headBytes += take.length;
+      }
+      if (failure) return;
+      stream.write(chunk);
+    });
+    req.on('aborted', () => { failure = failure || new Error('视频上传已中断'); stream.destroy(); });
+    req.on('error', (e) => { failure = failure || e; stream.destroy(); });
+    req.on('end', () => {
+      stream.end(() => {
+        if (failure) { fs.promises.rm(dest, { force: true }).catch(() => {}); return finish(reject, failure); }
+        finish(resolve, { size, head: Buffer.concat(headChunks) });
+      });
+    });
+    stream.on('close', () => {
+      if (failure) { fs.promises.rm(dest, { force: true }).catch(() => {}); finish(reject, failure); }
+    });
+  });
+}
+
+let lastVideoKey = '';
+
+/** 把视频层装入渲染进程；key 未变时复用已加载的 blob。 */
+async function applyVideoWallpaperByCdp(video, id) {
+  if (!cdp.connected) return false;
+  const key = [id, video.name, video.size, Math.round(video.mtime)].join(':');
+  try {
+    const r = await cdpSend('Runtime.evaluate', {
+      expression: '(' + updateVideoInRenderer.toString() + ')(' + JSON.stringify({
+        url: `http://${HOST}:${ACTUAL_PORT}/api/theme-video?id=${encodeURIComponent(id)}&v=${Math.round(video.mtime)}`,
+        token: API_TOKEN,
+        key,
+        css: VIDEO_LAYER_CSS,
+      }) + ')',
+      awaitPromise: true, returnByValue: true, timeout: 30000,
+    });
+    const ok = !!(r && r.result && r.result.value === true);
+    if (ok) lastVideoKey = key;
+    else log('[theme] 视频壁纸未能挂载: ' + key);
+    return ok;
+  } catch (e) {
+    log('[theme] 视频壁纸应用失败: ' + (e && e.message));
+    return false;
+  }
+}
+
+/** 摘掉视频层（切回图片壁纸 / 移除视频 / 关闭接管）。 */
+async function disposeVideoWallpaperByCdp() {
+  lastVideoKey = '';
+  if (!cdp.connected) return false;
+  try {
+    await cdpSend('Runtime.evaluate', {
+      expression: '(' + disposeVideoInRenderer.toString() + ')()',
+      returnByValue: true, timeout: 5000,
+    });
+    return true;
+  } catch (_) { return false; }
+}
+
+function writeThemeVideoMeta(meta, patch, fallback) {
+  let theme = null;
+  try { if (fs.existsSync(meta.file)) theme = JSON.parse(fs.readFileSync(meta.file, 'utf8')) || null; } catch (_) {}
+  if (!theme) theme = { ...(fallback || {}) };
+  Object.assign(theme, patch);
+  fs.mkdirSync(path.dirname(meta.file), { recursive: true });
+  fs.writeFileSync(meta.file, JSON.stringify(theme, null, 2) + '\n', { mode: 0o600 });
+}
+
+async function handleThemeVideoUpload(req, res, url) {
+  const meta = themeMetaFile(url.searchParams.get('id'));
+  if (!meta) return json(res, 400, { ok: false, error: '缺少主题 id' });
+  if (['default', 'dark', 'light', 'system'].includes(meta.id)) {
+    return json(res, 400, { ok: false, error: '官方浅色/深色主题不支持壁纸，请先切到毛玻璃主题' });
+  }
+  const existing = getTheme(meta.id);
+  if (!existing || !existing.colors) return json(res, 400, { ok: false, error: '主题不存在: ' + meta.id });
+  const declared = Number(req.headers['content-length'] || 0);
+  if (!Number.isFinite(declared) || declared <= 0) return json(res, 411, { ok: false, error: '缺少 Content-Length' });
+  if (declared > VIDEO_MAX_BYTES) return json(res, 413, { ok: false, error: '视频不能超过 ' + Math.round(VIDEO_MAX_BYTES / 1048576) + 'MB' });
+
+  fs.mkdirSync(meta.dir, { recursive: true });
+  const tmp = path.join(meta.dir, 'upload-' + Date.now().toString(36) + '.part');
+  const { size, head } = await streamVideoBodyToFile(req, tmp, VIDEO_MAX_BYTES);
+  const format = sniffVideo(head);
+  if (!format) {
+    await fs.promises.rm(tmp, { force: true }).catch(() => {});
+    return json(res, 400, { ok: false, error: '仅支持 MP4 / WebM 视频' });
+  }
+  const fileName = 'background.' + format.ext;
+  for (const ext of ['mp4', 'webm']) {
+    const old = path.join(meta.dir, 'background.' + ext);
+    try { if (fs.existsSync(old)) fs.rmSync(old, { force: true }); } catch (_) {}
+  }
+  fs.renameSync(tmp, path.join(meta.dir, fileName));
+  writeThemeVideoMeta(meta, { video: fileName }, existing);
+  try {
+    fs.writeFileSync(path.join(DATA_DIR, 'current-theme.json'), JSON.stringify({ id: meta.id, at: new Date().toISOString() }, null, 2));
+  } catch (_) {}
+  log(`[theme] 上传视频壁纸 -> ${meta.id}/${fileName} (${size}B)`);
+  const info = await applyThemeByCdp(meta.id).catch(() => null);
+  return json(res, 200, {
+    ok: true, video: fileName, size, mime: format.mime,
+    applied: !!info, mounted: !!(info && info.video), id: meta.id,
+  });
+}
+
+async function handleThemeVideoDelete(res, url) {
+  const meta = themeMetaFile(url.searchParams.get('id'));
+  if (!meta) return json(res, 400, { ok: false, error: '缺少主题 id' });
+  let removed = false;
+  for (const ext of ['mp4', 'webm']) {
+    const file = path.join(meta.dir, 'background.' + ext);
+    try { if (fs.existsSync(file)) { fs.rmSync(file, { force: true }); removed = true; } } catch (_) {}
+  }
+  try {
+    if (fs.existsSync(meta.file)) {
+      const theme = JSON.parse(fs.readFileSync(meta.file, 'utf8')) || {};
+      if (theme.video) { delete theme.video; fs.writeFileSync(meta.file, JSON.stringify(theme, null, 2)); removed = true; }
+    }
+  } catch (_) {}
+  if (removed) log('[theme] 移除视频壁纸 -> ' + meta.id);
+  const applied = await applyThemeByCdp(meta.id).then(() => true).catch(() => false);
+  return json(res, 200, { ok: true, removed, applied, id: meta.id });
+}
+
 async function applyThemeByCdp(id, options = {}) {
   if (!PROFILE.capabilities.theme) throw new Error(`${PROFILE.name} 暂不支持主题功能`);
   if (options.release && readSessionState().themeTakeoverEnabled !== false) return { applied: false, takeover: true };
@@ -15203,76 +15357,84 @@ async function applyThemeByCdp(id, options = {}) {
   }
   const extrasCss = themeExtrasCss(id);
   const isDark = !!(theme && theme.dark);
-  // 背景图：主题 JSON 带 image 字段时，从 themes/<id>/<image> 读取转 data URL（WBSS 方案：#root 背景 + 容器透明化）
+  // 背景层：主题带 video 且文件存在时优先视频壁纸，否则沿用图片方案。
   let bgCssStr = '';
-  if (theme && theme.image) {
+  let themeVideo = null;
+  if (theme && theme.video) {
     try {
-      const safeId = String(theme.id || id).replace(/[^A-Za-z0-9_-]/g, '_');
-      const candidates = [
-        path.join(THEMES_DIR, safeId, String(theme.image).replace(/^\.\.?[/\\]/, '')),
-        path.join(THEMES_DIR, safeId, 'background.' + String(theme.image).split('.').pop()),
-        path.join(THEMES_DIR, String(theme.image).replace(/^\.\.?[/\\]/, '')),
-      ];
-      let imgPath = null;
-      for (const c of candidates) {
-        if (fs.existsSync(c)) { imgPath = c; break; }
-      }
-      // 兜底：按文件名在 themes 所有子目录里搜索（兼容旧 build 上传时目录 id 与主题 id 不一致的情况）
-      if (!imgPath) {
-        try {
-          const wanted = String(theme.image).split('/').pop().split('\\').pop();
-          for (const sub of fs.readdirSync(THEMES_DIR)) {
-            const p = path.join(THEMES_DIR, sub, wanted);
-            if (fs.existsSync(p)) { imgPath = p; break; }
-          }
-        } catch (_) {}
-      }
-      if (imgPath) {
-        const buf = fs.readFileSync(imgPath);
-        const ext = path.extname(imgPath).toLowerCase().replace('.jpeg', '.jpg');
-        const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
-        const dataUrl = 'data:' + mime + ';base64,' + buf.toString('base64');
-        // WBSS 背景图方案：背景图铺 #root，容器透明 + 半透明毛玻璃让底图透出
-        // 遮罩/半透明度调低（40%/34%/30%）：背景图偏暗时让图更透出，毛玻璃更可见
-        // 全局黑色蒙版（默认 0.3，面板主题页可调）：rgba(0,0,0,α) 压在最上层，让背景图更沉、文字更可读
-        // 注意：opacity=0 是合法的「关闭蒙版」，不能用 || 兜底（0 会被当成 falsy 变成 0.1）
-        const maskFile = path.join(DATA_DIR, 'mask.json');
-        let mask = 0.3;
-        try {
-          if (fs.existsSync(maskFile)) {
-            const v = parseFloat(JSON.parse(fs.readFileSync(maskFile, 'utf8')).opacity);
-            if (!Number.isNaN(v)) mask = Math.min(1, Math.max(0, v));
-          }
-        } catch (_) {}
-        const blur = readBackgroundBlur();
-        const blurPx = Math.round(blur * MAX_BACKGROUND_BLUR_PX * 10) / 10;
-        const blurCss = blurPx > 0
-          ? 'backdrop-filter:blur(' + blurPx + 'px);-webkit-backdrop-filter:blur(' + blurPx + 'px);'
-          : 'backdrop-filter:none;-webkit-backdrop-filter:none;';
-        bgCssStr = [
-          '#root{background:',
-          'linear-gradient(rgba(0,0,0,' + mask + '),rgba(0,0,0,' + mask + ')),',
-          'linear-gradient(90deg,color-mix(in srgb,var(--wb-bg-primary) 40%,transparent) 0 18%,transparent 42%),',
-          'linear-gradient(180deg,transparent 0 58%,color-mix(in srgb,var(--wb-bg-primary) 50%,transparent) 100%),',
-          'url(' + dataUrl + ') right center / cover no-repeat fixed !important;}',
-          'body[data-vscode-theme-name] .teams-container,body[data-vscode-theme-name] .teams-container.is-mac{background:transparent !important;' + blurCss + '}',
-          'body[data-vscode-theme-name] [data-view-id]{background:transparent !important}',
-          'body[data-vscode-theme-name] .main-content{background:transparent !important}',
-          // 左侧菜单（会话列表）透明（用户 08-30 00:46 要求去掉毛玻璃，连同子组件全透明，背景图直接透出）
-          'body[data-vscode-theme-name] .conversation-list,body[data-vscode-theme-name] [data-view-id=sidebar]{background:transparent !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
-          // 输入框区域：毛玻璃背景（用户要求加回：半透明 + 模糊，背景图透出）
-          // 注意：聊天页 [class*="input-area-container"] 父容器改为透明（patch-40 处理），
-          // 主页 .wb-home-composer 也改为透明（patch-37），毛玻璃只保留在输入框主体 _mainArea（patch-40）。
-          'body[data-vscode-theme-name] [class*="chat-input"]{background:color-mix(in srgb,var(--wb-bg-primary) 40%,transparent) !important;backdrop-filter:blur(20px) saturate(1.15);-webkit-backdrop-filter:blur(20px) saturate(1.15)}',
-          // 主内容区底部渐变保证可读
-          'body[data-vscode-theme-name] [data-view-id=main-content]{background:linear-gradient(180deg,transparent 0 38%,color-mix(in srgb,var(--wb-bg-primary) 55%,transparent) 100%) !important}',
-        ].join('');
+      const videoPath = resolveVideoFile(THEMES_DIR, theme.id || id, theme.video);
+      if (videoPath) {
+        const stat = fs.statSync(videoPath);
+        themeVideo = { path: videoPath, name: String(theme.video), size: stat.size, mtime: stat.mtimeMs };
+      } else log('[theme] 视频壁纸文件缺失，回落到图片背景: ' + theme.video);
+    } catch (_) {}
+  }
+  if (themeVideo || (theme && theme.image)) {
+    try {
+      const maskFile = path.join(DATA_DIR, 'mask.json');
+      let mask = 0.3;
+      try {
+        if (fs.existsSync(maskFile)) {
+          const v = parseFloat(JSON.parse(fs.readFileSync(maskFile, 'utf8')).opacity);
+          if (!Number.isNaN(v)) mask = Math.min(1, Math.max(0, v));
+        }
+      } catch (_) {}
+      const blur = readBackgroundBlur();
+      const blurPx = Math.round(blur * MAX_BACKGROUND_BLUR_PX * 10) / 10;
+      const blurCss = blurPx > 0
+        ? 'backdrop-filter:blur(' + blurPx + 'px);-webkit-backdrop-filter:blur(' + blurPx + 'px);'
+        : 'backdrop-filter:none;-webkit-backdrop-filter:none;';
+      const containerCss = [
+        'body[data-vscode-theme-name] .teams-container,body[data-vscode-theme-name] .teams-container.is-mac{background:transparent !important;' + blurCss + '}',
+        'body[data-vscode-theme-name] [data-view-id]{background:transparent !important}',
+        'body[data-vscode-theme-name] .main-content{background:transparent !important}',
+        'body[data-vscode-theme-name] .conversation-list,body[data-vscode-theme-name] [data-view-id=sidebar]{background:transparent !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}',
+        'body[data-vscode-theme-name] [class*="chat-input"]{background:color-mix(in srgb,var(--wb-bg-primary) 40%,transparent) !important;backdrop-filter:blur(20px) saturate(1.15);-webkit-backdrop-filter:blur(20px) saturate(1.15)}',
+        'body[data-vscode-theme-name] [data-view-id=main-content]{background:linear-gradient(180deg,transparent 0 38%,color-mix(in srgb,var(--wb-bg-primary) 55%,transparent) 100%) !important}',
+      ].join('');
+      if (themeVideo) {
+        bgCssStr = videoRootBackground(mask) + containerCss;
+      } else {
+        const safeId = String(theme.id || id).replace(/[^A-Za-z0-9_-]/g, '_');
+        const candidates = [
+          path.join(THEMES_DIR, safeId, String(theme.image).replace(/^\.\.?[/\\]/, '')),
+          path.join(THEMES_DIR, safeId, 'background.' + String(theme.image).split('.').pop()),
+          path.join(THEMES_DIR, String(theme.image).replace(/^\.\.?[/\\]/, '')),
+        ];
+        let imgPath = null;
+        for (const c of candidates) {
+          if (fs.existsSync(c)) { imgPath = c; break; }
+        }
+        if (!imgPath) {
+          try {
+            const wanted = String(theme.image).split('/').pop().split('\\').pop();
+            for (const sub of fs.readdirSync(THEMES_DIR)) {
+              const p = path.join(THEMES_DIR, sub, wanted);
+              if (fs.existsSync(p)) { imgPath = p; break; }
+            }
+          } catch (_) {}
+        }
+        if (imgPath) {
+          const buf = fs.readFileSync(imgPath);
+          const ext = path.extname(imgPath).toLowerCase().replace('.jpeg', '.jpg');
+          const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+          const dataUrl = 'data:' + mime + ';base64,' + buf.toString('base64');
+          bgCssStr = [
+            '#root{background:',
+            'linear-gradient(rgba(0,0,0,' + mask + '),rgba(0,0,0,' + mask + ')),',
+            'linear-gradient(90deg,color-mix(in srgb,var(--wb-bg-primary) 40%,transparent) 0 18%,transparent 42%),',
+            'linear-gradient(180deg,transparent 0 58%,color-mix(in srgb,var(--wb-bg-primary) 50%,transparent) 100%),',
+            'url(' + dataUrl + ') right center / cover no-repeat fixed !important;}',
+            containerCss,
+          ].join('');
+        }
       }
     } catch (e) {
-      log('[theme] 背景图加载失败: ' + e.message);
+      log('[theme] 背景加载失败: ' + e.message);
     }
   }
   const expr = `(function(){
+    ${themeVideo ? '' : 'if (window.__wbsVideoRuntime) window.__wbsVideoRuntime.dispose();'}
     var h = document.documentElement, b = document.body;
     if (!h || !b) return { pending: true };
     try {
@@ -15627,7 +15789,13 @@ async function applyThemeByCdp(id, options = {}) {
     log('[theme] 应用主题失败: ' + detail);
     throw new Error('应用主题失败: ' + detail);
   }
-  return { ok: true, applied: v.applied, dark: v.dark, bg: v.bg, text: v.text };
+  let videoMounted = null;
+  if (takeoverEnabled && themeVideo) videoMounted = await applyVideoWallpaperByCdp(themeVideo, id);
+  else if (lastVideoKey) await disposeVideoWallpaperByCdp();
+  return {
+    ok: true, applied: v.applied, dark: v.dark, bg: v.bg, text: v.text,
+    ...(videoMounted === null ? {} : { video: videoMounted }),
+  };
 }
 
 /**
@@ -19444,6 +19612,66 @@ function handleApiRoute(req, res) {
     }
   }
 
+  if (p === '/api/theme-video' || p === '/api/theme-video/upload') {
+    if (!PROFILE.capabilities.theme || PROFILE.capabilities.themeTakeover === false) {
+      return json(res, 400, { ok: false, error: '当前客户端不支持视频壁纸' });
+    }
+  }
+  if (req.method === 'GET' && p === '/api/theme-video') {
+    try {
+      let themeId = String(url.searchParams.get('id') || '');
+      if (!themeId) {
+        try { themeId = String(JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'current-theme.json'), 'utf8')).id || ''); } catch (_) {}
+      }
+      const theme = getTheme(themeId);
+      const file = theme && theme.video ? resolveVideoFile(THEMES_DIR, theme.id || themeId, theme.video) : null;
+      if (!file) return json(res, 404, { ok: false, error: '当前主题没有视频壁纸' });
+      const stat = fs.statSync(file);
+      const ext = path.extname(file).toLowerCase();
+      const mime = ext === '.webm' ? 'video/webm' : 'video/mp4';
+      const headers = {
+        'Content-Type': mime, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+        'Accept-Ranges': 'bytes',
+      };
+      if (res.__wbsCorsOrigin) { headers['Access-Control-Allow-Origin'] = res.__wbsCorsOrigin; headers.Vary = 'Origin'; }
+      const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range || ''));
+      let start = 0, end = stat.size - 1, status = 200;
+      if (range && stat.size > 0) {
+        const rawStart = range[1] === '' ? null : parseInt(range[1], 10);
+        const rawEnd = range[2] === '' ? null : parseInt(range[2], 10);
+        if (rawStart === null && rawEnd !== null) start = Math.max(0, stat.size - rawEnd);
+        else if (rawStart !== null) { start = rawStart; if (rawEnd !== null) end = Math.min(rawEnd, stat.size - 1); }
+        if (start > end || start >= stat.size) {
+          res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` });
+          return res.end();
+        }
+        status = 206;
+        headers['Content-Range'] = `bytes ${start}-${end}/${stat.size}`;
+      }
+      headers['Content-Length'] = end - start + 1;
+      if (res.destroyed) return;
+      res.writeHead(status, headers);
+      const stream = fs.createReadStream(file, { start, end });
+      res.on('close', () => stream.destroy());
+      stream.on('error', () => res.destroy());
+      stream.pipe(res);
+      return;
+    } catch (e) {
+      if (!res.headersSent) return json(res, 500, { ok: false, error: e.message });
+      return;
+    }
+  }
+  if (req.method === 'POST' && p === '/api/theme-video/upload') {
+    return handleThemeVideoUpload(req, res, url).catch((e) => {
+      if (!res.headersSent) json(res, 500, { ok: false, error: e.message });
+    });
+  }
+  if (req.method === 'DELETE' && p === '/api/theme-video') {
+    return handleThemeVideoDelete(res, url).catch((e) => {
+      if (!res.headersSent) json(res, 500, { ok: false, error: e.message });
+    });
+  }
+
   // 官方背景图库列表（themes/wallpapers/*.webp），供面板「主题」页预览切换。
   // 附带 currentWallpaper：当前主题 background.webp 内容哈希匹配到的图库文件名（供面板高亮当前壁纸）
   // 附带 customWallpapers：用户上传的自定义壁纸（custom-*.webp），供面板分开展示
@@ -19468,11 +19696,18 @@ function handleApiRoute(req, res) {
           }
         }
       } catch (_) {}
+      let currentVideo = null;
+      try {
+        const cur = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'current-theme.json'), 'utf8')).id || '';
+        const th = getTheme(cur);
+        if (th && th.video) currentVideo = String(th.video);
+      } catch (_) {}
       return json(res, 200, {
         ok: true,
         wallpapers: official.map((f) => ({ name: f, title: '官方壁纸 ' + String(f.replace(/\.webp$/i, '')).replace(/^wallpaper-?0*/, '') })),
         customWallpapers: custom.map((f) => ({ name: f, title: '自定义壁纸 ' + String(f.replace(/\.webp$/i, '')).replace(/^custom-/, '') })),
         currentWallpaper,
+        currentVideo,
       });
     } catch (e) {
       return json(res, 500, { ok: false, error: e.message });

@@ -15300,6 +15300,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<div data-src-panel="official"><div class="wbs-wallpapers" id="wbs-wallpapers"></div></div>' +
         '<div data-src-panel="custom" hidden><button type="button" id="wbs-bg-upload">点击或拖入图片，上传并应用<small>PNG / JPG / WebP</small></button>' +
         '<input type="file" id="wbs-theme-file" accept="image/png,image/jpeg,image/webp" hidden><div class="wbs-wallpapers" id="wbs-custom-wallpapers"></div></div>' +
+        '<div class="wd-look-video"><button type="button" id="wbs-video-upload">上传视频壁纸<small>MP4 / WebM，最大 128MB</small></button>' +
+        '<button type="button" id="wbs-video-remove" hidden>移除视频壁纸</button>' +
+        '<input type="file" id="wbs-video-file" accept="video/mp4,video/webm" hidden>' +
+        '<small id="wbs-video-status" role="status"></small></div>' +
         '<button class="wd-look-retry" type="button" id="wd-look-reload" hidden>重新加载壁纸</button></div></section>';
     }
     // A miniature of the account panel. The split sample shows both palettes,
@@ -15539,7 +15543,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         toggle.disabled = editor.locked || editor.busy || saving || pending;
         card.inert = editor.locked;
         card.setAttribute('aria-busy', String(editor.busy || saving));
-        card.querySelectorAll('[data-wp], [data-del], #wbs-bg-upload').forEach(function (b) {
+        card.querySelectorAll('[data-wp], [data-del], #wbs-bg-upload, #wbs-video-upload, #wbs-video-remove').forEach(function (b) {
           b.disabled = editor.busy || saving || pending || editor.loading;
         });
         settings.forEach(function (s) { s.input.disabled = !s.ready || editor.busy; });
@@ -15698,7 +15702,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (!d || !d.ok || !Array.isArray(d.wallpapers) || !Array.isArray(d.customWallpapers)) throw new Error('壁纸列表读取失败');
           release(); items = [];
           render(d.wallpapers,'official'); render(d.customWallpapers,'custom');
-          loaded = true; select(d.currentWallpaper || ''); editor.updateLock();
+          loaded = true; select(d.currentWallpaper || '');
+          var vStatus = find('#wbs-video-status'), vRemove = find('#wbs-video-remove');
+          if (vStatus) vStatus.textContent = d.currentVideo ? '当前使用视频壁纸：' + d.currentVideo : '';
+          if (vRemove) vRemove.hidden = !d.currentVideo;
+          editor.updateLock();
           if (themePane.classList.contains('active') && !panel.classList.contains('wbs-quick')) lockPanelHeight();
         }).catch(function () {
           if (serial !== generation) return;
@@ -15758,6 +15766,33 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       upload.addEventListener('dragover', function (e) { e.preventDefault(); upload.classList.add('drag'); });
       upload.addEventListener('dragleave', function () { upload.classList.remove('drag'); });
       upload.addEventListener('drop', function (e) { e.preventDefault(); upload.classList.remove('drag'); addImage(e.dataTransfer && e.dataTransfer.files[0]); });
+      var videoUpload = find('#wbs-video-upload'), videoRemove = find('#wbs-video-remove');
+      var videoFile = find('#wbs-video-file'), videoStatus = find('#wbs-video-status');
+      function uploadVideo(f) {
+        if (!f || !alive) return;
+        if (!/\.(mp4|webm)$/i.test(f.name) && !/^video\/(mp4|webm)$/i.test(f.type)) {
+          toast('仅支持 MP4 / WebM 视频', true, root); return;
+        }
+        run(function () {
+          videoStatus.textContent = '正在上传视频…';
+          return api('/api/theme-video/upload?id=' + encodeURIComponent(themeSelectValue()), {
+            method: 'POST', headers: { 'content-type': f.type || 'video/mp4' }, body: f,
+          }).then(function (d) {
+            videoStatus.textContent = d.mounted ? '视频壁纸已应用' : '视频已保存，客户端尚未挂载';
+            return editor.load(true);
+          });
+        });
+      }
+      videoUpload.addEventListener('click', function () { videoFile.click(); });
+      videoFile.addEventListener('change', function () { uploadVideo(videoFile.files[0]); videoFile.value = ''; });
+      videoRemove.addEventListener('click', function () {
+        run(function () {
+          return api('/api/theme-video?id=' + encodeURIComponent(themeSelectValue()), { method: 'DELETE' }).then(function (d) {
+            videoStatus.textContent = d.removed ? '已移除视频壁纸' : '没有视频壁纸';
+            return editor.load(true);
+          });
+        });
+      });
       reload.addEventListener('click', function () { operation.textContent = ''; run(function () { return editor.load(true).then(function () { if (loaded) operation.textContent = ''; }); }); });
       editor.card.addEventListener('click', function (e) {
         var btn = e.target.closest('button');
@@ -26093,6 +26128,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel [data-look-view] :is([data-del],.wbs-avatar-delete):is(:hover,.armed){color:var(--wbx-danger);border-color:currentColor}',
     '.wbs-panel #wbs-bg-upload{display:block;padding:var(--wbx-s3);width:100%;border:1px dashed var(--wbx-border-control);background:var(--wbx-surface-subtle);color:var(--wd-ink);border-radius:var(--wbx-r-control);font:500 var(--wbx-fs-tab)/1.4 var(--wbx-font-body);cursor:pointer}',
     '.wbs-panel #wbs-bg-upload:is(:hover,.drag){background:var(--wd-wash);border-color:var(--wd-ink)}',
+    '.wd-look-video{display:flex;flex-wrap:wrap;align-items:center;gap:var(--wbx-s2);margin-top:var(--wbx-s3)}',
+    '.wd-look-video button{height:30px;padding:0 12px;border:1px solid var(--wbx-border-control);border-radius:var(--wbx-r-control);background:var(--wbx-surface-subtle);color:var(--wd-ink);font:500 var(--wbx-fs-tab)/1.3 var(--wbx-font-body);cursor:pointer}',
+    '.wd-look-video button:hover{background:var(--wd-wash);border-color:var(--wd-ink)}',
+    '.wd-look-video button small{margin-left:6px;color:var(--wbx-text-secondary,#59656c);font-weight:400}',
+    '.wd-look-video small{flex:1;min-width:120px;color:var(--wbx-text-secondary,#59656c);font:400 var(--wbx-fs-meta,11px)/1.4 var(--wbx-font-body)}',
     '.wbs-panel [data-look-view] .wbs-avatar-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:var(--wbx-s2);margin:var(--wbx-s4) 0;padding-bottom:var(--wbx-s4);border-bottom:1px solid var(--wd-line)}',
     '.wbs-panel [data-look-view] .wbs-avatar-option{color:var(--wd-sub);font:500 var(--wd-meta)/1.4 var(--wbx-font-body);gap:var(--wbx-s2)}',
     '.wbs-panel [data-look-view] .wbs-avatar-option img,.wbs-panel [data-look-view] .wbs-avatar-add{width:54px;height:54px;background:var(--wbx-surface-subtle);border-color:var(--wbx-border-control);border-radius:50%;color:var(--wd-sub);justify-self:center}',
