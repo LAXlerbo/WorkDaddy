@@ -112,11 +112,12 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
           echo "检测到版本: $VER"
 
-      # 回归总入口（89 套件 / 5188 断言）。十项「本机环境依赖 / 平台专属」套件在干净 Windows
+      # 回归总入口（套件必须登记到 SUITES，漏登记会失败）。十一项「本机环境依赖 / 平台专属」套件在干净 Windows
       # runner 上会失败：前六项要连本机 daemon / 已装网关 / 用户环境变量（Mac 流水线自建回归起
       # 就豁免它们）；后四项是 d307d1d 接入 Windows 回归后实测出来的平台差异——Mac plist 专属、
       # Node 22 崩溃、以及两套 Windows 路径/fixture 语义。v1.11.0 的 Windows CI 跑在 d307d1d
       # 之前（当时还没这一步），所以一直没暴露。
+      # test-side-gateway-ui 需要能连接真实无头 Edge 的 CDP（9333），GitHub 无头 Windows runner 不可用；仅 CI 显式豁免，本地仍可运行。
       # 豁免只按显式文件名、且只在该套件真的失败时生效——通过时仍显示 ok，新增回归照样拦住。
       - name: 安装回归测试依赖（按锁文件）
         shell: bash
@@ -136,7 +137,8 @@ jobs:
             test-session-sync-124.js,
             test-memory-governance.js,
             test-upstream-128.js,
-            test-mac-launcher-plist.js
+            test-mac-launcher-plist.js,
+            test-side-gateway-ui.js
         run: node .wd-analysis/run-regression-all.js
 
       # 回归红时把 FAIL 行抬成 check annotation —— 日志正文匿名读不到，但 annotations 走公开 API，
