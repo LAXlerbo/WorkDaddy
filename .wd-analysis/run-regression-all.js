@@ -197,6 +197,7 @@ const SUITES = [
   ['test-theme-switch-isolation.js', 14],
   ['test-token-relay-thinking.js', 15],
   ['test-wallpaper-performance.js', 3],
+  ['test-windows-client-compat.js', 31],
 ];
 
 // ── 0) 代码索引保鲜（2026-10-01 新增）─────────────────────────────────────────

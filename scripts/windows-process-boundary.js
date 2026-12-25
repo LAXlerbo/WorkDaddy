@@ -6,7 +6,9 @@ const { spawnSync } = require('child_process');
 
 const ALLOWED_WORKBUDDY_PROCESS_NAMES = new Set([
   'workbuddy.exe',
+  'workbuddy-app.exe',
   'workbuddyai.exe',
+  'workbuddyai-app.exe',
   'codebuddy.exe',
   // CodeBuddy CN 实机主程序名带空格（安装在 D 盘 CodeBuddy CN 目录）
   'codebuddy cn.exe',
