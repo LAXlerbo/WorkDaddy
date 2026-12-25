@@ -198,6 +198,8 @@ const SUITES = [
   ['test-token-relay-thinking.js', 15],
   ['test-wallpaper-performance.js', 3],
   ['test-windows-client-compat.js', 32],
+  ['test-thinking-jsonl-compat.js', 30],
+  ['test-memory-extract-fallback.js', 21],
 ];
 
 // ── 0) 代码索引保鲜（2026-10-01 新增）─────────────────────────────────────────

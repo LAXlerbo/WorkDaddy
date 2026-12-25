@@ -2760,6 +2760,9 @@ function insertFact(db, sid, srcSegId, item, meta) {
 /* ---- 模型端点解析 ---- */
 
 const FACT_LOG = [];
+// 网络故障端点短时降权：避免每次提炼都先撞 10 s 超时的坏端点，冷却期内仍保留在候选末尾。
+const FACT_EP_COOLDOWN_MS = 10 * 60 * 1000;
+const factEpCooldown = new Map();
 
 /** 网关的 api_key 落在 <DATA_DIR>/gateway/.api_key，不是 config.json 里。 */
 function gatewayKey() {
@@ -2768,36 +2771,54 @@ function gatewayKey() {
 }
 
 /**
- * 解析出「该往哪发请求」。**纯配置逻辑，不联网**（联网探测在 probeFactModel）。
- * 优先级：显式配置 > 本地网关 > models.json 里配了 url+apiKey 的条目
+ * 解析出「该往哪发请求」。**纯配置逻辑，不联网**。
+ * 优先级：显式配置（唯一候选，不擅自替换用户指定端点） > 本地网关 > models.json 全部已配条目。
+ * 2026-12-25 实测：本机 models.json 首条 agnes-2.0-flash（apihub.agnes-ai.com）连接超时，
+ * 后面 4 条端点均可用；旧实现只取第一条且无回退，导致「提炼」14 次全是 fetch failed。
  */
-function resolveFactEndpoint() {
+function resolveFactEndpoints() {
   if (state.factBaseUrl && state.factApiKey) {
-    return { base: state.factBaseUrl, key: state.factApiKey, model: state.factModel || '', src: 'config' };
+    return [{ base: state.factBaseUrl, key: state.factApiKey, model: state.factModel || '', src: 'config' }];
   }
+  const out = [];
   // ① 本地网关：装了 WorkDaddy 就有，且它自己会做多账号轮转与 429 退避
   const gk = gatewayKey();
   if (gk) {
-    return {
+    out.push({
       base: 'http://127.0.0.1:7863/v1', key: gk,
       model: state.factModel || 'cn:glm-5.3-flash', src: 'gateway',
-    };
+    });
   }
-  // ② 回落到客户端自己的 models.json（用户手工配的第三方模型）
+  // ② 回落到客户端自己的 models.json（用户手工配的第三方模型），按序保留全部候选
   try {
     const f = path.join(CFG.dataRoot || '', 'models.json');
     const j = JSON.parse(fs.readFileSync(f, 'utf8'));
     const arr = Array.isArray(j) ? j : (j && Array.isArray(j.models) ? j.models : []);
+    const seen = new Set();
     for (const m of arr) {
       const url = String(m && m.url || '');
       const key = String(m && m.apiKey || '');
       if (!url || !key) continue;
       // url 是 .../v1/chat/completions 形状，切掉尾巴得到 base
       const base = url.replace(/\/chat\/completions\/?$/, '').replace(/\/+$/, '');
-      return { base, key, model: state.factModel || String(m.id || ''), src: 'models.json' };
+      if (!base || seen.has(base)) continue;
+      seen.add(base);
+      out.push({ base, key, model: state.factModel || String(m.id || ''), src: 'models.json' });
     }
   } catch (_) {}
-  return null;
+  return out;
+}
+function resolveFactEndpoint() {
+  return resolveFactEndpoints()[0] || null;
+}
+function orderedFactEndpoints() {
+  const now = Date.now();
+  const cooling = (ep) => (factEpCooldown.get(ep.base) || 0) > now ? 1 : 0;
+  // 冷却中的端点整组排到末尾；同组保持配置原序（稳定排序）
+  return resolveFactEndpoints().slice().sort((a, b) => cooling(a) - cooling(b));
+}
+function endpointHost(base) {
+  try { return new URL(String(base || '')).host; } catch (_) { return String(base || '').slice(0, 60); }
 }
 
 /**
@@ -2836,7 +2857,12 @@ async function callFactModel(ep, prompt, opts) {
       return { ok: false, why: 'http-' + res.status + ' ' + JSON.stringify(json.error || {}).slice(0, 120), ms: Date.now() - t0 };
     }
   } catch (e) {
-    return { ok: false, why: (e.name === 'AbortError' ? 'timeout' : e.message).slice(0, 120), ms: Date.now() - t0 };
+    const base = e.name === 'AbortError' ? 'timeout' : String(e.message || e);
+    const cause = e && e.cause;
+    const code = cause && (cause.code || cause.errno || '');
+    const detail = code || (cause && cause.message ? String(cause.message).slice(0, 80) : '');
+    const why = (detail && !String(base).includes(detail) ? base + '(' + detail + ')' : base).slice(0, 160);
+    return { ok: false, why, ms: Date.now() - t0 };
   } finally { clearTimeout(timer); }
 
   const ch = (json.choices || [])[0] || {};
@@ -2970,12 +2996,27 @@ async function extractFacts(sid, opts) {
     return { ok: true, added: 0, n: 0, why: 'too-few' };
   }
 
-  const ep = resolveFactEndpoint();
-  if (!ep) return { ok: false, added: 0, n: 0, why: 'no-endpoint' };
-  const model = ep.model || 'cn:glm-5.3-flash';
+  const eps = resolveFactEndpoints();
+  if (!eps.length) return { ok: false, added: 0, n: 0, why: 'no-endpoint' };
   const prompt = factPrompt(dlg.text, Number(state.factGuard) || 8);
 
-  const r = await callFactModel(Object.assign({}, ep, { model: model }), prompt, o);
+  const attempts = [];
+  let r = null, chosen = null;
+  for (const ep of orderedFactEndpoints()) {
+    const model = ep.model || 'cn:glm-5.3-flash';
+    const cur = await callFactModel(Object.assign({}, ep, { model }), prompt, o);
+    attempts.push({ host: endpointHost(ep.base), src: ep.src, why: cur.ok ? '' : String(cur.why || ''), ms: cur.ms || 0, ok: !!cur.ok });
+    r = cur;
+    if (cur.ok) { factEpCooldown.delete(ep.base); chosen = Object.assign({}, ep, { model }); break; }
+    const whyCur = String(cur.why || '');
+    if (/^(fetch failed|timeout|http-5\d\d)/.test(whyCur)) factEpCooldown.set(ep.base, Date.now() + FACT_EP_COOLDOWN_MS);
+    // 模型预算被思考吃光属于提示词/预算问题，换端点无意义；其余网络/服务端失败继续回退
+    if (whyCur.startsWith('reasoning-ate-all')) break;
+  }
+  const model = (chosen && chosen.model) || (eps[0].model || 'cn:glm-5.3-flash');
+  const why = r && r.ok ? '' : (attempts.length > 1
+    ? '全部端点失败[' + attempts.map((a) => a.host + ':' + (a.why || 'unknown')).join(' | ') + ']'
+    : ((r && r.why) || 'unknown')).slice(0, 200);
   // The transcript can be removed or rebuilt while a model response is in flight.
   const fresh = factDialog(db, sid, fromSeq, maxSeq, o.cap || 12000);
   if (fresh.text !== dlg.text || fresh.src.some((s,i) => s.id !== dlg.src[i]?.id || s.seq !== dlg.src[i]?.seq)) {
@@ -2987,8 +3028,8 @@ async function extractFacts(sid, opts) {
         'ON CONFLICT(sid) DO UPDATE SET last_at=excluded.last_at, n_call=COALESCE(factq.n_call,0)+1, err=excluded.err')
         .run(sid, fromSeq, Date.now(), 0, 1, String(r.why || '').slice(0, 200));
     } catch (_) {}
-    FACT_LOG.push({ at: Date.now(), sid: sid.slice(0, 8), why: r.why, ms: r.ms });
-    return { ok: false, added: 0, n: 0, why: r.why };
+    FACT_LOG.push({ at: Date.now(), sid: sid.slice(0, 8), why: why, ms: r.ms, attempts: attempts });
+    return { ok: false, added: 0, n: 0, why: why, attempts: attempts };
   }
 
   const parsed = parseFactJson(r.content);
@@ -3015,10 +3056,10 @@ async function extractFacts(sid, opts) {
     } catch (e) {
       try { db.exec('ROLLBACK'); } catch (_) {}
       FACT_LOG.push({ at: Date.now(), sid: sid.slice(0, 8), why: 'commit: ' + e.message.slice(0, 120) });
-      return { ok: false, added: 0, n: parsed.items.length, why: 'commit' };
+      return { ok: false, added: 0, n: parsed.items.length, why: 'commit', attempts: attempts };
     }
     if (FACT_LOG.length > 50) FACT_LOG.splice(0, FACT_LOG.length - 50);
-    return { ok: true, added, n: parsed.items.length, why: '', ms: r.ms, model: model };
+    return { ok: true, added, n: parsed.items.length, why: '', ms: r.ms, model: model, attempts: attempts };
   }
 
   // 模型答了但格式不对：进度**不推进**（下次重试同一段），只记错
@@ -3028,7 +3069,7 @@ async function extractFacts(sid, opts) {
       .run(sid, fromSeq, Date.now(), 0, 1, ('parse: ' + parsed.why).slice(0, 200));
   } catch (_) {}
   FACT_LOG.push({ at: Date.now(), sid: sid.slice(0, 8), why: 'parse:' + parsed.why, ms: r.ms });
-  return { ok: false, added: 0, n: 0, why: 'parse:' + parsed.why };
+  return { ok: false, added: 0, n: 0, why: 'parse:' + parsed.why, attempts: attempts };
 }
 
 /**
@@ -6385,6 +6426,8 @@ module.exports = {
   searchFacts,
   rrfFuse,
   resolveFactEndpoint,
+  resolveFactEndpoints,
+  orderedFactEndpoints,
   callFactModel,
   factStats,
   factTick,

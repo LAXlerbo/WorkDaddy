@@ -7,7 +7,7 @@
  *
  * | 维度 | 来源 | 口径说明 |
  * |---|---|---|
- * | **思考秒数** | `<root>/traces/<pid>/trace_*.json` 里 `type=generation` 的 span `duration` 求和 | 单位 ms，**端到端 wall-clock**（含排队与网络），不是模型内部算力时间 |
+ * | **思考秒数** | `<root>/traces/<pid>/trace_*.json` 或 `trace_*.jsonl` 里 `type=generation` 的 span `duration` 求和 | 单位 ms，**端到端 wall-clock**（含排队与网络），不是模型内部算力时间 |
  * | **输出 / 思考 token** | `token-stats.js` 的 `models[]`（jsonl `usage` / `rawUsage.completion_thinking_tokens`） | 与三维统计同源，保证两处数字不会打架 |
  * | **积分 credit** | 权威源 `credit_usage_records`（`credit-usage.db`，**带 model 列**） | 按模型直接 `SUM(credit)`，不是按 token 占比摊派 |
  *
@@ -34,7 +34,7 @@ const discipline = require('./stats-discipline.js');
 // ⚠️ 缓存条目**形状**一变就必须改这个号：本机实测过一次「代码改了但缓存照用」的假象
 //    —— 旧缓存里的条目没有 spans 字段，于是 2255 个 trace 被当成「没有 span 时间」，
 //    归属率凭空从 92% 掉到 49%，看起来像代码坏了。版本号是唯一能在读缓存前拦住它的东西。
-const CACHE_VERSION = 2;
+const CACHE_VERSION = 3;
 const MAX_CACHE_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -44,7 +44,7 @@ const HEAD_BYTES = 64 * 1024;
 const MAX_TRACE_BYTES = 64 * 1024 * 1024;
 const MAX_FILES = 20000;
 
-const TRACE_FULL_RE = /(^|[\\/])trace_[^\\/]+\.json$/i;
+const TRACE_FULL_RE = /(^|[\\/])trace_[^\\/]+\.jsonl?$/i;
 
 /* -------------------------------------------------------------------- */
 /* 窗口 / 路径                                                           */
@@ -70,10 +70,12 @@ function traceDir(root) {
 }
 
 function listTraceFiles(root, options = {}) {
-  const files = discipline.walkFiles(traceDir(root), '.json', {
-    maxFiles: Math.max(1, Number(options.maxFiles) || MAX_FILES),
-  });
-  return files.filter((file) => TRACE_FULL_RE.test(file));
+  const maxFiles = Math.max(1, Number(options.maxFiles) || MAX_FILES);
+  const filter = (files) => files.filter((file) => TRACE_FULL_RE.test(file));
+  // 两种官方格式并存：旧版单文件 .json，新版逐行事件流 .jsonl
+  const json = filter(discipline.walkFiles(traceDir(root), '.json', { maxFiles }));
+  const jsonl = filter(discipline.walkFiles(traceDir(root), '.jsonl', { maxFiles }));
+  return [...json, ...jsonl].slice(0, maxFiles);
 }
 
 function cacheFilePath(root, options = {}) {
@@ -141,6 +143,13 @@ function probeHead(file) {
  */
 function readTraceFull(file, size) {
   if (Number.isFinite(size) && size > MAX_TRACE_BYTES) return { oversized: true, size };
+  if (/\.jsonl$/i.test(file)) return readTraceJsonl(file, size);
+  return readTraceJson(file, size);
+}
+
+/** 旧版：一个 trace_*.json 里是完整的 { trace, spans } */
+function readTraceJson(file, size) {
+  if (Number.isFinite(size) && size > MAX_TRACE_BYTES) return { oversized: true, size };
   let raw;
   try { raw = fs.readFileSync(file, 'utf8'); } catch (error) {
     return { unreadable: true, error: String((error && error.message) || error) };
@@ -195,6 +204,95 @@ function readTraceFull(file, size) {
       runMs: discipline.finiteNumber(trace.duration),
     },
     agg: { genSpans, genMs, genMsByDay, day, spans: spanList.length ? spanList : null },
+  };
+}
+
+/**
+ * 新版：trace_*.jsonl 是逐行事件流（trace_start / span_start / span_end / trace_update / trace_end）。
+ * 每行可能携带很大的 toolInput/toolOutput，所以逐行解析而不是整文件正则；
+ * span_end 自带 model 时直接用它归属（比时间窗猜测更可信），缺失才回退到 JOIN 段。
+ */
+function readTraceJsonl(file, size) {
+  if (Number.isFinite(size) && size > MAX_TRACE_BYTES) return { oversized: true, size };
+  let raw;
+  try { raw = fs.readFileSync(file, 'utf8'); } catch (error) {
+    return { unreadable: true, error: String((error && error.message) || error) };
+  }
+  const trace = {};
+  const spanStarts = new Map();
+  const spanModels = [];
+  let genSpans = 0, genMs = 0, malformed = 0;
+  const genMsByDay = Object.create(null);
+  for (const line of raw.split('\n')) {
+    const text = line.trim();
+    if (!text || text.charCodeAt(0) !== 0x7b) continue; // '{'
+    let event;
+    try { event = JSON.parse(text); } catch (_) { malformed++; continue; }
+    if (!event || typeof event !== 'object') continue;
+    const type = event.type;
+    const body = (type === 'span_start' || type === 'span_end') ? event.span : event.trace;
+    if (!body || typeof body !== 'object') continue;
+    if (type === 'trace_start' || type === 'trace_update' || type === 'trace_end') {
+      // 后续事件补齐 endedAt / duration / status / modelInfo / sessionId
+      for (const key of Object.keys(body)) {
+        if (body[key] !== undefined && body[key] !== null) trace[key] = body[key];
+      }
+    } else if (type === 'span_start') {
+      if (body.spanId) spanStarts.set(body.spanId, body);
+    } else if (type === 'span_end' && body.type === 'generation') {
+      const duration = discipline.finiteNumber(body.duration);
+      if (duration === null || duration < 0) continue;
+      const start = spanStarts.get(body.spanId) || {};
+      const spanStart = discipline.firstTimestamp([body.startedAt, start.startedAt]);
+      const spanEnd = discipline.firstTimestamp([body.endedAt, start.endedAt]);
+      const model = String(body.model || start.model || '').trim();
+      const traceStart = discipline.firstTimestamp([trace.startedAt]);
+      const spanDay = localDayString(spanStart === discipline.UNKNOWN_TIMESTAMP ? traceStart : spanStart);
+      genSpans++;
+      genMs += duration;
+      if (spanDay) genMsByDay[spanDay] = (genMsByDay[spanDay] || 0) + duration;
+      if (spanStart !== discipline.UNKNOWN_TIMESTAMP) {
+        spanModels.push({
+          s: spanStart,
+          e: spanEnd === discipline.UNKNOWN_TIMESTAMP ? spanStart : spanEnd,
+          d: duration,
+          model,
+        });
+      }
+    }
+  }
+  const startedAt = discipline.firstTimestamp([trace.startedAt]);
+  const endedAt = discipline.firstTimestamp([trace.endedAt]);
+  const modelInfo = (trace.modelInfo && typeof trace.modelInfo === 'object') ? trace.modelInfo : {};
+  const models = Array.isArray(modelInfo.models)
+    ? modelInfo.models.map((item) => String(item || '').trim()).filter(Boolean)
+    : [];
+  const sessionId = String(trace.sessionId || (trace.agent && trace.agent.sessionId) || '');
+  return {
+    meta: {
+      traceId: String(trace.traceId || ''),
+      sessionId,
+      startedAt,
+      endedAt,
+      status: String(trace.status || ''),
+      spanCount: discipline.finiteNumber(trace.spanCount) || 0,
+      totalTokens: discipline.finiteNumber(trace.totalTokens),
+      models,
+      modelInfoTokens: {
+        input: discipline.finiteNumber(modelInfo.totalInputTokens),
+        output: discipline.finiteNumber(modelInfo.totalOutputTokens),
+        cached: discipline.finiteNumber(modelInfo.totalCachedTokens),
+        calls: discipline.finiteNumber(modelInfo.callCount),
+      },
+      runMs: discipline.finiteNumber(trace.duration),
+    },
+    agg: {
+      genSpans, genMs, genMsByDay,
+      day: startedAt === discipline.UNKNOWN_TIMESTAMP ? null : localDayString(startedAt),
+      spans: spanModels.length ? spanModels.map(({ s, e, d, model }) => ({ s, e, d, model })) : null,
+      spanModels: spanModels.length ? spanModels : null,
+      malformed,
+    },
   };
 }
 
@@ -319,7 +417,7 @@ function buildThinkingStats(options = {}) {
   const files = listTraceFiles(root, options);
   const nextCache = {};
   const warnings = [];
-  const counters = { total: files.length, reused: 0, headOnly: 0, full: 0, skipped: 0, oversized: 0, unreadable: 0, refused: 0 };
+  const counters = { total: files.length, reused: 0, headOnly: 0, full: 0, skipped: 0, oversized: 0, unreadable: 0, refused: 0, malformed: 0 };
 
   // 按模型聚合；同时记「无模型可归属」的一桶，便于暴露而不是丢弃
   const byModel = new Map();
@@ -327,6 +425,7 @@ function buildThinkingStats(options = {}) {
   const seenDays = new Set();
   const attribution = {
     byModelInfo: { spans: 0, ms: 0 },
+    bySpanModel: { spans: 0, ms: 0 },
     byTimeWindow: { spans: 0, ms: 0 },
     ambiguous: { spans: 0, ms: 0 },
     unattributed: { spans: 0, ms: 0 },
@@ -335,17 +434,19 @@ function buildThinkingStats(options = {}) {
 
   // 累加 span 数/时长到某个模型（不分「trace 计数」——它由 finishTrace 单独记）
   const addSpanMs = (model, spanCount, ms) => {
-    const bucket = model ? bucketFor(byModel, model) : unknownBucket;
+    const aligned = alignModel(model);
+    const bucket = aligned ? bucketFor(byModel, aligned) : unknownBucket;
     if (!bucket) return null;
     bucket.genSpans += spanCount;
     bucket.genMs += ms;
-    if (model) bucket.models.add(model);
+    if (aligned) bucket.models.add(aligned);
     return bucket;
   };
 
   // 「每个 trace 一次」的量（轮数 / 整轮耗时 / 会话）
   const finishTrace = (model, meta) => {
-    const bucket = model ? bucketFor(byModel, model) : unknownBucket;
+    const aligned = alignModel(model);
+    const bucket = aligned ? bucketFor(byModel, aligned) : unknownBucket;
     if (!bucket) return;
     bucket.runs++;
     bucket.runMs += discipline.finiteNumber(meta && meta.runMs) || 0;
@@ -358,6 +459,54 @@ function buildThinkingStats(options = {}) {
       if (!day || day === 'null' || day === 'undefined') continue;
       bucket.genMsByDay[day] = (bucket.genMsByDay[day] || 0) + ms;
     }
+  };
+
+  /* ---- 先备好权威模型名，供 traces 归属时对齐（避免同名不同写法拆行） ---- */
+  /* ---- 合并 token 维度（token-stats）与积分维度（权威表） ---- */
+  const tokenByKey = new Map();
+  for (const item of Array.isArray(options.models) ? options.models : []) {
+    const key = String(item && item.model || '').trim().toLowerCase();
+    if (!key) continue;
+    const row = tokenByKey.get(key) || { model: String(item.model), input: 0, output: 0, cacheRead: 0, thinking: 0, calls: 0 };
+    row.input += discipline.finiteNumber(item.input) || 0;
+    row.output += discipline.finiteNumber(item.output) || 0;
+    row.cacheRead += discipline.finiteNumber(item.cacheRead) || 0;
+    row.thinking += discipline.finiteNumber(item.thinking) || 0;
+    row.calls += discipline.finiteNumber(item.calls) || 0;
+    tokenByKey.set(key, row);
+  }
+  const creditByKey = new Map();
+  const creditInput = options.creditByModel || {};
+  for (const [model, value] of Object.entries(creditInput)) {
+    const key = String(model || '').trim().toLowerCase();
+    if (!key) continue;
+    creditByKey.set(key, {
+      model: String(model),
+      credit: discipline.finiteNumber(value && value.credit) || 0,
+      count: discipline.finiteNumber(value && value.count) || 0,
+    });
+  }
+
+  // 保守归一：只在 token/credit 权威源里「唯一命中」时才把 trace 侧的模型名对齐过去。
+  // 例：trace 写 hy4flash-free / deepseek-v4-1-flash，权威源写 hy4-flash-free / deepseek-v4.1-flash。
+  // 有多个候选（规范化后冲突）时一律保留原名，绝不猜。
+  const normModel = (name) => String(name || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  const canonicalByNorm = new Map();
+  const conflictedNorms = new Set();
+  for (const source of [tokenByKey, creditByKey]) {
+    for (const [key, value] of source) {
+      const canonical = String(value.model || key).trim();
+      const norm = normModel(canonical);
+      if (!norm) continue;
+      if (canonicalByNorm.has(norm) && canonicalByNorm.get(norm) !== canonical) conflictedNorms.add(norm);
+      else canonicalByNorm.set(norm, canonical);
+    }
+  }
+  const alignModel = (model) => {
+    const name = String(model || '').trim();
+    const norm = normModel(name);
+    if (!norm || conflictedNorms.has(norm)) return name;
+    return canonicalByNorm.get(norm) || name;
   };
 
   for (const file of files) {
@@ -396,9 +545,42 @@ function buildThinkingStats(options = {}) {
 
     nextCache[file] = entry;
     if (!entry.agg) continue;
+    if (entry.agg.malformed) counters.malformed += entry.agg.malformed;
 
     const models = (entry.meta && entry.meta.models) || [];
     if (entry.agg.day) seenDays.add(entry.agg.day);
+
+    // 路径 A0：新版 jsonl 的 generation span 自带 model ⇒ 逐 span 精确归属；
+    // 没带 model 的 span 逐条走路径 B 时间窗对齐，不把整条 trace 猜给一个模型。
+    if (Array.isArray(entry.agg.spanModels)) {
+      let firstModel = '';
+      for (const span of entry.agg.spanModels) {
+        if (span.model) {
+          attribution.bySpanModel.spans++;
+          attribution.bySpanModel.ms += span.d;
+          addByDay(addSpanMs(span.model, 1, span.d), { [localDayString(span.s)]: span.d });
+          if (!firstModel) firstModel = span.model;
+          continue;
+        }
+        const hit = callPoints ? matchSpanModel(callPoints, span) : { model: null, reason: 'no-points' };
+        if (hit.reason === 'unique') {
+          attribution.byTimeWindow.spans++;
+          attribution.byTimeWindow.ms += span.d;
+          addByDay(addSpanMs(hit.model, 1, span.d), { [localDayString(span.s)]: span.d });
+          if (!firstModel) firstModel = hit.model;
+        } else if (hit.reason === 'ambiguous') {
+          attribution.ambiguous.spans++;
+          attribution.ambiguous.ms += span.d;
+          addByDay(addSpanMs('', 1, span.d), { [localDayString(span.s)]: span.d });
+        } else {
+          attribution.unattributed.spans++;
+          attribution.unattributed.ms += span.d;
+          addByDay(addSpanMs('', 1, span.d), { [localDayString(span.s)]: span.d });
+        }
+      }
+      finishTrace(firstModel, entry.meta);
+      continue;
+    }
 
     // 路径 A：trace 自带 modelInfo 且只有一个模型 ⇒ 直接按它归属（最可信）
     if (models.length === 1) {
@@ -453,31 +635,6 @@ function buildThinkingStats(options = {}) {
     version: CACHE_VERSION, generatedAt: now, root, files: nextCache,
   });
 
-  /* ---- 合并 token 维度（token-stats）与积分维度（权威表） ---- */
-  const tokenByKey = new Map();
-  for (const item of Array.isArray(options.models) ? options.models : []) {
-    const key = String(item && item.model || '').trim().toLowerCase();
-    if (!key) continue;
-    const row = tokenByKey.get(key) || { model: String(item.model), input: 0, output: 0, cacheRead: 0, thinking: 0, calls: 0 };
-    row.input += discipline.finiteNumber(item.input) || 0;
-    row.output += discipline.finiteNumber(item.output) || 0;
-    row.cacheRead += discipline.finiteNumber(item.cacheRead) || 0;
-    row.thinking += discipline.finiteNumber(item.thinking) || 0;
-    row.calls += discipline.finiteNumber(item.calls) || 0;
-    tokenByKey.set(key, row);
-  }
-  const creditByKey = new Map();
-  const creditInput = options.creditByModel || {};
-  for (const [model, value] of Object.entries(creditInput)) {
-    const key = String(model || '').trim().toLowerCase();
-    if (!key) continue;
-    creditByKey.set(key, {
-      model: String(model),
-      credit: discipline.finiteNumber(value && value.credit) || 0,
-      count: discipline.finiteNumber(value && value.count) || 0,
-    });
-  }
-
   const keys = new Set([...tokenByKey.keys(), ...creditByKey.keys(), ...byModel.keys()].map((k) => k.toLowerCase()));
   const rows = [];
   for (const key of keys) {
@@ -531,10 +688,12 @@ function buildThinkingStats(options = {}) {
     return acc;
   }, { traces: 0, generationSpans: 0, thinkingMs: 0, output: 0, thinking: 0, calls: 0, credit: 0 });
   totals.tokPerSec = totals.thinkingMs > 0 && totals.output ? totals.output / (totals.thinkingMs / 1000) : null;
-  totals.creditPer1kTokens = totals.output > 0 ? totals.credit / (totals.output / 1000) : null;
+  // 纪律 1：一行 credit 都没有时总量也必须留 null，0 会被读成「效率极高」
+  const creditPresent = rows.some((row) => row.credit !== null);
+  totals.creditPer1kTokens = creditPresent && totals.output > 0 ? totals.credit / (totals.output / 1000) : null;
 
   const days = Array.from(seenDays).sort();
-  const attributedMs = attribution.byModelInfo.ms + attribution.byTimeWindow.ms;
+  const attributedMs = attribution.byModelInfo.ms + attribution.bySpanModel.ms + attribution.byTimeWindow.ms;
   const totalMs = attributedMs + attribution.ambiguous.ms + attribution.unattributed.ms;
   const coverage = {
     traceDays: days.length,
@@ -545,9 +704,10 @@ function buildThinkingStats(options = {}) {
     totalMs,
     attributedRatio: totalMs > 0 ? attributedMs / totalMs : null,
   };
-  const coverageDays = days.length ? Math.round((Date.parse(days[days.length - 1]) - Date.parse(days[0])) / DAY_MS) + 1 : 0;
-  if (coverageDays && coverageDays < window.days) {
-    warnings.push(`traces 实际只覆盖 ${coverageDays} 天（请求 ${window.days} 天）—— 官方 traces 有保留期，缺失属正常`);
+  if (!days.length) {
+    warnings.unshift(`请求窗口（${window.days} 天）内没有 traces 记录 ⇒ 思考秒数与 tok/s 不可用，可切换更长窗口`);
+  } else if (days.length < window.days) {
+    warnings.push(`traces 实际只覆盖 ${days.length} 天（请求 ${window.days} 天）—— 官方 traces 有保留期，缺失属正常`);
   }
   if (!creditByKey.size) {
     warnings.push('权威积分表（credit_usage_records）里没有按模型的记录 ⇒ credit 列留空，不用 token 占比摊派替代');
@@ -565,6 +725,7 @@ function buildThinkingStats(options = {}) {
   }
   if (counters.oversized) warnings.push(`${counters.oversized} 个 trace 文件过大被跳过`);
   if (counters.unreadable) warnings.push(`${counters.unreadable} 个 trace 文件读取/解析失败被跳过`);
+  if (counters.malformed) warnings.push(`${counters.malformed} 行 jsonl trace 事件解析失败被跳过`);
 
   return {
     ok: true,
@@ -588,7 +749,7 @@ function buildThinkingStats(options = {}) {
       '思考秒数 = type=generation 的 span duration 之和，**端到端 wall-clock**（含排队/网络），不代表模型内部算力时间',
       'tok/s = 输出 token ÷ 思考秒数，因此是「端到端吞吐」口径；不同上下文规模之间不可直接横比',
       'generation span 数 ≠ 调用次数：一次 LLM 往返可能产生多条 span，调用次数一律取 token-stats',
-      '模型归属两条路径：trace 自带 modelInfo（13% 的 trace）优先；其余按 span 时间窗与 jsonl 调用点对齐，多候选判歧义、不摊派',
+      '模型归属三条路径：新版 jsonl 的 generation span 自带 model 优先；旧版 trace 自带 modelInfo 次之；其余按 span 时间窗与 jsonl 调用点对齐，多候选判歧义、不摊派',
     ],
   };
 }
@@ -604,8 +765,10 @@ function buildThinkingStatsCached(options = {}) {
   const now = Number(options.now) || Date.now();
   const key = String(options.root || '') + '|' + (options.days || '') + '|' + (options.from || '') + '|' + (options.until || '') + '|' +
     (Array.isArray(options.models) ? options.models.length : 0) + '|' +
-    (Array.isArray(options.callPoints) ? options.callPoints.length : 0);
-  if (resultCache.data && resultCache.key === key && now - resultCache.at < RESULT_TTL_MS) {
+    (Array.isArray(options.callPoints) ? options.callPoints.length : 0) + '|' +
+    (options.ignoreCache ? 'fresh' : '') + '|' +
+    JSON.stringify(options.creditByModel || {});
+  if (!options.ignoreCache && resultCache.data && resultCache.key === key && now - resultCache.at < RESULT_TTL_MS) {
     return { ...resultCache.data, cached: true };
   }
   const data = buildThinkingStats({ ...options, now });
@@ -615,7 +778,7 @@ function buildThinkingStatsCached(options = {}) {
 
 module.exports = {
   buildThinkingStats, buildThinkingStatsCached, thinkingStatsCacheReady,
-  listTraceFiles, probeHead, readTraceFull, windowOf,
+  listTraceFiles, probeHead, readTraceFull, readTraceJsonl, windowOf,
   MAX_CACHE_DAYS, MAX_TRACE_BYTES, HEAD_BYTES, RESULT_TTL_MS,
 };
 
@@ -640,7 +803,9 @@ if (require.main === module) {
     // --calls：把 jsonl 的 (时间, 模型) 调用点也带上，这样 CLI 与面板走同一条归属路径
     if (argv.includes('--calls')) {
       const tokenStats = require('./token-stats.js');
-      options.callPoints = tokenStats.scanTokenStatsCached(root, { days, withCallPoints: true }).callPoints || [];
+      const scanned = tokenStats.scanTokenStatsCached(root, { days, withCallPoints: true });
+      options.callPoints = scanned.callPoints || [];
+      options.models = scanned.models || [];
     }
     const result = buildThinkingStats(options);
     if (argv.includes('--json')) {
