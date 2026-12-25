@@ -441,6 +441,7 @@ var
   Candidate: String;
   Candidates: TArrayOfString;
   Index: Integer;
+  NameIdx: Integer;
 begin
   Result := False;
   Name := ExpectedWorkBuddyName();

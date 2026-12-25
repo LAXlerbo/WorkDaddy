@@ -51,6 +51,7 @@ for (const dir of ['WorkBuddy Code CN', 'WorkBuddy Code', 'WorkBuddyAI', 'WorkBu
 ok(iss.includes('procedure ConsiderClientDirectory(') && iss.includes('ConsiderClientDirectory(Value, BestCandidate)'),
   '安装器按 InstallLocation 目录枚举所有合法主程序');
 ok(iss.includes('PreferredClientBinary('), '安装器同版本优先选择真正主程序');
+ok(iss.includes('NameIdx: Integer;') && iss.includes('for NameIdx := 0 to ClientExecutableNameCount() - 1 do'), '安装器 App Paths 循环变量已声明');
 ok(iss.includes("'请选择要连接的 WorkBuddy .exe 主程序。'"), '安装器提示文案与新名称一致');
 
 // 4) Go 原生助手：CodeBuddy 四 profile 与 5.12+ 版本化主程序
