@@ -35,15 +35,15 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: 安装 Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
       - name: 安装固定 Go 工具链
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version: '1.27.0'
           cache: false
@@ -280,7 +280,7 @@ jobs:
           print('sha256:', h)
 
       - name: 上传产物（Setup.exe + 便携版 ZIP）
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: workbuddy-helper-win64
           if-no-files-found: error

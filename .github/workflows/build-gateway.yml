@@ -28,11 +28,11 @@ jobs:
         working-directory: vendor/wb2api-go
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       # 用 go.mod 里钉的版本，不写死 —— 否则大版本升级时 CI 会悄悄跑偏。
       - name: 安装 Go（按 go.mod 版本）
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v6
         with:
           go-version-file: vendor/wb2api-go/go.mod
           cache: true
@@ -82,7 +82,7 @@ jobs:
           ./dist/wb2api.exe -h 2>&1 | head -5
 
       - name: 上传 artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: wb2api-gateway-${{ steps.ver.outputs.app }}
           path: |

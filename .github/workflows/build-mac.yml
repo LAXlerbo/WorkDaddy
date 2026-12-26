@@ -28,7 +28,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       # build-mac-dmg.sh 用 daemon.js 里的 DAEMON_VERSION 定版本号；
       # 手动触发指定版本时用环境变量覆盖，不打改源码。
@@ -49,7 +49,7 @@ jobs:
 
       # prepare-mac-shell.sh 会按 scripts/package-lock.json 安装内置 ws 依赖。
       - name: 安装 Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
 
@@ -113,7 +113,7 @@ jobs:
           echo "launcher 权限 / 版本 / bash 语法 OK"
 
       - name: 上传构建产物
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: macos-dmg-${{ steps.version.outputs.value }}
           path: release/macos/*.dmg
