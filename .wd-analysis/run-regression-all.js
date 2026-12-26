@@ -200,6 +200,7 @@ const SUITES = [
   ['test-windows-client-compat.js', 32],
   ['test-thinking-jsonl-compat.js', 30],
   ['test-memory-extract-fallback.js', 21],
+  ['test-wb-versioned-key-candidates.js', 13],
 ];
 
 // ── 0) 代码索引保鲜（2026-10-01 新增）─────────────────────────────────────────

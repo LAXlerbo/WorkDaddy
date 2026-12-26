@@ -112,22 +112,55 @@ function wdCompatConfiguredExe() {
   }
 }
 
+/**
+ * WorkBuddy 5.12+ 版本化安装目录取钥（参考 USCZJJ 公开版 1.0.12）：
+ * 根目录 WorkBuddy.exe 只是启动壳，以 ELECTRON_RUN_AS_NODE 运行时不暴露存储绑定，
+ * 真正主程序在 versions/<版本>/WorkBuddy-app.exe / WorkBuddyAI-app.exe。
+ * 按版本号倒序优先于旧布局候选，5.12 之前的老安装由根目录候选兜底。
+ * io 仅供隔离测试注入，生产路径默认使用 fs。
+ */
+function wdCompatVersionedExeCandidates(exe, pathApi, io = fs) {
+  const found = [];
+  const stem = pathApi.basename(exe, '.exe');
+  try {
+    const versionsDir = pathApi.join(pathApi.dirname(exe), 'versions');
+    const dirs = io.readdirSync(versionsDir, { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => d.name)
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
+    const names = [...new Set([`${stem}-app.exe`, 'WorkBuddy-app.exe', 'WorkBuddyAI-app.exe'])];
+    for (const dir of dirs) {
+      for (const name of names) {
+        const candidate = pathApi.join(versionsDir, dir, name);
+        if (io.existsSync(candidate)) found.push(candidate);
+      }
+    }
+  } catch (_) {}
+  return found;
+}
+
 function wdCompatWindowsExeCandidates(options = {}) {
   const pathApi = path.win32;
   const localAppData = String(options.localAppData || process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'));
   const profileId = String(options.profileId || process.env.WBSWITCH_PROFILE || 'workbuddy-cn').trim().toLowerCase();
   const configured = String(options.configured || '').trim();
-  const candidates = [];
+  const io = options.io || fs; // 仅供隔离测试注入，生产路径默认 fs
+  const bases = [];
   // CodeBuddy cannot expose WorkBuddy's storage binding. Keep both official
   // WorkBuddy binaries available as key providers when importing their
   // encrypted account backups into a CodeBuddy profile.
   if (profileId === 'workbuddy-cn' || profileId === 'workbuddy-ai') {
-    if (configured) candidates.push(configured);
+    if (configured) bases.push(configured);
   }
-  candidates.push(
+  bases.push(
     pathApi.join(localAppData, 'Programs', 'WorkBuddy', 'WorkBuddy.exe'),
     pathApi.join(localAppData, 'Programs', 'WorkBuddyAI', 'WorkBuddyAI.exe'),
   );
+  // 5.12+ 真实 Electron 主程序必须排在根目录启动壳之前；旧布局仍保留兜底。
+  const candidates = [];
+  for (const base of bases) {
+    candidates.push(...wdCompatVersionedExeCandidates(base, pathApi, io), base);
+  }
   return [...new Set(candidates.filter(Boolean))];
 }
 
@@ -2506,6 +2539,7 @@ module.exports = {
   isWbEncryptedEnvelope, // [wd-compat]
   wdCompatExeCandidates, // [wd-compat]
   wdCompatWindowsExeCandidates, // [wd-compat]
+  wdCompatVersionedExeCandidates, // [wd-compat]
   wdCompatContainsEncryptedFields, // [wd-compat]
   wdCompatText, // [wd-compat]
   wdCompatAuthToken, // [wd-compat]
