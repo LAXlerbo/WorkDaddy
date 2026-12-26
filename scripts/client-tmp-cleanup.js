@@ -76,7 +76,7 @@ function planClientTmpCleanup(options = {}) {
     try { stat = fs.lstatSync(target); } catch (_) { continue; }
     if (now - stat.mtimeMs < maxAgeMs) { plan.kept += 1; continue; }
     const isDirectory = stat.isDirectory();
-    const bytes = isDirectory ? sizeOf(target, 0, budget) : stat.size;
+    const bytes = isDirectory ? sizeOf(target, 0, budget) : (stat.isSymbolicLink() ? 0 : stat.size);
     plan.remove.push({ path: target, bytes, isDirectory, isLink: stat.isSymbolicLink() });
     plan.bytes += bytes;
   }

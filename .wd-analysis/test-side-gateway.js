@@ -11,6 +11,9 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
+const sandbox = fs.mkdtempSync(path.join(require('os').tmpdir(), 'wd-side-'));
+process.env.WBSWITCH_DATA_DIR = sandbox;
+process.on('exit', () => fs.rmSync(sandbox, {recursive:true, force:true}));
 const sg = require(path.join(ROOT, 'scripts', 'side-gateway.js'));
 sg.configure({ log: () => {} });
 
@@ -56,14 +59,24 @@ function readSrc(rel) {
 
 (async () => {
   const base = '/api/side-gateway/';
+  let cfgFile = null;
 
   // ── A. 模块契约（静态） ──
   console.log('\n[A] 模块契约');
   const exportsNeeded = ['configure', 'startAll', 'stopAll', 'start', 'stop', 'restart', 'status', 'handleApi', 'uiSource'];
   ok(exportsNeeded.every((k) => typeof sg[k] === 'function'), '导出齐全（9 个函数）',
     exportsNeeded.filter((k) => typeof sg[k] !== 'function'));
+  const empty = sg.status('unified');
+  const dir = path.join(sandbox,'unified');
+  if (empty.root !== dir || empty.installed) throw new Error('网关临时目录未隔离');
+  ok(!empty.installed, '空目录未安装');
+  const configPath = path.join(dir, 'config.json');
+  fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync(path.join(dir,'server.js'), '// fixture');
+  fs.writeFileSync(configPath, JSON.stringify({port:7866,api_key:'fixture-only-not-a-real-key-123',autostart:false}));
   const st0 = sg.status('unified');
-  ok(st0 && st0.id === 'unified' && st0.port === 7866, 'status 给出 id/port', st0);
+  ok(st0 && st0.id === 'unified' && (st0.port === 7866 || (st0.installed === false && st0.port === 0)),
+    'status 给出 id/port', st0);
   ok(typeof st0.running === 'boolean' && typeof st0.installed === 'boolean', 'status 有 running/installed 布尔');
   ok(typeof st0.root === 'string' && /unified$/.test(st0.root), '数据目录指向 <dataDir>/unified', st0.root);
 
@@ -73,7 +86,8 @@ function readSrc(rel) {
   ok(r.status === 200 && r.json && r.json.ok === true, 'GET status → 200 ok');
   ok(Array.isArray(r.json.gateways) && r.json.gateways.length === 1, 'gateways 是长度 1 的数组');
   const gw = r.json.gateways[0];
-  ok(gw.installed === true, 'installed=true（数据目录有 server.js + config.json）');
+  const installed = gw.installed === true;
+  ok(installed, '识别临时安装目录');
   const running = !!gw.running;
   ok(typeof gw.ownsProcess === 'boolean', 'ownsProcess 有值（区分子进程 / 外部实例）');
   if (running) {
@@ -82,37 +96,30 @@ function readSrc(rel) {
     ok(Number(r.json.health.total) === 150, '池总数 150', r.json.health.total);
     ok(Number(r.json.health.alive) > 0 && Number(r.json.health.alive) <= 150, 'alive 在 (0,150]', r.json.health.alive);
   } else {
-    console.log('  --   网关未运行，跳过 health 断言');
+    console.log('  skip  网关未运行，跳过 health 断言');
   }
 
-  r = await call('GET', base + 'credential');
-  ok(r.status === 200 && r.json.ok === true, 'GET credential → 200');
-  ok(/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(r.json.baseUrl || ''), 'baseUrl 形态正确', r.json.baseUrl);
-  ok(typeof r.json.apiKey === 'string' && r.json.apiKey.length >= 24, 'apiKey 长度 ≥24');
-  ok(r.json.apiKey !== 'undefined', 'apiKey 不是字符串 "undefined"');
+  if (installed) {
+    r = await call('GET', base + 'credential');
+    ok(r.status === 200 && r.json.ok === true, 'GET credential → 200');
+    ok(/^http:\/\/127\.0\.0\.1:\d+\/v1$/.test(r.json.baseUrl || ''), 'baseUrl 形态正确', r.json.baseUrl);
+    ok(typeof r.json.apiKey === 'string' && r.json.apiKey.length >= 24, 'apiKey 长度 ≥24');
+    ok(r.json.apiKey !== 'undefined', 'apiKey 不是字符串 "undefined"');
 
-  r = await call('GET', base + 'config');
-  ok(r.status === 200 && typeof r.json.autostart === 'boolean', 'GET config → autostart 布尔');
-  const before = r.json.autostart;
-  r = await call('POST', base + 'config', { autostart: !before });
-  ok(r.json.ok === true && r.json.autostart === !before, 'POST config 翻转生效');
-  r = await call('POST', base + 'config', { autostart: before });
-  ok(r.json.ok === true && r.json.autostart === before, 'POST config 复原成功');
+    r = await call('GET', base + 'config');
+    ok(r.status === 200 && typeof r.json.autostart === 'boolean', 'GET config → autostart 布尔');
+    const before = r.json.autostart;
+    r = await call('POST', base + 'config', { autostart: !before });
+    ok(r.json.ok === true && r.json.autostart === !before, 'POST config 翻转生效');
+    r = await call('POST', base + 'config', { autostart: before });
+    ok(r.json.ok === true && r.json.autostart === before, 'POST config 复原成功');
 
-  // 白名单：config 只允许改 autostart，不能借它改端口/密钥（改了会把托管打乱）
-  const cfgBefore = JSON.parse(readSrc('../AppData/Roaming/WorkDaddy/unified/config.json') || 'null');
-  r = await call('POST', base + 'config', { autostart: before, port: 19999, api_key: 'hacked' });
-  const cfgFile = (() => {
-    try {
-      const p = path.join(require('os').homedir(), 'AppData', 'Roaming', 'WorkDaddy', 'unified', 'config.json');
-      return JSON.parse(fs.readFileSync(p, 'utf8'));
-    } catch (_) { return null; }
-  })();
-  if (cfgFile) {
-    ok(Number(cfgFile.port) === 7866, 'config 拒绝改 port（白名单）', cfgFile.port);
-    ok(cfgFile.api_key !== 'hacked', 'config 拒绝改 api_key（白名单）');
-  } else {
-    console.log('  --   读不到 config.json，跳白白名单断言');
+    // 白名单：config 只允许改 autostart，不能借它改端口/密钥（改了会把托管打乱）
+    const cfgBefore = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+    r = await call('POST', base + 'config', { autostart: before, port: 19999, api_key: 'hacked' });
+    cfgFile = JSON.parse(fs.readFileSync(configPath,'utf8'));
+    ok(cfgFile.port === cfgBefore.port, 'config 拒绝改 port（白名单）');
+    ok(cfgFile.api_key === cfgBefore.api_key, 'config 拒绝改 api_key（白名单）');
   }
 
   r = await call('GET', base + 'log?lines=5');
@@ -130,7 +137,7 @@ function readSrc(rel) {
     ok(r.status === 200 && Array.isArray(r.json.models) && r.json.models.length >= 10, 'GET models ≥10 条',
       r.json.models && r.json.models.length);
   } else {
-    console.log('  --   网关未运行，跳过 detail/models 断言');
+    console.log('  skip  网关未运行，跳过 detail/models 断言');
   }
 
   r = await call('POST', base + 'action', { action: 'nuke' });
@@ -143,7 +150,7 @@ function readSrc(rel) {
   console.log('\n[C] 可剥离边界');
   const daemonSrc = readSrc('scripts/daemon.js');
   ok(daemonSrc.length > 0, 'daemon.js 可读');
-  const lines = daemonSrc.split('\r\n');
+  const lines = daemonSrc.split(/\r?\n/);
   const hit = lines.map((l, i) => ({ l, n: i + 1 })).filter((x) => /sideGateway/.test(x.l) && !/^\s*\/\//.test(x.l));
   ok(hit.length <= 12, 'daemon.js 里 sideGateway 挂载点 ≤12 行（grep 一遍可逐行删干净）', hit.map((x) => x.n + ': ' + x.l.trim().slice(0, 50)));
   ok(hit.some((x) => /require\('\.\/side-gateway'\)/.test(x.l)), '有一处 require');

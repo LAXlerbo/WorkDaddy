@@ -41,13 +41,13 @@ case "$PROFILE" in
   workbuddy-ai)   DEFAULT_DATA_DIR="$XDG_CONFIG_HOME/WorkDaddy/profiles/workbuddy-ai"; DEFAULT_UI_PORT=47833; DEFAULT_CDP_PORT=9223 ;;
   codebuddy-cn)   DEFAULT_DATA_DIR="$XDG_CONFIG_HOME/WorkDaddy/profiles/codebuddy-cn"; DEFAULT_UI_PORT=47834; DEFAULT_CDP_PORT=9224 ;;
   codebuddy-intl) DEFAULT_DATA_DIR="$XDG_CONFIG_HOME/WorkDaddy/profiles/codebuddy-intl"; DEFAULT_UI_PORT=47835; DEFAULT_CDP_PORT=9225 ;;
-  *)              PROFILE="workbuddy-cn"; DEFAULT_DATA_DIR="$XDG_CONFIG_HOME/WorkDaddy"; DEFAULT_UI_PORT=47832; DEFAULT_CDP_PORT=9222 ;;
+  *)              PROFILE="workbuddy-cn"; DEFAULT_DATA_DIR="$XDG_CONFIG_HOME/WorkDaddy"; DEFAULT_UI_PORT=47832; DEFAULT_CDP_PORT=9333 ;;
 esac
 export WBSWITCH_PROFILE="$PROFILE"
 
 DATA_DIR="${WBSWITCH_DATA_DIR:-$DEFAULT_DATA_DIR}"
 UI_PORT="${WBSWITCH_PORT:-$DEFAULT_UI_PORT}"
-PORT="${WBSWITCH_CDP_PORT:-}"
+PORT="${WBSWITCH_CDP_PORT:-$DEFAULT_CDP_PORT}"
 CDP_PORT_FILE="$DATA_DIR/cdp-port.json"
 TARGET_FILE="$DATA_DIR/workbuddy-target.json"
 
@@ -211,19 +211,19 @@ resolve_cdp_port() {
   [ -f "$CDP_PORT_FILE" ] && saved="$(sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$CDP_PORT_FILE" | head -1)"
   local candidates=""
   valid_port "$PORT" && candidates="$candidates $PORT"
-  valid_port "$saved" && candidates="$candidates $saved"
-  for p in $(seq 9222 9232); do candidates="$candidates $p"; done
-  candidates="$candidates 9333"
+  valid_port "$saved" && [ "$saved" -ne 9222 ] && candidates="$candidates $saved"
+  for p in $(seq 9223 9232) 9333; do candidates="$candidates $p"; done
 
   # 1) 本 profile 的应用已经在跑 → 复用它的端口（不重复开、不撞兄弟端）
+  PORT=""
   for p in $candidates; do if is_profile_cdp "$p"; then PORT="$p"; break; fi; done
   # 2) 否则挑一个真正空闲的端口（被兄弟端或别的服务占用的都跳过）
-  if ! is_profile_cdp "${PORT:-0}"; then
+  if [ -z "$PORT" ]; then
     for p in $candidates; do
       if ! port_in_use "$p"; then PORT="$p"; break; fi
     done
   fi
-  valid_port "${PORT:-0}" || { echo "错误: 9222-9232、9333 均被占用" >&2; exit 1; }
+  valid_port "${PORT:-0}" || { echo "错误: 9223-9232、9333 均被占用" >&2; exit 1; }
 
   # 端口先落盘：守护进程启动时会读它，保证「App 的端口」与「守护进程探测的端口」一致
   mkdir -p "$DATA_DIR" 2>/dev/null || true
@@ -317,10 +317,9 @@ probe_cdp_port() {
   local saved="" p
   [ -f "$CDP_PORT_FILE" ] && saved="$(sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$CDP_PORT_FILE" | head -1)"
   local candidates=""
-  valid_port "$saved" && candidates="$candidates $saved"
+  valid_port "$saved" && [ "$saved" -ne 9222 ] && candidates="$candidates $saved"
   valid_port "$PORT" && candidates="$candidates $PORT"
-  for p in $(seq 9222 9232); do candidates="$candidates $p"; done
-  candidates="$candidates 9333"
+  for p in $(seq 9223 9232) 9333; do candidates="$candidates $p"; done
   for p in $candidates; do if is_profile_cdp "$p"; then printf '%s' "$p"; return 0; fi; done
   return 1
 }

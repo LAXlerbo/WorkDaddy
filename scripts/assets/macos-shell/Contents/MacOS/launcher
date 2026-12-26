@@ -9,7 +9,7 @@ case "$PROFILE" in
   workbuddy-ai) APP_NAME="WorkBuddy AI"; APP_BIN="/Applications/WorkBuddy AI.app/Contents/MacOS/Electron"; DEFAULT_UI_PORT=47833; DEFAULT_CDP_PORT=9223; DEFAULT_DATA_DIR="$HOME/Library/Application Support/WorkDaddy/profiles/workbuddy-ai" ;;
   codebuddy-cn) APP_NAME="CodeBuddy CN"; APP_BIN="/Applications/CodeBuddy CN.app/Contents/MacOS/Electron"; DEFAULT_UI_PORT=47834; DEFAULT_CDP_PORT=9224; DEFAULT_DATA_DIR="$HOME/Library/Application Support/WorkDaddy/profiles/codebuddy-cn" ;;
   codebuddy-intl) APP_NAME="CodeBuddy"; APP_BIN="/Applications/CodeBuddy.app/Contents/MacOS/Electron"; DEFAULT_UI_PORT=47835; DEFAULT_CDP_PORT=9225; DEFAULT_DATA_DIR="$HOME/Library/Application Support/WorkDaddy/profiles/codebuddy-intl" ;;
-  *) PROFILE="workbuddy-cn"; APP_NAME="WorkBuddy"; APP_BIN="/Applications/WorkBuddy.app/Contents/MacOS/Electron"; DEFAULT_UI_PORT=47832; DEFAULT_CDP_PORT=9222; DEFAULT_DATA_DIR="$HOME/Library/Application Support/WorkDaddy" ;;
+  *) PROFILE="workbuddy-cn"; APP_NAME="WorkBuddy"; APP_BIN="/Applications/WorkBuddy.app/Contents/MacOS/Electron"; DEFAULT_UI_PORT=47832; DEFAULT_CDP_PORT=9333; DEFAULT_DATA_DIR="$HOME/Library/Application Support/WorkDaddy" ;;
 esac
 discover_workdaddy_workbuddy_app() {
   local preferred="" candidate name
@@ -69,10 +69,10 @@ cdp_candidates() {
   local saved=""
   if [ -f "$CDP_PORT_FILE" ]; then saved="$(sed -n 's/.*"port"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$CDP_PORT_FILE" | head -1)"; fi
   valid_port "$PORT" && echo "$PORT"
-  valid_port "$saved" && [ "$saved" != "$PORT" ] && echo "$saved"
+  valid_port "$saved" && [ "$saved" -ne 9222 ] && [ "$saved" != "$PORT" ] && echo "$saved"
   local p
-  for p in $(seq 9222 9232); do [ "$p" != "$PORT" ] && [ "$p" != "$saved" ] && echo "$p"; done
-  echo 9333
+  for p in $(seq 9223 9232) 9333; do [ "$p" != "$PORT" ] && [ "$p" != "$saved" ] && echo "$p"; done
+  return 0
 }
 is_workbuddy_cdp() {
   local p="$1" body
@@ -114,11 +114,11 @@ resolve_cdp_port() {
   for p in $(cdp_candidates); do
     if ! port_in_use "$p"; then PORT="$p"; persist_cdp_port; echo "[$(date -u +%FT%TZ)] 选择空闲 CDP 端口: $PORT"; return 0; fi
   done
-  echo "[$(date -u +%FT%TZ)] 9222-9232、9333 均被占用，无法启动 WorkBuddy CDP" >&2
+  echo "[$(date -u +%FT%TZ)] 9223-9232、9333 均被占用，无法启动 WorkBuddy CDP" >&2
   return 1
 }
 if ! resolve_cdp_port; then
-  osascript -e 'display notification "CDP 端口 9222-9232 均被占用，请关闭占用程序后重试" with title "WorkDaddy" sound name "Glass"' >/dev/null 2>&1 || true
+  osascript -e 'display notification "CDP 端口 9223-9232 均被占用，请关闭占用程序后重试" with title "WorkDaddy" sound name "Glass"' >/dev/null 2>&1 || true
   exit 1
 fi
 

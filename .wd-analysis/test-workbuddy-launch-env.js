@@ -194,7 +194,7 @@ test('D1 win-launcher 引入了 workbuddy-launch-env', () => {
 test('D2 launchWorkBuddy 走 getWorkBuddyLaunchEnv', () => {
   const body = wl.slice(wl.indexOf('function launchWorkBuddy'));
   const fn = body.slice(0, body.indexOf('\n}\n'));
-  assert.match(fn, /getWorkBuddyLaunchEnv\(PROFILE, DATA_DIR, process\.platform, process\.env\)/);
+  assert.match(fn, /getWorkBuddyLaunchEnv\(PROFILE, DATA_DIR, process\.platform, process\.env, \{ binary: wb, cdpPort: CDP_PORT \}\)/);
 });
 
 test('D3 launchWorkBuddy 不再用「只补 CDP 变量」的内联 env（那样 TEMP 不会被隔离）', () => {
@@ -219,7 +219,7 @@ test('E1 daemon 引入了 workbuddy-launch-env', () => {
 test('E2 relaunchWorkBuddy 走 getWorkBuddyLaunchEnv', () => {
   const body = dm.slice(dm.indexOf('function relaunchWorkBuddy'));
   const fn = body.slice(0, body.indexOf('\n}\n'));
-  assert.match(fn, /const childEnv = getWorkBuddyLaunchEnv\(PROFILE, DATA_DIR, process\.platform, process\.env\)/);
+  assert.match(fn, /const childEnv = getWorkBuddyLaunchEnv\(PROFILE, DATA_DIR, process\.platform, process\.env, \{ binary: command, cdpPort: port \}\)/);
 });
 
 test('E3 relaunchWorkBuddy 不再用裸 process.env 副本', () => {

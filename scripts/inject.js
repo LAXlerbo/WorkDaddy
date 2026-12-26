@@ -16126,7 +16126,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           }
           tip.appendChild(line);
         }
-        if (d.hasUpdate && !d.installable) notice('此版本暂不支持一键更新。', d.releaseUrl, '去发布页手动下载');
+        if (d.recovery) notice(d.recovery.message);
+        if (d.hasUpdate && !d.installable) {
+          var reason = d.installBlock === 'missing-asset' ? '当前渠道安装包尚未发布，请稍后再检查。' :
+            d.installBlock === 'missing-digest' ? '当前安装包缺少对应的 SHA-256，无法自动更新。' : '此版本暂不支持一键更新。';
+          notice(reason, d.releaseUrl, '查看发布页');
+        }
         tip.style.display = tip.childElementCount ? '' : 'none';
         card.style.display = d.hasUpdate && d.installable && d.latest ? '' : 'none';
         if (card.style.display !== 'none') {
@@ -16137,7 +16142,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             return l && !/^SHA-?256\b/i.test(l) && !/^[a-f0-9]{64}\s/i.test(l) && !/^https?:\/\//i.test(l) && !/full changelog/i.test(l);
           });
           aboutPane.querySelector('#wbs-update-notes').textContent = notes.join('\n');
-          aboutPane.querySelector('#wbs-update-btn').onclick = startUpdate;
+          var updateBtn = aboutPane.querySelector('#wbs-update-btn');
+          updateBtn.dataset.target = d.latest;
+          updateBtn.disabled = false;
+          updateBtn.textContent = '立即更新';
+          updateBtn.onclick = startUpdate;
         }
         if (d.hasUpdate && d.latest) finish(d.installable ? '' : '发现新版本 v' + d.latest);
         else if (d.selfReleaseMissing) finish('还没有发布版本。');
@@ -16205,8 +16214,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return text;
     }
 
-    // 点击「立即更新」：后台下载并校验。Windows 下载完成后由用户明确打开
-    // 可见 Setup.exe；macOS 继续沿用原有自动安装与重启流程。
+    // Windows 打开可见安装向导；macOS 等待目标版本的服务就绪。
     function startUpdate() {
       var btn = aboutPane.querySelector('#wbs-update-btn');
       var prog = aboutPane.querySelector('#wbs-update-progress');
@@ -16222,9 +16230,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       btn.disabled = true;
       btn.textContent = '下载中…';
       if (prog) { prog.innerHTML = ''; prog._wbsLastLog = ''; appendUpdateLog(prog, '正在准备更新…'); }
-      api('/api/update-download', { method: 'POST' }).then(function (d) {
+      var target = btn.dataset.target;
+      api('/api/update-download?target=' + encodeURIComponent(target), { method: 'POST' }).then(function (d) {
         if (!d.ok) throw new Error(d.error || '下载失败');
-        return pollUpdateProgress(prog, btn, card);
+        return pollUpdateProgress(prog, btn, card, target);
       }).catch(function (e) {
         if (btn) { btn.disabled = false; btn.textContent = '重试更新'; }
         var failure = formatUpdateFailure(e, '更新失败');
@@ -16233,64 +16242,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }).finally(function () {
         updateBusy = false;
         check.disabled = false;
-      });
-    }
-
-    function openWindowsInstaller(prog, btn) {
-      if (!btn) return;
-      btn.disabled = true;
-      btn.textContent = '正在打开…';
-      appendUpdateLog(prog, '正在打开已校验的安装程序…');
-      api('/api/update-apply', { method: 'POST' }).then(function (result) {
-        if (!result || !result.ok || !result.opened) {
-          var rejected = new Error(formatUpdateFailure(result, '无法打开安装程序'));
-          rejected.payload = result;
-          throw rejected;
-        }
-        btn.textContent = '安装程序已打开';
-        appendUpdateLog(prog, '安装程序已打开，请按提示退出 WorkBuddy 并完成安装。');
-      }).catch(function (error) {
-        btn.disabled = false;
-        btn.textContent = '打开安装程序';
-        var failure = formatUpdateFailure(error, '无法打开安装程序');
-        appendUpdateLog(prog, failure);
-        try { toast(failure, true, root); } catch (_) {}
-      });
-    }
-
-    function showWindowsInstallerReady(prog, btn, card, timer) {
-      if (timer) clearInterval(timer);
-      appendUpdateLog(prog, '即将打开安装包…');
-      var bar = card ? card.querySelector('#wbs-update-bar') : null;
-      var barFill = bar ? bar.querySelector('#wbs-update-bar-fill') : null;
-      if (bar) bar.style.display = '';
-      if (barFill) barFill.style.width = '100%';
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = '打开安装程序';
-        btn.onclick = function () { openWindowsInstaller(prog, btn); };
-      }
-    }
-
-    function openWindowsInstallerAfterDownload(prog, btn, card, timer, resolve, reject) {
-      showWindowsInstallerReady(prog, btn, card, timer);
-      api('/api/update-apply', { method: 'POST' }).then(function (result) {
-        if (!result || !result.ok || !result.opened) {
-          var rejected = new Error(formatUpdateFailure(result, '无法打开安装程序'));
-          rejected.payload = result;
-          throw rejected;
-        }
-        if (btn) {
-          btn.disabled = true;
-          btn.textContent = '安装包已打开';
-          btn.onclick = null;
-        }
-        resolve(true);
-      }).catch(function (error) {
-        var failure = formatUpdateFailure(error, '无法打开安装程序');
-        appendUpdateLog(prog, failure);
-        try { toast(failure, true, root); } catch (_) {}
-        reject(error);
       });
     }
 
@@ -16306,13 +16257,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       { t: 16000, pct: 80, text: '连接新服务…' },
       { t: 26000, pct: 95, text: '即将完成…' },
     ];
-    function pollUpdateProgress(prog, btn, card) {
+    function pollUpdateProgress(prog, btn, card, target) {
       return new Promise(function (resolve, reject) {
-        var rounds = 0;
+        var pending = false, finished = false, disconnected = 0;
+        var rebootStartedAt = 0, installerAttempt = null;
+        function finish(error) {
+          if (finished) return;
+          finished = true;
+          clearInterval(timer);
+          if (error) reject(error);
+          else resolve(true);
+        }
         var rebooting = false;
         var rebootElapsed = 0;
         var applyStarted = false;
-        var lastStatus = null;
         var bar = card ? card.querySelector('#wbs-update-bar') : null;
         var barFill = bar ? bar.querySelector('#wbs-update-bar-fill') : null;
         function renderRebootUi() {
@@ -16327,92 +16285,83 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (barFill) barFill.style.width = pct + '%';
         }
         var timer = setInterval(function () {
-          rounds++;
-          api('/api/update-status').then(function (s) {
-            if (!prog) return;
-            if (!s) throw new Error('status-empty');
-            lastStatus = s;
-            if (rebooting) {
-              if (rebootElapsed > 120000) {
-                clearInterval(timer);
-                var timeoutError = new Error('新版本服务在 120 秒内未恢复');
-                timeoutError.payload = lastStatus || {};
-                reject(timeoutError);
-                return;
-              }
-              // 重启等待阶段：新 daemon 已就绪且有版本 → 完成
-              var newVer = s.version;
-              if (newVer && (!WBS_VERSION || WBS_VERSION.indexOf('__WBS_') === 0 || newVer !== WBS_VERSION)) {
-                clearInterval(timer);
-                if (bar) bar.style.display = '';
-                if (barFill) barFill.style.width = '100%';
-                appendUpdateLog(prog, '已升级到 v' + newVer + '，更新完成');
-                if (btn) btn.textContent = '已完成';
-                resolve(true);
-              } else {
-                rebootElapsed += 1000;
-                renderRebootUi();
-              }
+          if (rebooting) {
+            rebootElapsed = Date.now() - rebootStartedAt;
+            if (rebootElapsed >= 120000) {
+              finish(new Error('新版本服务在 120 秒内未恢复，请检查当前版本'));
               return;
+            }
+            renderRebootUi();
+          }
+          if (pending || finished) return;
+          pending = true;
+          api('/api/update-status').then(function (s) {
+            if (finished) return;
+            if (!s) throw new Error('status-empty');
+            disconnected = 0;
+            if ((rebooting || installerAttempt) && s.version === target) {
+              if (barFill) barFill.style.width = '100%';
+              appendUpdateLog(prog, '已升级到 v' + target + '，更新完成');
+              btn.textContent = '已完成';
+              return finish();
+            }
+            if (s.recovery || s.status === 'error') {
+              var failed = new Error(s.recovery ? s.recovery.message : formatUpdateFailure(s, '安装未完成'));
+              failed.payload = s.recovery ? Object.assign({}, s, { error: s.recovery.message }) : s;
+              return finish(failed);
+            }
+            if (rebooting) return;
+            if (installerAttempt) {
+              if (s.attemptId === installerAttempt && s.status === 'installer-opened') return;
+              appendUpdateLog(prog, '安装程序已关闭，请检查当前版本。');
+              btn.disabled = false;
+              btn.textContent = '重试更新';
+              return finish();
+            }
+            if (s.status === 'checking') return;
+            if (s.latest !== target || (s.status === 'idle' && !s.downloaded)) {
+              return finish(new Error('安装目标已变化或不可用，请重新检查更新'));
             }
             var st = s.status;
             if (st === 'downloading' || st === 'verifying') {
               var transfer = '';
               if (st === 'downloading') {
-                transfer = formatDownloadTransfer(s);
+                transfer = (s.downloadVia ? ' · ' + s.downloadVia : '') + formatDownloadTransfer(s);
               }
               appendUpdateLog(prog, (s.message || '正在下载…') + (s.progress ? ' ' + s.progress + '%' : '') + transfer);
-            } else if (st === 'installing') {
-              // Windows 安装由用户打开的 Setup.exe 接管；兼容旧 daemon 的残留
-              // installing 状态时也必须停在安装包入口，不能再次触发自动重启流程。
-              if (WBS_PLATFORM === 'win32') {
-                if (s.downloaded) {
-                  showWindowsInstallerReady(prog, btn, card, timer);
-                  resolve(true);
+            } else if (st === 'idle' && s.downloaded && !applyStarted) {
+              applyStarted = true;
+              var windows = WBS_PLATFORM === 'win32';
+              appendUpdateLog(prog, windows ? '正在打开已校验的安装程序…' : '下载完成，准备安装…');
+              btn.textContent = windows ? '正在打开…' : '安装中…';
+              if (bar) bar.style.display = '';
+              if (barFill) barFill.style.width = '100%';
+              return api('/api/update-apply?target=' + encodeURIComponent(target), { method: 'POST' }).then(function (r) {
+                if (!r || !r.ok || (windows && (!r.opened || !r.attemptId))) {
+                  var error = new Error('启动安装失败');
+                  error.payload = r;
+                  return finish(error);
                 }
-              } else {
-                appendUpdateLog(prog, '正在安装新版本…');
-                if (btn) btn.textContent = '安装中…';
-                fireApply();
-              }
-            } else if (st === 'error') {
-              clearInterval(timer);
-              var statusError = new Error(formatUpdateFailure(s, '更新出错'));
-              statusError.payload = s;
-              reject(statusError);
-            } else if (st === 'idle' && s.downloaded) {
-              if (WBS_PLATFORM === 'win32') {
-                openWindowsInstallerAfterDownload(prog, btn, card, timer, resolve, reject);
-              } else {
-                appendUpdateLog(prog, '下载完成，准备安装…');
-                fireApply();
-              }
-            } else if (st === 'idle' && s.hasUpdate) {
-              appendUpdateLog(prog, s.message || '发现新版本，准备更新…');
+                if (!windows) return enterRebootWait();
+                installerAttempt = r.attemptId;
+                btn.textContent = '安装程序已打开';
+                appendUpdateLog(prog, '请按安装向导提示完成安装。');
+              }).catch(function (e) {
+                if (!windows && /ECONNREFUSED|Failed to fetch|NetworkError|load failed/i.test(String(e))) return enterRebootWait();
+                finish(e);
+              });
+            } else if (st === 'installer-opened' || st === 'installing') {
+              finish(new Error('已有安装操作进行中，请稍后检查版本'));
             }
-          }).catch(function (e) {
-            // 连接断开（daemon 已退出替换文件）= 正在重启；稍等片刻再进入等待态
-            if (!rebooting && rounds > 2) { appendUpdateLog(prog, '更新服务正在重启…'); enterRebootWait(); return; }
-            if (rebooting) { rebootElapsed += 1000; renderRebootUi(); return; }
-            clearInterval(timer); reject(new Error(formatUpdateFailure(e, '更新失败')));
-          });
-
-          function fireApply() {
-            if (rebooting || applyStarted) return;
-            applyStarted = true;
-            api('/api/update-apply', { method: 'POST' }).then(function (r) {
-              if (r && r.ok) { enterRebootWait(); }
-              else { clearInterval(timer); reject(new Error(formatUpdateFailure(r, '安装失败'))); }
-            }).catch(function (e2) {
-              var msg = String((e2 && e2.message) || e2);
-              if (/ECONNREFUSED|Failed to fetch|NetworkError|load failed/i.test(msg)) { enterRebootWait(); }
-              else { clearInterval(timer); reject(new Error(formatUpdateFailure(e2, '安装失败'))); }
-            });
-          }
+          }).catch(function () {
+            if (rebooting || finished) return;
+            if (++disconnected >= 3) finish(new Error('无法连接更新服务，请重新检查版本'));
+          }).finally(function () { pending = false; });
 
           function enterRebootWait() {
             if (rebooting) return;
             rebooting = true;
+            rebootStartedAt = Date.now();
             rebootElapsed = 0;
             renderRebootUi();
             if (btn) btn.textContent = '重启中…';

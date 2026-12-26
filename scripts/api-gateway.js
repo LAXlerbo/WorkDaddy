@@ -103,7 +103,7 @@ function isForkedGateway() {
 
 /** 把候选源拼成 `gh-proxy` 前置的真实下载前缀（镜像只改传输不改字节，靠 SHA-256 兜底）。 */
 function gatewayDownloadBase(cand) {
-  return 'https://gh-proxy.com/https://github.com/' + cand.repo
+  return 'https://gh-proxy.org/https://github.com/' + cand.repo
     + '/releases/download/' + cand.tag + '/';
 }
 

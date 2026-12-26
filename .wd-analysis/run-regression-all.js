@@ -170,7 +170,7 @@ const SUITES = [
   ['test-update-error.js', 20],
   // 2026-12-07 Release 说明：原来只有 SHA256 两行，面板原样显示用户看不出改了什么；
   // 现在从 CHANGELOG 提取当前版本变更说明，SHA256 仍留在正文末尾供更新器兜底校验。
-  ['test-release-notes.js', 19],
+  ['test-release-notes.js', 31],
   // 2026-12-08 积分到期分布：按天聚合时曾丢掉账号归属，悬浮只能看到总额。
   // 真跑 summarizeCreditDays（从 inject.js 切出纯函数），锁住逐账号明细与脱敏接线。
   ['test-credit-summary-sources.js', 13],
@@ -197,10 +197,14 @@ const SUITES = [
   ['test-theme-switch-isolation.js', 14],
   ['test-token-relay-thinking.js', 15],
   ['test-wallpaper-performance.js', 3],
-  ['test-windows-client-compat.js', 32],
-  ['test-thinking-jsonl-compat.js', 30],
+  ['test-windows-client-compat.js', 61],
+  ['test-relaunch-ports.js', 12],  // #4 窗口恢复、辅助进程与 #5 端口回退
+  ['test-thinking-jsonl-compat.js', 32],
   ['test-memory-extract-fallback.js', 21],
   ['test-wb-versioned-key-candidates.js', 13],
+  ['test-update-download-mirror.js', 60],
+  ['test-workbuddy-cdp-launch.js', 12],  // Windows CDP 启动兼容：版本化主程序解析 + 实际启动路径版本判据 + 子进程 NODE_ENV
+  // 2026-12-26 国内更新下载镜像候选链（gh-proxy.org → github → gh-proxy.com）+ 停滞超时 + 摘要不豁免
 ];
 
 // ── 0) 代码索引保鲜（2026-10-01 新增）─────────────────────────────────────────
@@ -224,6 +228,7 @@ let totalPass = 0;
 // 例：WBS_REGRESSION_EXEMPT=test-sync-pause.js,test-cloud-ghosts.js
 const EXEMPT = new Set(String(process.env.WBS_REGRESSION_EXEMPT || '')
   .split(',').map((s) => s.trim()).filter(Boolean));
+let partial = 0, skipped = 0;
 for (const [file, expect] of SUITES) {
   let text = '', code = 0;
   try {
@@ -236,12 +241,13 @@ for (const [file, expect] of SUITES) {
   const summary = lines.filter((l) => /pass|fail|通过|失败/i.test(l)).slice(-1)[0] || lines.slice(-1)[0] || '';
   // node:test（TAP）风格：pass 与 fail 分两行输出（`# pass 12` / `# fail 0`），
   // 不能只取最后一行，否则永远解析不到 → f 为 null → 误判整套 FAIL。
-  const tapPass = /^# pass (\d+)\s*$/m.exec(text);
-  const tapFail = /^# fail (\d+)\s*$/m.exec(text);
+  const tapPass = /^(?:#|ℹ) pass (\d+)\s*$/m.exec(text);
+  const tapFail = /^(?:#|ℹ) fail (\d+)\s*$/m.exec(text);
   const m = (tapPass && tapFail)
     ? [null, tapPass[1], tapFail[1]]
     : summary.match(/(\d+)\s*pass\s*\/?\s*(\d+)?\s*fail/i)
       || summary.match(/(\d+)\s*passed,\s*(\d+)\s*failed/i)
+      || summary.match(/^PASS [^:]+:\s*(\d+) checks\s*$/i)
       || summary.match(/passed=(\d+)\s+failed=(\d+)/i)
       || summary.match(/结果：\s*(\d+)\s*通过\s*\/\s*(\d+)\s*失败/);
   const p = m ? Number(m[1]) : null;
@@ -254,8 +260,15 @@ for (const [file, expect] of SUITES) {
   const exempt = EXEMPT.has(file);
   if (!okFlag && !exempt) bad++;
   if (p !== null) totalPass += p;
-  out.push((okFlag ? 'ok  ' : exempt ? 'SKIP' : 'FAIL') + '  ' + file.padEnd(34) + ' rc=' + code + '  汇总: ' + summary.trim() +
+  const skips = lines.filter(line => /^\s*(?:skip\b|(?:#|ℹ) skipped [1-9]|(?:已)?跳过[：:])|（已跳过）/i.test(line));
+  const omitted = (!okFlag && exempt) || (okFlag && (p === 0 ||
+    (p === null && skips.length > 0 && !/^\s*PASS\b/im.test(text))));
+  const partly = okFlag && !omitted && skips.length > 0;
+  if (omitted) skipped++;
+  if (partly) partial++;
+  out.push((omitted ? 'SKIP' : partly ? 'PART' : okFlag ? 'ok  ' : 'FAIL') + '  ' + file.padEnd(34) + ' rc=' + code + '  汇总: ' + summary.trim() +
     (p === null ? '' : '   (预期 ' + expect + (p === expect ? ' ✓' : ' ✗ 实际 ' + p) + ')') +
+    (skips.length ? '  跳过提示: ' + skips.length : '') +
     (exempt && !okFlag ? '  [CI 显式豁免]' : ''));
 }
 // 磁盘上的 test-*.js 必须全部登记为套件；漏登记会让发布流水线静默漏测，直接按失败处理。
@@ -296,6 +309,7 @@ bad += unregisteredSuites.length;
     return null;
   })();
   if (!goBin) {
+    skipped++;
     out.push('skip  vendor/wb2api-go/internal/panel'.padEnd(34) + ' rc=-  未装 Go 工具链（跳过，不算失败）');
   } else {
     const gdir = path.join(ROOT, 'vendor', 'wb2api-go');
@@ -323,7 +337,7 @@ bad += unregisteredSuites.length;
 }
 out.push('');
 out.push(bad === 0
-  ? '全部通过（' + (SUITES.length + 2) + ' 个套件 / ' + totalPass + ' 项断言）'
+  ? `无失败（共 ${SUITES.length + 2} 个套件，部分执行 ${partial}，跳过 ${skipped}，已识别通过 ${totalPass} 项）`
   : '有 ' + bad + ' 个套件未通过');
 const file = path.join(__dirname, 'regression-all.out.txt');
 fs.writeFileSync(file, out.join('\n') + '\n', 'utf8');

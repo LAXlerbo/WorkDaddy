@@ -174,7 +174,7 @@ sudo dpkg -i WorkDaddy_<版本>_amd64.deb
 | `WBSWITCH_AUTH_FILE` | 登录信息文件路径（默认读取客户端当前认证位置，如 `~/.workbuddy/auth`；旧 `auth/workbuddy-desktop.info` 仍可识别） |
 | `WBSWITCH_DATA_DIR` | 备份数据目录（默认 `%APPDATA%\WorkDaddy`） |
 | `WBSWITCH_PORT` | 本地面板端口（显式指定时固定；未指定时从 47832 起尝试） |
-| `WBSWITCH_CDP_PORT` | WorkBuddy CDP 首选端口（被占用时自动切换到 9222-9232 / 9333） |
+| `WBSWITCH_CDP_PORT` | WorkDaddy 与本机桌面客户端通信的调试端口，不是 Chrome 浏览器端口。WorkBuddy 国内版新配置首选 `9333`，自动候选不含 `9222`，其他版本保留各自的默认端口。旧 `cdp-port.json` 中的 `9222` 缓存不再自动复用。如旧 `workbuddy-target.json`、启动参数或环境变量仍指定 `9222`，请将其改为 `9333` 并重新启动客户端与 WorkDaddy。 |
 | `WBSWITCH_WORKBUDDY_BIN` | VPC / 便携版目标程序路径 |
 | `WBSWITCH_UPDATE_REPO` | 自动更新所指向的仓库（默认 `LAXlerbo/WorkDaddy`） |
 | `WBSWITCH_UPSTREAM_REPO` | 上游仓库标识（默认 `babygoton/WorkDaddy`） |

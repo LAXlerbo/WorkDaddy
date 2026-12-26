@@ -146,7 +146,12 @@
           }
           tip.appendChild(line);
         }
-        if (d.hasUpdate && !d.installable) notice('此版本暂不支持一键更新。', d.releaseUrl, '去发布页手动下载');
+        if (d.recovery) notice(d.recovery.message);
+        if (d.hasUpdate && !d.installable) {
+          var reason = d.installBlock === 'missing-asset' ? '当前渠道安装包尚未发布，请稍后再检查。' :
+            d.installBlock === 'missing-digest' ? '当前安装包缺少对应的 SHA-256，无法自动更新。' : '此版本暂不支持一键更新。';
+          notice(reason, d.releaseUrl, '查看发布页');
+        }
         tip.style.display = tip.childElementCount ? '' : 'none';
         card.style.display = d.hasUpdate && d.installable && d.latest ? '' : 'none';
         if (card.style.display !== 'none') {
@@ -157,7 +162,11 @@
             return l && !/^SHA-?256\b/i.test(l) && !/^[a-f0-9]{64}\s/i.test(l) && !/^https?:\/\//i.test(l) && !/full changelog/i.test(l);
           });
           aboutPane.querySelector('#wbs-update-notes').textContent = notes.join('\n');
-          aboutPane.querySelector('#wbs-update-btn').onclick = startUpdate;
+          var updateBtn = aboutPane.querySelector('#wbs-update-btn');
+          updateBtn.dataset.target = d.latest;
+          updateBtn.disabled = false;
+          updateBtn.textContent = '立即更新';
+          updateBtn.onclick = startUpdate;
         }
         if (d.hasUpdate && d.latest) finish(d.installable ? '' : '发现新版本 v' + d.latest);
         else if (d.selfReleaseMissing) finish('还没有发布版本。');

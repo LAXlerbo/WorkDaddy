@@ -1,0 +1,53 @@
+name: Publish WorkDaddy packages
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      platform:
+        required: true
+        type: string
+      artifact:
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    # 仅串行化同一版本的发布，不能让第三个平台挤掉正在等待的任务。
+    concurrency:
+      group: workdaddy-release-v${{ inputs.version }}
+      queue: max
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      RELEASE_PLATFORM: ${{ inputs.platform }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/release-input
+      - name: 校验标签与本平台产物，生成上传清单
+        run: node scripts/build-release-notes.js "$RELEASE_VERSION" --stage "$RELEASE_PLATFORM"
+      - name: 上传本平台发行文件
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          name: WorkBuddy 助手 ${{ inputs.version }}
+          overwrite_files: true
+          fail_on_unmatched_files: true
+          files: release/publish/*
+      - name: 合并各平台 SHA-256 并回读验证
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/build-release-notes.js "$RELEASE_VERSION" --sync "$RELEASE_PLATFORM"

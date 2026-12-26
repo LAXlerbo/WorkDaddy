@@ -379,9 +379,12 @@ function waitSettled(jobs, ms) {
   /* ================= D. HTTP 集成（只读/校验分支） ================= */
 
   console.log('\n[D] HTTP 集成（不触发真实复制）');
-  const TOKEN_FILE = 'C:/Users/Lyon/AppData/Roaming/WorkDaddy/.api-token';
+  const live = process.env.WBS_REGRESSION_LIVE === '1';
+  const { PROFILES, profileDataDir } = require('../scripts/profiles.js');
+  const dir = profileDataDir(PROFILES['workbuddy-cn'], process.env.WBSWITCH_DATA_DIR);
+  const TOKEN_FILE = path.join(dir, '.api-token');
   let token = '';
-  try { token = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch (_) {}
+  if (live) try { token = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch (_) {}
 
   function apiCall(method, p, body) {
     return new Promise((resolve) => {
@@ -405,8 +408,10 @@ function waitSettled(jobs, ms) {
     });
   }
 
-  const probe = await apiCall('GET', '/api/status');
-  if (probe.status !== 200) {
+  const probe = live ? await apiCall('GET', '/api/status') : null;
+  if (!live) {
+    console.log('  skip  实机 HTTP 测试未启用 (WBS_REGRESSION_LIVE=1)');
+  } else if (probe.status !== 200) {
     console.log('  skip  daemon 未在 127.0.0.1:47832 运行，跳过 HTTP 集成断言');
   } else {
     const live = probe.body && probe.body.buildId;

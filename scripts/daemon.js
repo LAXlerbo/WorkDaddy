@@ -14,7 +14,7 @@
  *   WBSWITCH_AUTH_FILE   登录信息文件路径（默认 CodeBuddyExtension 下 auth/workbuddy-desktop.info）
  *   WBSWITCH_DATA_DIR    备份数据目录（默认 ~/Library/Application Support/WorkDaddy）
  *   WBSWITCH_PORT        Web 界面端口（显式指定时固定；未指定时从 47832 起尝试）
- *   WBSWITCH_CDP_PORT    WorkBuddy CDP 首选端口（被占用时自动切换到 9222-9232/9333）
+ *   WBSWITCH_CDP_PORT    WorkBuddy CDP 首选端口（被占用时自动切换到 9223-9232/9333）
  *   WBSWITCH_WORKBUDDY_BIN / WBSWITCH_WORKBUDDY_VERSION
  *                         VPC/便携版目标程序路径与可选版本校验
  *
@@ -229,6 +229,7 @@ const { createUsageReporter } = require('./usage-report.js');
 const { getProfile, profileDataDir, listInstalledModelSources } = require('./profiles.js');
 const {
   getWorkBuddyLaunchEnv,
+  windowsProcessNames, resolveVersionedOfficialMain,
   readUpdatePolicy,
   writeUpdateMute,
   applyStartupForceAutoUpdate,
@@ -940,7 +941,11 @@ const IS_WIN = process.platform === 'win32';
 const IS_MAC = process.platform === 'darwin';
 const IS_LINUX = process.platform === 'linux';
 // Windows 安装目录（install.ps1 铺、launcher 用、更新替换目标），对应 macOS 的 /Applications/WorkDaddy.app
-const WORKDADDY_INSTALL_NAME = PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy AI' : 'WorkDaddy';
+const UPDATE_BRANDS = Object.freeze({
+  'workbuddy-cn': 'WorkDaddy', 'workbuddy-ai': 'WorkDaddy-AI',
+  'codebuddy-cn': 'WorkDaddy-Code-CN', 'codebuddy-intl': 'WorkDaddy-Code',
+});
+const WORKDADDY_INSTALL_NAME = UPDATE_BRANDS[PROFILE.id].replace(/-/g, ' ');
 // 仅用于界面展示的品牌名。与 WORKDADDY_INSTALL_NAME（macOS .app 包名 / 更新路径，不可改）严格分离。
 const WORKDADDY_DISPLAY_NAME = PROFILE.id === 'workbuddy-ai' ? 'WorkBuddy 助手 AI' : 'WorkBuddy 助手';
 const sessionExportJobs = createSessionExportJobs({
@@ -955,7 +960,7 @@ const ALLOW_UI_PORT_FALLBACK = !process.env.WBSWITCH_PORT;
 let ACTUAL_PORT = UI_PORT_BASE; // 实际监听端口（可能回退到当前 profile 的备用端口）
 // 模型切换守卫的接口级节流缓存（见 /api/model-switch-check）。
 let switchGuardCache = { at: 0, hit: null, key: 0 };
-const PROFILE_CDP_PORT = { 'workbuddy-cn': 9222, 'workbuddy-ai': 9223, 'codebuddy-cn': 9224, 'codebuddy-intl': 9225 };
+const PROFILE_CDP_PORT = { 'workbuddy-cn': 9333, 'workbuddy-ai': 9223, 'codebuddy-cn': 9224, 'codebuddy-intl': 9225 };
 const CDP_PORT_HINT = process.env.WBSWITCH_CDP_PORT
   ? parseInt(process.env.WBSWITCH_CDP_PORT, 10)
   : (Number(PROFILE.cdp && PROFILE.cdp.port) || PROFILE_CDP_PORT[PROFILE.id] || null);
@@ -1227,6 +1232,7 @@ function validCdpPort(port) {
 function readCdpPortFile() {
   try {
     const value = JSON.parse(fs.readFileSync(CDP_PORT_FILE, 'utf8')).port;
+    if (value === 9222 && CDP_PORT_HINT !== 9222) return null;
     return validCdpPort(value) ? value : null;
   } catch (_) {
     return null;
@@ -1272,7 +1278,7 @@ function cdpPortCandidates() {
   const add = (port) => { if (validCdpPort(port) && !ports.includes(port)) ports.push(port); };
   add(CDP_PORT_HINT);
   add(readCdpPortFile());
-  for (let port = 9222; port <= 9232; port++) add(port);
+  for (let port = 9223; port <= 9232; port++) add(port);
   add(9333);
   return ports;
 }
@@ -1300,7 +1306,7 @@ async function findAvailableCdpPort() {
   for (const port of cdpPortCandidates()) {
     if (await isLocalPortAvailable(port)) return port;
   }
-  throw new Error('9222-9232、9333 均被占用，无法为 WorkBuddy 分配 CDP 端口');
+  throw new Error('9223-9232、9333 均被占用，无法为 WorkBuddy 分配 CDP 端口');
 }
 
 async function selectCdpPort(logFn = log) {
@@ -1348,6 +1354,7 @@ const updateState = {
   totalBytes: 0,
   downloadRate: 0,
   etaSeconds: null,
+  downloadVia: null, // 实际下载成功的通道：gh-proxy.org / github / gh-proxy.com
   message: '',
   error: null,
   checkedAt: 0,
@@ -1371,6 +1378,49 @@ const upstreamUpdateState = {
 };
 let updateTimer = null;
 let updateDownloadPromise = null;
+let updateCheckPromise = null;
+let updateApplyPromise = null;
+let readyUpdate = null;
+let installerOpen = false;
+
+function updateBusy() {
+  return !!(updateDownloadPromise || updateApplyPromise || installerOpen || updateState.status === 'installing');
+}
+
+function updateSnapshot() {
+  if (!updateState.hasUpdate || !validUpdateIdentity(updateState) || semverCompare(updateState.latest, DAEMON_VERSION) <= 0) return null;
+  const dmgSha256 = expectedUpdateSha256();
+  if (!dmgSha256) return null;
+  const { latest, assetName, dmgUrl, dmgSize } = updateState;
+  return Object.freeze({ profile: PROFILE.id, platform: process.platform, latest, assetName, dmgUrl, dmgSize, dmgSha256 });
+}
+
+function sameUpdate(a, b) {
+  return !!(a && b && Object.keys(a).every(k => a[k] === b[k]));
+}
+
+function reportUpdateError(error) {
+  updateState.status = 'error';
+  updateState.error = error.message || String(error);
+  updateState.message = '更新未完成，可重试';
+}
+
+function recoverUpdateAttempt() {
+  try {
+    const rec = JSON.parse(fs.readFileSync(UPDATE_ATTEMPT_FILE, 'utf8'));
+    const age = Date.now() - Date.parse(rec.startedAt);
+    if (!Number.isFinite(age) || age < 0 || age > 30 * 60 * 1000 || !rec.id ||
+        rec.platform !== process.platform || rec.profile !== PROFILE.id || rec.repo !== UPDATE_REPO ||
+        rec.fromVersion !== DAEMON_VERSION || !deterministicAssetURL(rec.targetVersion) ||
+        semverCompare(rec.targetVersion, DAEMON_VERSION) <= 0 ||
+        !['starting', 'script-started', 'update-script', 'spawn-error', 'preflight-error', 'artifact-identity'].includes(rec.status)) return;
+    updateState.attemptId = rec.id;
+    updateState.recovery = { id: rec.id, target: rec.targetVersion, message: '上次更新未完成，当前版本已保留，请重试' };
+    reportUpdateError(new Error(updateState.recovery.message));
+    writeUpdateAttempt({ ...rec, status: 'reported' });
+  } catch (_) { /* 无可恢复记录 */ }
+}
+recoverUpdateAttempt();
 
 // 启动时读取上次成功的更新源（粘性源）：下次检查优先用它，避免 GitHub 不通时每次都白等一次超时。
 try {
@@ -1556,18 +1606,32 @@ function latestTagViaHtml(repo) {
 
 // 由版本号推算资产下载地址（GitHub Release 资产 URL 是确定性的），
 // 用于 API 被限流、只剩「网页检测」时的下载兜底；URL 可用不代表有 SHA-256。
-function deterministicAssetURL(version) {
-  // Windows 安装器 / macOS DMG 都由版本号与 profile 唯一确定。
-  // 网页兜底（API 限流）靠它重建下载地址，再从 Release 正文取 SHA-256。
-  let fileName;
-  if (IS_WIN) {
-    fileName = (PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-Setup-' : 'WorkDaddy-Setup-') + version + '.exe';
-  } else if (process.platform === 'darwin') {
-    fileName = (PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-' : 'WorkDaddy-') + version + '.dmg';
-  } else {
-    return null;
-  }
-  return { name: fileName, url: `https://github.com/${UPDATE_REPO}/releases/download/v${version}/${fileName}` };
+function deterministicAssetURL(version, tag = `v${version}`) {
+  const brand = UPDATE_BRANDS[PROFILE.id];
+  if (!brand || !/^\d+\.\d+\.\d+$/.test(version) || (tag !== version && tag !== `v${version}`)) return null;
+  const name = IS_WIN ? `${brand}-Setup-${version}.exe` : IS_MAC ? `${brand}-${version}.dmg` : null;
+  return name ? { name, url: `https://github.com/${UPDATE_REPO}/releases/download/${tag}/${name}` } : null;
+}
+
+function selectUpdateAsset(rel) {
+  const tag = String(rel.tag_name || '');
+  const expected = deterministicAssetURL(tag.replace(/^v/, ''), tag);
+  if (!expected || !Array.isArray(rel.assets)) return null;
+  return rel.assets.find(a => a && a.name === expected.name && a.browser_download_url === expected.url &&
+    (!a.state || a.state === 'uploaded') && a.size !== 0) || null;
+}
+
+function validUpdateIdentity(state) {
+  const ver = state.latest;
+  return [`v${ver}`, ver].some(tag => {
+    const asset = deterministicAssetURL(ver, tag);
+    return asset && state.assetName === asset.name && state.dmgUrl === asset.url;
+  });
+}
+
+function updateTargetPath(state) {
+  if (!validUpdateIdentity(state)) throw new Error('安装包与目标渠道、平台或版本不一致');
+  return path.join(UPDATE_DIR, state.assetName);
 }
 
 /** 网页兜底专用：从 Release 页面正文取当前 profile 安装包的 SHA-256（不消耗 API 配额）。 */
@@ -1582,26 +1646,19 @@ function shaFromReleasePage(version, assetName) {
 // 更新失败的判定与文案在 scripts/update-error.js（纯模块，可单测）。
 // daemon 这里只做接线：调用点统一用 updateError.*，不再本地复制一套正则。
 
-// 从 Release body 解析 SHA-256。两种写法都支持：
-//   1) `SHA256: <hex>`                              —— 兼容旧版/单资产
-//   2) `SHA256 (WorkDaddy-Setup-1.3.0.exe): <hex>`  —— 多资产时按文件名精确匹配当前 profile
-// 注：GitHub 现在会为上传的资产自动给出 digest，正常路径走 asset.digest，这里只是兜底。
+// 多渠道发布只接受与安装包名称绑定的摘要，展示文案长度不影响校验。
 function parseSha256(body, assetName) {
-  if (!body) return null;
+  if (!body || !assetName) return null;
   const text = String(body);
-  if (assetName) {
-    const escaped = String(assetName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const named = text.match(new RegExp('SHA-?256\\s*\\(\\s*' + escaped + '\\s*\\)\\s*[:：]\\s*([a-fA-F0-9]{64})', 'i'));
-    if (named) return named[1].toLowerCase();
-  }
-  const m = text.match(/SHA-?256[:：]\s*([a-fA-F0-9]{64})/);
-  return m ? m[1].toLowerCase() : null;
+  const escaped = String(assetName).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const named = text.match(new RegExp('SHA-?256\\s*\\(\\s*' + escaped + '\\s*\\)\\s*[:：]\\s*([a-fA-F0-9]{64})(?![a-fA-F0-9])', 'i'));
+  return named ? named[1].toLowerCase() : parseSha256Map(text)[assetName] || null;
 }
 
 // 从 Release body 解析逐文件 SHA-256（sha256sum 格式行：`<hex64>  <文件名>`）。
 // Gitee 镜像没有 asset.digest 字段，多资产发布必须在 notes 里逐文件给哈希。
 function parseSha256Map(body) {
-  const map = {};
+  const map = Object.create(null);
   if (!body) return map;
   for (const line of String(body).split('\n')) {
     const m = line.match(/^\s*([a-fA-F0-9]{64})\s+\*?(\S+)\s*$/);
@@ -1616,11 +1673,24 @@ function normalizeAssetSha256(value) {
 }
 
 function expectedUpdateSha256() {
-  return updateState.dmgSha256 || parseSha256(updateState.notes, updateState.assetName);
+  return normalizeAssetSha256(updateState.dmgSha256) || parseSha256(updateState.notes, updateState.assetName);
 }
 
-// 检查更新：按源降级链请求 Releases API（GitHub 失败自动降级 Gitee），比对版本，结果写缓存（内存 + 文件）
+// 仅检查阶段允许刷新元数据，安装就绪状态只对原目标有效。
 function checkUpdate(force) {
+  if (updateBusy()) return Promise.resolve(updateState);
+  if (updateCheckPromise) return updateCheckPromise;
+  updateCheckPromise = Promise.resolve().then(() => checkUpdateOnce(force)).finally(() => {
+    if (!sameUpdate(readyUpdate, updateSnapshot())) {
+      readyUpdate = null;
+      updateState.downloaded = false;
+    }
+    updateCheckPromise = null;
+  });
+  return updateCheckPromise;
+}
+
+function checkUpdateOnce(force) {
   // Linux 暂不提供自动更新。直接返回「无更新」，避免误下载 macOS 的 dmg。
   if (IS_LINUX) {
     updateState.status = 'idle';
@@ -1667,44 +1737,23 @@ function checkUpdate(force) {
       updateState.hasUpdate = semverCompare(latest, DAEMON_VERSION) > 0;
       updateState.source = source.id;
       updateState.releaseUrl = rel.html_url || null;
-      updateState.notes = (rel.body || '').slice(0, 2000);
-      // 资产按平台选取：macOS 找 .dmg；Windows 新版本优先同 profile 的 Setup.exe，
-      // 旧版本仍只识别 ZIP，因此没有 EXE 时回退到对应的 -win64.zip。
-      // Gitee 会把源码包（/archive/ 路径）混进 assets，且下载 URL 只信白名单 origin
-      // 的 /releases/download/ 路径，防止响应里的任意地址被当作安装包来源。
-      const assets = (rel.assets || []).filter((a) =>
-        a && typeof a.name === 'string' &&
-        typeof a.browser_download_url === 'string' &&
-        a.browser_download_url.startsWith(source.downloadRoot + '/'));
-      const profileAsset = PROFILE.id === 'workbuddy-ai'
-        ? /^(?:WorkDaddy-AI-Setup-|WorkDaddy-AI-).*\.(?:exe|zip|dmg)$/i
-        : /^WorkDaddy-(?!AI-)(?:Setup-|).*\.(?:exe|zip|dmg)$/i;
-      const profileSetup = PROFILE.id === 'workbuddy-ai'
-        ? /^WorkDaddy-AI-Setup-\d+\.\d+\.\d+\.exe$/i
-        : /^WorkDaddy-Setup-\d+\.\d+\.\d+\.exe$/i;
-      const profileZip = PROFILE.id === 'workbuddy-ai'
-        ? /^WorkDaddy-AI-\d+\.\d+\.\d+-win64\.zip$/i
-        : /^WorkDaddy-\d+\.\d+\.\d+-win64\.zip$/i;
-      const asset = IS_WIN
-        ? (assets.find((a) => profileSetup.test(a.name || '')) ||
-           assets.find((a) => profileZip.test(a.name || '')) ||
-           // tolerate older release naming while keeping profile isolation
-           assets.find((a) => profileAsset.test(a.name || '') && /\.(?:exe|zip)$/i.test(a.name || '')) || null)
-        : (assets.find((a) => profileAsset.test(a.name || '') && /\.dmg$/i.test(a.name || '')) ||
-           assets.find((a) => /\.dmg$/i.test(a.name || '') && (PROFILE.id !== 'workbuddy-ai' || !/WorkDaddy-AI-/i.test(a.name || ''))) || null);
+      const fullNotes = String(rel.body || '');
+      updateState.notes = fullNotes.slice(0, 2000);
+      const asset = selectUpdateAsset(rel);
       updateState.dmgUrl = asset ? asset.browser_download_url : null;
       updateState.dmgSize = asset ? asset.size : 0;
       // GitHub 会为上传的资产提供 digest（sha256:...）；缺失时退回 Release 说明里的 SHA256 行
-      updateState.dmgSha256 = (asset && normalizeAssetSha256(asset.digest)) || parseSha256(updateState.notes, asset && asset.name);
+      updateState.dmgSha256 = (asset && normalizeAssetSha256(asset.digest)) || parseSha256(fullNotes, asset && asset.name);
       updateState.assetName = asset ? asset.name : null;
       updateState.checkedAt = Date.now();
       updateState.status = 'idle';
       updateState.error = null;
       updateState.checkedVia = 'api';
       updateState.selfReleaseMissing = false;
-      updateState.message = updateState.hasUpdate ? '发现新版本 v' + latest : '已是最新版本';
+      updateState.message = !updateState.hasUpdate ? '已是最新版本' : !asset ? '当前渠道安装包尚未发布' :
+        !updateState.dmgSha256 ? '当前安装包缺少对应的 SHA-256' : '发现新版本 v' + latest;
       // 缓存发布信息，不缓存依赖当前运行版本的判断结果。带 repo 标记，避免换了更新源后读到别家仓库的旧数据。
-      try { fs.writeFileSync(UPDATE_CHECK_CACHE, JSON.stringify({ repo: UPDATE_REPO, latest, dmgUrl: updateState.dmgUrl, dmgSize: updateState.dmgSize, dmgSha256: updateState.dmgSha256, assetName: updateState.assetName, notes: updateState.notes, checkedAt: updateState.checkedAt })); } catch (_) {}
+      try { fs.writeFileSync(UPDATE_CHECK_CACHE, JSON.stringify({ schema: 2, repo: UPDATE_REPO, profile: PROFILE.id, platform: process.platform, latest, dmgUrl: updateState.dmgUrl, dmgSize: updateState.dmgSize, dmgSha256: updateState.dmgSha256, assetName: updateState.assetName, notes: updateState.notes, checkedAt: updateState.checkedAt })); } catch (_) {}
       log(`[update] 检查完成: latest=${latest} hasUpdate=${updateState.hasUpdate} (current=${DAEMON_VERSION})`);
       updateDebug('check-result', { current: DAEMON_VERSION, latest, hasUpdate: updateState.hasUpdate, assetName: updateState.assetName, assetSize: updateState.dmgSize, assetSha256: updateState.dmgSha256 });
       return updateState;
@@ -1724,7 +1773,8 @@ function checkUpdate(force) {
         updateState.error = errText;
         try {
           const c = JSON.parse(fs.readFileSync(UPDATE_CHECK_CACHE, 'utf8'));
-          if (c.repo && c.repo !== UPDATE_REPO) throw new Error('缓存来自其它仓库: ' + c.repo);
+          if (c.schema !== 2 || c.repo !== UPDATE_REPO || c.profile !== PROFILE.id ||
+              c.platform !== process.platform || !validUpdateIdentity(c)) throw new Error('缓存目标不匹配');
           const cachedLatest = String(c.latest || '').replace(/^v/, '');
           updateState.latest = cachedLatest;
           updateState.hasUpdate = semverCompare(cachedLatest, DAEMON_VERSION) > 0;
@@ -1735,7 +1785,13 @@ function checkUpdate(force) {
           updateState.notes = c.notes;
           updateState.checkedAt = c.checkedAt || Date.now();
           updateState.message = updateState.hasUpdate ? '发现新版本 v' + cachedLatest : '已是最新版本';
-        } catch (_) {}
+        } catch (_) {
+          // 无可用缓存时，不能将上次检查的目标当成本次结果。
+          Object.assign(updateState, {
+            checkedVia: null, checkedAt: 0, latest: null, hasUpdate: false, releaseUrl: null,
+            assetName: null, dmgUrl: null, dmgSize: 0, dmgSha256: null, notes: '',
+          });
+        }
         return updateState;
       };
       // 网络本身不通时 github.com 也不会通，跳过网页兜底（避免白等一次超时）
@@ -1763,7 +1819,7 @@ function checkUpdate(force) {
         updateState.selfReleaseMissing = false;
         updateState.checkedAt = Date.now();
         updateState.error = apiErrText;
-        updateState.message = hasUpdate ? '发现新版本 v' + latest + '（网页检测，需手动下载）' : '已是最新版本';
+        updateState.message = hasUpdate ? '发现新版本 v' + latest + (pageSha ? '（网页检测）' : '（需手动下载）') : '已是最新版本';
         log(`[update] API 不可用，网页兜底检测: latest=${latest} hasUpdate=${hasUpdate}`);
         updateDebug('check-fallback-html', { repo: UPDATE_REPO, apiError: e.message, latest, hasUpdate });
         return updateState;
@@ -1875,7 +1931,7 @@ function checkUpdateBoth(force) {
 // 「关于」页需要的版本汇总字段（两个版本号 + 任一有更新即 anyUpdate）
 function versionCheckPayload() {
   const up = upstreamUpdateState;
-  const sha = updateState.dmgSha256 || parseSha256(updateState.notes, updateState.assetName);
+  const sha = expectedUpdateSha256();
   return {
     current: DAEMON_VERSION,
     upstreamVersion: UPSTREAM_VERSION,
@@ -1893,23 +1949,216 @@ function versionCheckPayload() {
     // 修改版仓库是否存在（一个 Release 都没有时提示「尚未发布」）
     selfReleaseMissing: !!updateState.selfReleaseMissing,
     // 能否一键更新：既有资产地址、又有可信 SHA-256（Windows 侧还会再校验安装包内的 daemon 版本）
-    installable: !!(updateState.hasUpdate && updateState.dmgUrl && sha),
+    installable: !!(updateState.hasUpdate && validUpdateIdentity(updateState) && sha),
+    recovery: updateState.recovery || null,
+    installBlock: !updateState.assetName ? 'missing-asset' : !sha ? 'missing-digest' : null,
   };
 }
 
 // 下载安装包（macOS .dmg / Windows Setup.exe 或旧 ZIP），流式写文件更新 progress，带 SHA-256 校验
 // 同一 daemon 内只允许一个下载流程，避免并发请求互相删除/覆盖固定目标文件。
+// 国内直连 GitHub Releases 经常超时；安装包下载走「镜像优先 + 官方直连 + 备用镜像」候选链。
+// 镜像只改传输路径不改字节，安装前仍强制核对官方 SHA-256（拿不到 digest 直接拒绝）。
+const UPDATE_DOWNLOAD_MIRRORS = ['https://gh-proxy.org', 'https://gh-proxy.com'];
+const UPDATE_DOWNLOAD_STALL_MS = 20000; // 单通道连续 20s 无数据即切下一条
+function updateDownloadCandidates(url) {
+  const canonical = String(url || '').trim();
+  const prefix = `https://github.com/${UPDATE_REPO}/releases/download/`;
+  if (!canonical.startsWith(prefix) || canonical.includes('..')) return canonical ? [canonical] : [];
+  return [UPDATE_DOWNLOAD_MIRRORS[0] + '/' + canonical, canonical, UPDATE_DOWNLOAD_MIRRORS[1] + '/' + canonical];
+}
+function updateDownloadChannel(url) {
+  const u = String(url || '');
+  if (u.startsWith('https://gh-proxy.org/')) return 'gh-proxy.org';
+  if (u.startsWith('https://gh-proxy.com/')) return 'gh-proxy.com';
+  if (u.startsWith('https://github.com/')) return 'github';
+  return 'other';
+}
+
+const UPDATE_PROBE_BYTES = 64 * 1024;
+const UPDATE_PROBE_TIMEOUT = 4000;
+let routeCache = null;
+
+function invalidUpdateResponse(headers) {
+  const type = String(headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  return /^(?:text\/|application\/(?:json|xml|xhtml\+xml|[^;]+\+json)$)/.test(type);
+}
+
+// 每条线路共用一个截止时间，重定向不会延长测速。
+function probeUpdateRoute(url, signal) {
+  return new Promise(resolve => {
+    const start = Date.now();
+    let request, response, done = false, bytes = 0;
+    const cancel = () => finish(false);
+    const finish = ok => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+      response?.destroy();
+      request?.destroy();
+      resolve(ok ? bytes * 1000 / Math.max(1, Date.now() - start) : 0);
+    };
+    const timer = setTimeout(cancel, UPDATE_PROBE_TIMEOUT);
+    if (signal?.aborted) return cancel();
+    signal?.addEventListener('abort', cancel, { once: true });
+    function visit(address, depth) {
+      if (done || depth > 5) return finish(false);
+      try {
+        const target = new URL(address);
+        if (target.protocol !== 'https:') return finish(false);
+        const req = require('https').get(target.href, { headers: {
+          Range: `bytes=0-${UPDATE_PROBE_BYTES - 1}`, 'User-Agent': 'WorkDaddy/' + DAEMON_VERSION,
+        } }, res => {
+          if (done || request !== req) return res.destroy();
+          response = res;
+          const fail = () => { if (request === req) finish(false); };
+          res.on('error', fail);
+          res.on('aborted', fail);
+          if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+            request = null;
+            res.destroy();
+            try { visit(new URL(res.headers.location, target).href, depth + 1); } catch (_) { finish(false); }
+            return;
+          }
+          if (![200, 206].includes(res.statusCode) || invalidUpdateResponse(res.headers)) return finish(false);
+          res.on('data', chunk => {
+            bytes += Math.min(chunk.length, UPDATE_PROBE_BYTES - bytes);
+            if (bytes >= UPDATE_PROBE_BYTES) finish(true);
+          });
+          res.on('end', () => finish(bytes === UPDATE_PROBE_BYTES));
+        });
+        request = req;
+        req.on('error', () => { if (request === req) finish(false); });
+      } catch (_) { finish(false); }
+    }
+    visit(url, 0);
+  });
+}
+
+async function rankUpdateRoutes(urls) {
+  if (urls.length < 2) return urls.map(url => ({url, speed: 0}));
+  const key = JSON.stringify(urls);
+  if (routeCache && routeCache.key === key && routeCache.until > Date.now()) return routeCache.routes;
+  updateState.message = '正在选择下载线路…';
+  // 首条完整样本到达后只短暂等待备用线路，未测完的地址仍可用于下载回退。
+  const controller = new AbortController();
+  let graceTimer, sampled = 0;
+  const routes = await Promise.all(urls.map(async url => {
+    const speed = await probeUpdateRoute(url, controller.signal);
+    if (speed > 0) {
+      if (++sampled === 1) graceTimer = setTimeout(() => controller.abort(), 500);
+      else controller.abort();
+    }
+    return { url, speed };
+  })).finally(() => clearTimeout(graceTimer));
+  routes.sort((a,b) => b.speed - a.speed);
+  if (routes[0].speed) routeCache = {key, routes, until: Date.now() + 5 * 60000};
+  return routes;
+}
+
+function preferFasterRoute(elapsed, received, total, alternativeSpeed) {
+  if (elapsed < 15 || !total || received >= total / 2) return false;
+  const speed = received / elapsed;
+  return speed < 64 * 1024 && alternativeSpeed >= Math.max(128 * 1024, 3 * speed);
+}
+
 function downloadUpdate() {
   if (IS_PORTABLE_WIN) return Promise.reject(new Error('便携版请从发布页手动下载新版 ZIP'));
   if (updateDownloadPromise) return updateDownloadPromise;
+  if (updateBusy() || updateCheckPromise) return Promise.reject(new Error('更新操作进行中，请稍后重试'));
+  const snapshot = updateSnapshot();
+  if (!snapshot) return Promise.reject(new Error(!updateState.assetName ? '当前渠道安装包尚未发布' : '安装目标或摘要不可用，请重新检查更新'));
+  readyUpdate = null;
+  Object.assign(updateState, { downloaded: false, recovery: null, attemptId: null, status: 'downloading', progress: 0, error: null });
   updateDownloadPromise = Promise.resolve()
-    .then(() => downloadUpdateInternal())
+    .then(() => downloadUpdateInternal(updateDownloadCandidates(snapshot.dmgUrl), snapshot))
+    .then(file => { readyUpdate = snapshot; return file; })
+    .catch(error => { reportUpdateError(error); throw error; })
     .finally(() => { updateDownloadPromise = null; });
   return updateDownloadPromise;
 }
 
-function downloadUpdateInternal() {
-  if (!updateState.dmgUrl) {
+// 单通道流式下载：跟随 302 但不覆写 updateState.dmgUrl（否则失败后无法回退其它候选）
+function streamUpdateAsset(url, tempTarget, channel, hop = 0, alternativeSpeed = 0) {
+  return new Promise((resolve, reject) => {
+    if (hop > 5) return reject(new Error('下载重定向次数过多'));
+    const mod = require('https');
+    let req, response, out, stallTimer;
+    let settled = false;
+    const fail = (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(stallTimer);
+      req?.destroy();
+      response?.destroy();
+      if (out && !out.closed) {
+        out.once('close', () => reject(error));
+        out.destroy();
+      } else reject(error);
+    };
+    const armStall = () => {
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => fail(new Error('下载连接停滞超时')), UPDATE_DOWNLOAD_STALL_MS);
+    };
+    req = mod.get(url, { headers: { 'User-Agent': 'WorkDaddy/' + DAEMON_VERSION } }, (res) => {
+      if (settled) return res.destroy();
+      response = res;
+      res.on('error', fail);
+      armStall();
+      updateDebug('download-response', {
+        statusCode: res.statusCode, contentType: res.headers['content-type'] || null,
+        contentLength: res.headers['content-length'] || null, channel,
+      });
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+        let next;
+        try { next = new URL(res.headers.location, url); } catch (error) { return fail(error); }
+        if (next.protocol !== 'https:') return fail(new Error('下载重定向仅支持 HTTPS'));
+        settled = true;
+        clearTimeout(stallTimer);
+        res.destroy();
+        return resolve(streamUpdateAsset(next.href, tempTarget, channel, hop + 1, alternativeSpeed));
+      }
+      if (res.statusCode !== 200) return fail(new Error('下载失败 HTTP ' + res.statusCode));
+      if (invalidUpdateResponse(res.headers)) return fail(new Error('下载响应不是安装包'));
+      const total = parseInt(res.headers['content-length'] || '0', 10) || updateState.dmgSize;
+      let received = 0;
+      let lastDebugProgress = -1;
+      const startedAt = Date.now();
+      updateState.totalBytes = total || 0;
+      out = fs.createWriteStream(tempTarget, { flags: 'wx' });
+      res.on('data', (c) => {
+        if (settled) return;
+        armStall();
+        received += c.length;
+        updateState.downloadedBytes = received;
+        const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000);
+        if (preferFasterRoute(elapsed, received, total, alternativeSpeed)) return fail(new Error('当前下载线路持续低速'));
+        updateState.downloadRate = Math.round(received / elapsed);
+        if (total) {
+          updateState.progress = Math.min(99, Math.round((received / total) * 100));
+          updateState.etaSeconds = updateState.downloadRate > 0 ? Math.max(0, Math.ceil((total - received) / updateState.downloadRate)) : null;
+          if (updateState.progress >= lastDebugProgress + 10) {
+            lastDebugProgress = updateState.progress;
+            updateDebug('download-progress', { progress: updateState.progress, downloadedBytes: received, totalBytes: total, downloadRate: updateState.downloadRate, etaSeconds: updateState.etaSeconds, channel });
+          }
+        }
+      });
+      require('node:stream').pipeline(res, out, (error) => {
+        if (settled) return;
+        if (error) return fail(error);
+        settled = true;
+        clearTimeout(stallTimer);
+        resolve(received);
+      });
+    });
+    req.on('error', fail);
+    if (!settled) armStall();
+  });
+}
+
+function downloadUpdateInternal(candidates, snapshot) {
+  if (!candidates || !candidates.length) {
     updateDebug('download-error', { error: '无可用安装包', latest: updateState.latest, assetName: updateState.assetName });
     return Promise.reject(new Error('无可用安装包'));
   }
@@ -1920,18 +2169,18 @@ function downloadUpdateInternal() {
   updateState.totalBytes = Number(updateState.dmgSize) || 0;
   updateState.downloadRate = 0;
   updateState.etaSeconds = null;
-  const ext = IS_WIN ? (/\.exe$/i.test(updateState.assetName || '') ? '.exe' : '.zip') : '.dmg';
-  const updatePrefix = PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-' : 'WorkDaddy-';
-  const target = path.join(UPDATE_DIR, updatePrefix + updateState.latest + ext);
-  const tempTarget = target + '.part.' + process.pid + '.' + crypto.randomBytes(8).toString('hex');
-  const expectSha = expectedUpdateSha256();
+  const target = updateTargetPath(snapshot);
+  updateState.downloadVia = null;
+  const tempPrefix = target + '.part.' + process.pid + '.' + crypto.randomBytes(8).toString('hex');
+  const expectSha = snapshot.dmgSha256;
   updateDebug('download-start', {
     latest: updateState.latest,
     assetName: updateState.assetName,
     target: path.basename(target),
-    tempTarget: path.basename(tempTarget),
+    tempPrefix: path.basename(tempPrefix),
     expectedSha256: expectSha,
     expectedSize: updateState.dmgSize,
+    candidateCount: candidates.length,
   });
   // 校验不可豁免：`UPDATE_SOURCES` 现为 github 单源，历史上的 `updateState.source !== 'gitee'`
   // 免校验放行分支已删除 —— 既拿不到 Release 的 digest、notes 里也没有该资产的 SHA-256，
@@ -1964,92 +2213,73 @@ function downloadUpdateInternal() {
   updateState.status = 'downloading';
   updateState.progress = 0;
   updateState.message = '正在下载安装包…';
-  return new Promise((resolve, reject) => {
-    const mod = require('https');
-    const cleanupTemp = () => { try { fs.unlinkSync(tempTarget); } catch (_) {} };
-    let settled = false;
-    const failDownload = (error) => {
-      if (settled) return;
-      settled = true;
-      cleanupTemp();
+  const tryCandidate = (routes, index) => {
+    const { url } = routes[index];
+    updateState.message = index ? '已切换下载线路，正在下载…' : '正在下载安装包…';
+    const tempTarget = tempPrefix + '.' + index;
+    const channel = updateDownloadChannel(url);
+    updateState.downloadVia = channel;
+    updateDebug('download-start', {
+      latest: updateState.latest, assetName: updateState.assetName,
+      target: path.basename(target), tempTarget: path.basename(tempTarget),
+      expectedSha256: expectSha, expectedSize: updateState.dmgSize,
+      channel, candidateIndex: index, candidateCount: candidates.length,
+    });
+    return streamUpdateAsset(url, tempTarget, channel, 0, routes[index + 1]?.speed).then((received) => ({ received, tempTarget }), (error) => {
+      try { fs.unlinkSync(tempTarget); } catch (_) {}
+      routeCache = null;
+      if (index + 1 >= candidates.length) throw error;
+      const msg = error instanceof Error ? error.message : String(error);
+      log(`[update] 通道失败 channel=${channel} (${index + 1}/${candidates.length}): ${msg}`);
+      updateDebug('download-channel-error', { stage: 'stream', channel, candidateIndex: index, candidateCount: candidates.length, error: msg });
+      updateState.progress = 0;
+      updateState.downloadedBytes = 0;
+      updateState.downloadRate = 0;
+      updateState.etaSeconds = null;
+      updateState.message = '下载通道失败，正在切换…';
+      return tryCandidate(routes, index + 1);
+    });
+  };
+  return rankUpdateRoutes(candidates).then(routes => tryCandidate(routes, 0)).then(({ received, tempTarget }) => {
+    updateState.progress = 100;
+    updateState.status = 'verifying';
+    updateState.message = '校验安装包…';
+    const checked = validateUpdateArtifact(tempTarget, expectSha);
+    if (!checked.ok) {
+      try { fs.unlinkSync(tempTarget); } catch (_) {}
       updateState.status = 'error';
-      updateState.error = error && error.message ? error.message : String(error);
-      updateState.message = '下载安装包失败';
-      const failure = error instanceof Error ? error : new Error(String(error));
-      log(`[update] 下载失败 stage=stream target=${path.basename(target)} temp=${path.basename(tempTarget)}: ${failure.message}`);
-      updateDebug('download-error', { stage: 'stream', error: failure.message, target: path.basename(target), tempTarget: path.basename(tempTarget) });
-      reject(failure);
-    };
-    mod.get(updateState.dmgUrl, { headers: { 'User-Agent': 'WorkDaddy/' + DAEMON_VERSION } }, (res) => {
-      updateDebug('download-response', { statusCode: res.statusCode, contentType: res.headers['content-type'] || null, contentLength: res.headers['content-length'] || null, target: path.basename(target) });
-      if (res.statusCode >= 400) return failDownload(new Error('下载失败 HTTP ' + res.statusCode));
-      if ((res.statusCode >= 300) && res.headers.location) {
-        // 跟随重定向（GitHub 资产会 302 到 objects.githubusercontent.com）
-        updateState.dmgUrl = res.headers.location;
-        resolve(downloadUpdateInternal());
-        res.resume();
-        return;
-      }
-      const contentType = String(res.headers['content-type'] || '').toLowerCase();
-      if (IS_MAC && /text\/html|application\/json/.test(contentType)) {
-        res.resume();
-        return failDownload(new Error(`下载响应不是 DMG (content-type=${contentType})`));
-      }
-      const total = parseInt(res.headers['content-length'] || '0', 10) || updateState.dmgSize;
-      let received = 0;
-      let lastDebugProgress = -1;
-      const startedAt = Date.now();
-      updateState.totalBytes = total || 0;
-      const out = fs.createWriteStream(tempTarget, { flags: 'wx' });
-      res.on('data', (c) => {
-        received += c.length;
-        updateState.downloadedBytes = received;
-        const elapsed = Math.max(0.001, (Date.now() - startedAt) / 1000);
-        updateState.downloadRate = Math.round(received / elapsed);
-        if (total) {
-          updateState.progress = Math.min(99, Math.round((received / total) * 100));
-          updateState.etaSeconds = updateState.downloadRate > 0 ? Math.max(0, Math.ceil((total - received) / updateState.downloadRate)) : null;
-          if (updateState.progress >= lastDebugProgress + 10) {
-            lastDebugProgress = updateState.progress;
-            updateDebug('download-progress', { progress: updateState.progress, downloadedBytes: received, totalBytes: total, downloadRate: updateState.downloadRate, etaSeconds: updateState.etaSeconds });
-          }
-        }
-      });
-      res.pipe(out);
-      out.on('finish', () => {
-        updateState.progress = 100;
-        updateState.status = 'verifying';
-        updateState.message = '校验安装包…';
-        const checked = validateUpdateArtifact(tempTarget, expectSha);
-        if (!checked.ok) {
-          settled = true;
-          cleanupTemp();
-          updateState.status = 'error';
-          updateState.error = checked.reason;
-          updateState.message = '安装包校验失败，已删除损坏包';
-          log(`[update] 下载失败 stage=verify target=${path.basename(target)} temp=${path.basename(tempTarget)}: ${checked.reason}`);
-          return reject(new Error(checked.reason));
-        }
-        try {
-          fs.renameSync(tempTarget, target);
-        } catch (error) {
-          return failDownload(new Error('安装包落盘失败: ' + error.message));
-        }
-        settled = true;
-        updateState.downloaded = true;
-        updateState.status = 'idle';
-        updateState.downloadedBytes = checked.size || received;
-        updateState.totalBytes = updateState.downloadedBytes;
-        updateState.downloadRate = 0;
-        updateState.etaSeconds = 0;
-        updateState.message = '安装包已就绪（校验通过）';
-        log(`[update] 下载完成 ${target} sha256=${checked.digest}`);
-        updateDebug('download-verified', { target: path.basename(target), size: received, sha256: checked.digest });
-        resolve(target);
-      });
-      out.on('error', failDownload);
-      res.on('error', failDownload);
-    }).on('error', failDownload);
+      updateState.error = checked.reason;
+      updateState.message = '安装包校验失败，已删除损坏包';
+      log(`[update] 下载失败 stage=verify target=${path.basename(target)} temp=${path.basename(tempTarget)}: ${checked.reason}`);
+      throw new Error(checked.reason);
+    }
+    try {
+      fs.renameSync(tempTarget, target);
+    } catch (error) {
+      updateState.status = 'error';
+      try { fs.unlinkSync(tempTarget); } catch (_) {}
+      updateState.error = '安装包落盘失败: ' + error.message;
+      updateState.message = '安装包落盘失败';
+      throw new Error('安装包落盘失败: ' + error.message);
+    }
+    updateState.downloaded = true;
+    updateState.status = 'idle';
+    updateState.downloadedBytes = checked.size || received;
+    updateState.totalBytes = updateState.downloadedBytes;
+    updateState.downloadRate = 0;
+    updateState.etaSeconds = 0;
+    updateState.message = '安装包已就绪（校验通过）';
+    log(`[update] 下载完成 ${target} sha256=${checked.digest} channel=${updateState.downloadVia}`);
+    updateDebug('download-verified', { target: path.basename(target), size: received, sha256: checked.digest, channel: updateState.downloadVia });
+    return target;
+  }, (error) => {
+    updateState.status = 'error';
+    const failure = error instanceof Error ? error : new Error(String(error));
+    updateState.error = failure.message;
+    updateState.message = '下载安装包失败';
+    log(`[update] 下载失败 stage=stream target=${path.basename(target)}: ${failure.message}`);
+    updateDebug('download-error', { stage: 'stream', error: failure.message, target: path.basename(target) });
+    throw failure;
   });
 }
 
@@ -2119,7 +2349,7 @@ function validateUpdateArtifact(file, expectSha = null) {
   try { digest = sha256File(file); } catch (e) {
     return { ok: false, reason: '安装包 SHA-256 读取失败: ' + e.message };
   }
-  if (expectSha && digest !== expectSha) {
+  if (!expectSha || digest !== expectSha) {
     return { ok: false, reason: `SHA-256 校验失败 (${digest} != ${expectSha})` };
   }
   return { ok: true, digest };
@@ -2327,13 +2557,14 @@ async function oauthPollOnce(loginId) {
 
 // 从 dmg 中解出 WorkDaddy.app 到 UPDATE_DIR（挂载→拷贝→卸载），返回 app 目录
 function extractAppFromDmg(dmgPath) {
-  const mountPoint = '/Volumes/WorkDaddy-update';
+  const mountPoint = '/Volumes/WorkDaddy-update-' + PROFILE.id;
   const appPackageName = WORKDADDY_INSTALL_NAME + '.app';
   const appDest = path.join(UPDATE_DIR, appPackageName);
   return new Promise((resolve, reject) => {
     const exec = require('child_process').execFile;
     const checked = validateUpdateArtifact(dmgPath, expectedUpdateSha256());
     if (!checked.ok) {
+      updateState.downloaded = false;
       log(`[update] DMG 预检失败 ${path.basename(dmgPath)}: ${checked.reason}`);
       reject(new Error(`DMG 预检失败: ${checked.reason}`));
       return;
@@ -2375,6 +2606,17 @@ function extractAppFromDmg(dmgPath) {
 // 安装：macOS 继续使用 apply-update.sh；Windows 打开已校验的可见 Setup.exe，
 // 由 Inno Setup 确认 WorkBuddy 已退出、替换文件并启动新版。
 function applyUpdate() {
+  if (updateApplyPromise) return updateApplyPromise;
+  if (updateBusy() || updateCheckPromise) return Promise.reject(new Error('更新操作进行中，请勿重复安装'));
+  const snapshot = readyUpdate;
+  if (!sameUpdate(snapshot, updateSnapshot())) return Promise.reject(new Error('安装目标已变化，请重新下载'));
+  updateApplyPromise = Promise.resolve().then(() => applyUpdateOnce(snapshot))
+    .catch(error => { reportUpdateError(error); throw error; })
+    .finally(() => { updateApplyPromise = null; });
+  return updateApplyPromise;
+}
+
+function applyUpdateOnce(snapshot) {
   if (IS_PORTABLE_WIN) return Promise.reject(new Error('便携版不能运行安装式更新，请手动下载新版 ZIP'));
   if (!updateState.downloaded) {
     updateDebug('apply-error', { stage: 'preflight', error: '尚未下载完成', latest: updateState.latest });
@@ -2387,6 +2629,7 @@ function applyUpdate() {
   const attempt = {
     id: crypto.randomUUID(),
     status: 'starting',
+    profile: PROFILE.id, repo: UPDATE_REPO,
     platform: process.platform,
     fromVersion: DAEMON_VERSION,
     targetVersion: updateState.latest,
@@ -2414,24 +2657,11 @@ function applyUpdate() {
     // Windows 更新只负责打开已经过 SHA-256 校验的可见 Setup.exe。
     // 文件替换、WorkBuddy 退出确认和新版启动全部由 Inno Setup 接管；
     // daemon/watchdog 在安装器真正开始复制前保持运行，因此 UI 不会失联。
-    const updatePrefix = PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-' : 'WorkDaddy-';
-    const packageExt = /\.exe$/i.test(updateState.assetName || '') ? '.exe' : '.zip';
-    const srcPackage = path.join(UPDATE_DIR, updatePrefix + updateState.latest + packageExt);
-    if (!fs.existsSync(srcPackage)) {
-      const error = new Error('缺少已下载的新版本安装包');
-      markAttemptFailure(error, 'preflight-error');
-      return Promise.reject(error);
-    }
-    if (packageExt !== '.exe') {
-      const error = new Error('此历史版本只提供 ZIP，无法使用新的可见安装流程；请从发布页下载 Setup.exe');
-      markAttemptFailure(error, 'unsupported-artifact');
-      return Promise.reject(error);
-    }
-    const expectedAsset = PROFILE.id === 'workbuddy-ai'
-      ? `WorkDaddy-AI-Setup-${updateState.latest}.exe`
-      : `WorkDaddy-Setup-${updateState.latest}.exe`;
-    if (String(updateState.assetName || '').toLowerCase() !== expectedAsset.toLowerCase()) {
-      const error = new Error('安装包名称与目标 profile 或版本不一致');
+    const srcPackage = updateTargetPath(snapshot);
+    const checked = validateUpdateArtifact(srcPackage, snapshot.dmgSha256);
+    if (!checked.ok) {
+      const error = new Error(checked.reason);
+      updateState.downloaded = false;
       markAttemptFailure(error, 'artifact-identity');
       return Promise.reject(error);
     }
@@ -2455,6 +2685,19 @@ function applyUpdate() {
         if (settled) return;
         settled = true;
         child.unref();
+        installerOpen = true;
+        child.once('exit', code => {
+          installerOpen = false;
+          if (updateState.attemptId !== attempt.id) return;
+          if (code !== 0) {
+            const reason = code === 2 || code === 5 ? '安装已取消，可重试' :
+              code === null ? '安装程序意外退出，可重试' : '安装程序未完成，退出码 ' + code;
+            reportUpdateError(new Error(reason));
+          } else {
+            updateState.status = 'idle';
+            updateState.message = '安装程序已关闭，请检查当前版本';
+          }
+        });
         attempt.status = 'installer-opened';
         attempt.installerPid = child.pid;
         attempt.finishedAt = new Date().toISOString();
@@ -2468,35 +2711,19 @@ function applyUpdate() {
   }
   const scriptPath = path.join(__dirname, 'apply-update.sh');
   const appPath = macWorkDaddyAppPath();
-  const srcApp = path.join(UPDATE_DIR, WORKDADDY_INSTALL_NAME + '.app');
   if (!fs.existsSync(scriptPath)) {
     const error = new Error('缺少 apply-update.sh');
     markAttemptFailure(error, 'preflight-error');
     return Promise.reject(error);
   }
-  // 解出新应用：下载阶段只落了 .dmg，这里才把 WorkDaddy.app 从 dmg 解到 UPDATE_DIR（幂等：已解出则复用）
-  const updatePrefix = PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-' : 'WorkDaddy-';
-  const dmgPath = path.join(UPDATE_DIR, updatePrefix + updateState.latest + '.dmg');
-  const cachedArtifact = fs.existsSync(srcApp) ? inspectPackagedApp(srcApp) : null;
-  const cachedMatches = Boolean(
-    cachedArtifact &&
-    cachedArtifact.daemonVersion &&
-    cachedArtifact.appVersion &&
-    updateState.latest &&
-    semverCompare(cachedArtifact.daemonVersion, updateState.latest) === 0 &&
-    semverCompare(cachedArtifact.appVersion, updateState.latest) === 0
-  );
-  updateDebug('artifact-cache', {
-    expectedVersion: updateState.latest,
-    cachedDaemonVersion: cachedArtifact && cachedArtifact.daemonVersion,
-    cachedAppVersion: cachedArtifact && cachedArtifact.appVersion,
-    reused: cachedMatches,
-  });
-  const preUnpack = cachedMatches
-    ? Promise.resolve(srcApp)
-    : (fs.existsSync(dmgPath)
-        ? (updateState.message = '正在解包新应用…', extractAppFromDmg(dmgPath))
-        : Promise.reject(new Error('缺少安装包（未找到已下载的 dmg）')));
+  const dmgPath = updateTargetPath(snapshot);
+  if (path.basename(appPath) !== WORKDADDY_INSTALL_NAME + '.app') {
+    const error = new Error('安装目标与当前渠道不一致');
+    markAttemptFailure(error, 'artifact-identity');
+    return Promise.reject(error);
+  }
+  updateState.message = '正在解包新应用…';
+  const preUnpack = extractAppFromDmg(dmgPath);
   return preUnpack.then((p) => {
     if (!fs.existsSync(p)) throw new Error('缺少解包后的新应用');
     const artifact = inspectPackagedApp(p);
@@ -2509,16 +2736,24 @@ function applyUpdate() {
     log('[update] 执行 apply-update.sh attempt=' + attempt.id + ' src=' + p + ' dst=' + appPath + ' log=' + applyLog);
     updateDebug('apply-script-start', { script: 'apply-update.sh', attemptId: attempt.id, sourceApp: p, targetApp: appPath, applyLog });
     const child = spawn('bash', [scriptPath, p, appPath, String(ACTUAL_PORT), applyLog, attempt.id, PROFILE.id], { detached: true, stdio: 'ignore' });
-    child.once('error', markSpawnFailure);
-    child.once('spawn', () => {
-      attempt.status = 'script-started';
-      attempt.scriptPid = child.pid;
-      writeUpdateAttempt(attempt);
-      log('[update] apply-update.sh 已启动 pid=' + child.pid);
-      updateDebug('apply-script-spawned', { script: 'apply-update.sh', attemptId: attempt.id, pid: child.pid });
+    return new Promise((resolve, reject) => {
+      child.once('error', error => { markSpawnFailure(error); reject(error); });
+      child.once('spawn', () => {
+        attempt.status = 'script-started';
+        attempt.scriptPid = child.pid;
+        writeUpdateAttempt(attempt);
+        child.unref();
+        updateDebug('apply-script-spawned', { script: 'apply-update.sh', attemptId: attempt.id, pid: child.pid });
+        resolve({ ok: true, message: '已启动更新，正在替换文件并自动重启，请稍候…' });
+      });
+      child.once('exit', code => {
+        if (code !== 0 && updateState.attemptId === attempt.id) {
+          const error = new Error('更新脚本未完成，请重试');
+          markAttemptFailure(error);
+          reportUpdateError(error);
+        }
+      });
     });
-    child.unref();
-    return { ok: true, message: '已启动更新，正在替换文件并自动重启，请稍候…' };
   }).catch((error) => {
     updateState.status = 'error';
     updateState.error = error.message;
@@ -3960,10 +4195,10 @@ const WORKBUDDY_APP_NAME = IS_WIN
 // Windows：解析 WorkBuddy 可执行文件真实路径（安装盘可自定义，必须动态查）
 // 优先级：WBSWITCH_WORKBUDDY_BIN > 运行进程 Path > 注册表卸载项 > 常见路径
 let wbBinaryCache = null;
-const PROFILE_BINARY_NAMES = new Set((
+const PROFILE_BINARY_NAMES = new Set(windowsProcessNames(PROFILE, (
   PROFILE.binaryNames || (PROFILE.id === 'workbuddy-ai' ? ['workbuddyai.exe'] :
     PROFILE.id === 'workbuddy-cn' ? ['workbuddy.exe'] : ['codebuddy.exe'])
-).map((name) => String(name).toLowerCase()));
+).map((name) => String(name).toLowerCase())));
 function queryWindowsWorkBuddyProcesses() {
   const names = [...PROFILE_BINARY_NAMES].map((name) => `\"${name}\"`).join(',');
   const helper = path.join(__dirname, 'windows-process-boundary.ps1');
@@ -3987,7 +4222,7 @@ function resolveWorkBuddyBinary() {
       if (!candidate || !fs.existsSync(candidate)) return null;
       const resolved = resolveWindowsExecutable(candidate);
       const name = path.win32.basename(resolved).toLowerCase();
-      return PROFILE_BINARY_NAMES.has(name) ? resolved : null;
+      return PROFILE_BINARY_NAMES.has(name) ? (resolveVersionedOfficialMain(PROFILE, resolved) || resolved) : null;
     } catch (_) {
       return null;
     }
@@ -4149,22 +4384,57 @@ async function restoreWorkBuddyWindow(pid) {
     '  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);',
     '  [DllImport("user32.dll")] static extern bool ShowWindowAsync(IntPtr hWnd, int command);',
     '  [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr hWnd);',
-    '  public static void Restore(uint targetPid) {',
-    '    EnumWindows((hWnd, lParam) => { uint owner; GetWindowThreadProcessId(hWnd, out owner);',
-    '      if (owner == targetPid) { ShowWindowAsync(hWnd, 9); SetForegroundWindow(hWnd); return false; }',
-    '      return true; }, IntPtr.Zero);',
+    '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder name, int max);',
+    '  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int max);',
+    '  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hWnd);',
+    '  [DllImport("user32.dll")] static extern bool IsIconic(IntPtr hWnd);',
+    '  [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr hWnd, uint cmd);',
+    '  public static bool Restore(uint targetPid) {',
+    '    IntPtr main = IntPtr.Zero;',
+    '    EnumWindows((hWnd, lParam) => {',
+    '      uint owner; GetWindowThreadProcessId(hWnd, out owner);',
+    '      if (owner != targetPid) return true;',
+    '      var name = new System.Text.StringBuilder(256);',
+    '      if (GetClassName(hWnd, name, name.Capacity) == 0) return true;',
+    '      if (name.ToString() == "Electron_NotifyIconHostWindow") {',
+    '        if (IsWindowVisible(hWnd)) ShowWindowAsync(hWnd, 0);',
+    '        return true;',
+    '      }',
+    '      if (name.ToString() != "Chrome_WidgetWin_1" || GetWindow(hWnd, 4) != IntPtr.Zero) return true;',
+    '      var title = new System.Text.StringBuilder(512);',
+    '      if (GetWindowText(hWnd, title, title.Capacity) == 0 || String.IsNullOrWhiteSpace(title.ToString())) return true;',
+    '      if (main == IntPtr.Zero || (!IsWindowVisible(main) && IsWindowVisible(hWnd))) main = hWnd;',
+    '      return true;',
+    '    }, IntPtr.Zero);',
+    '    if (main == IntPtr.Zero) return false;',
+    '    uint pid; GetWindowThreadProcessId(main, out pid);',
+    '    if (pid != targetPid) return false;',
+    '    if ((!IsWindowVisible(main) || IsIconic(main)) && !ShowWindowAsync(main, 9)) return false;',
+    '    SetForegroundWindow(main);',
+    '    return true;',
     '  }',
     '}',
   ].join('\n');
-  const command = `Add-Type -TypeDefinition @'\n${source}\n'@; [WorkDaddyWindowBridge]::Restore(${Number(pid)})`;
+  // 0 = 主窗口已就绪或已提交恢复请求；2 = 尚未就绪。PowerShell 异常退出 1 不能当成功。
+  const command = `$ErrorActionPreference = 'Stop'\nAdd-Type -TypeDefinition @'\n${source}\n'@\nif ([WorkDaddyWindowBridge]::Restore(${Number(pid)})) { exit 0 }\nexit 2`;
   const encoded = Buffer.from(command, 'utf16le').toString('base64');
   const result = await runCommand('powershell', ['-NoProfile', '-WindowStyle', 'Hidden', '-EncodedCommand', encoded], { timeoutMs: 10000 });
+  if (!result.error && result.code === 2) return false;
   if (result.error || result.code !== 0) {
     log('[relaunch] 恢复 WorkBuddy 窗口失败: ' + (result.error ? result.error.message : 'powershell exit ' + result.code));
     return false;
   }
-  log('[relaunch] 已恢复并置前 WorkBuddy 窗口');
+  log('[relaunch] 已找到 WorkBuddy 主窗口并请求置前');
   return true;
+}
+
+async function restoreWorkBuddyWindowWhenReady(pid) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await sleep(1000);
+    if (await restoreWorkBuddyWindow(pid)) return true;
+  }
+  log('[relaunch] 未能确认主窗口就绪，停止尝试置前');
+  return false;
 }
 
 function verifiedWindowsWorkBuddyProcesses(binary) {
@@ -4268,6 +4538,19 @@ async function waitForWorkBuddyExitTolerant(timeoutMs = 10000, binary = null) {
 }
 
 /** 退出 WorkBuddy，并确认进程已经消失；失败时拒绝继续登录切换。 */
+// 只排除由原生参数明确标识的无窗口辅助进程；识别不出主进程时维持原流程。
+function gracefulWindowCandidates(processes) {
+  const candidates = processes.filter(({ Arguments: args, ArgumentsSource }) => {
+    if (ArgumentsSource !== 'CommandLineToArgvW' || !Array.isArray(args)) return true;
+    for (const arg of args.slice(1)) {
+      if (arg === '--') break;
+      if (/^--type=(?:renderer|gpu-process|utility|crashpad-handler|crashpad)$/.test(arg)) return false;
+    }
+    return true;
+  });
+  return candidates.length ? candidates : processes;
+}
+
 async function quitWorkBuddy() {
   if (IS_WIN) {
     const binary = resolveWorkBuddyBinary();
@@ -4280,7 +4563,7 @@ async function quitWorkBuddy() {
     // 原实现直接 throw，导致下面的 /F 兜底成为永不执行的死代码 —— 本机日志里
     // 「taskkill 无法结束已验证进程 PID=...」后整体失败，登录文件没删、应用没重启。
     let lastGracefulError = null;
-    for (const process of processes) {
+    for (const process of gracefulWindowCandidates(processes)) {
       const current = revalidateWindowsWorkBuddyProcess(process, binary);
       if (!current) { log(`[logout] PID=${process.ProcessId} 已自行退出，跳过优雅关闭`); continue; }
       const result = await runCommand('taskkill', ['/PID', String(current.ProcessId)]);
@@ -4414,10 +4697,11 @@ function relaunchWorkBuddy() {
       } else {
         command = resolveWorkBuddyBinary();
         if (!command) throw new Error('未找到 WorkBuddy 可执行文件（WorkBuddy.exe）（可用环境变量 WBSWITCH_WORKBUDDY_BIN 指定）');
+        if (IS_WIN) command = resolveVersionedOfficialMain(PROFILE, command) || command;
       }
       // 日志用 ASCII 标记（非用户可见文案，无需进 i18n 词典）
       log(`[logout] 以 ${environmentMode ? '环境变量' : '命令行参数'} CDP=${port} 重启 WorkBuddy: ${command}${viaLauncher ? ' [via launcher]' : ''}`);
-      const childEnv = getWorkBuddyLaunchEnv(PROFILE, DATA_DIR, process.platform, process.env);
+      const childEnv = getWorkBuddyLaunchEnv(PROFILE, DATA_DIR, process.platform, process.env, { binary: command, cdpPort: port });
       if (environmentMode) childEnv.WORKBUDDY_REMOTE_DEBUGGING_PORT = String(port);
       if (viaLauncher) {
         // 关键：启动器要用它自己环境的 $HOME 反推真实家目录，必须还原真实 HOME
@@ -4438,11 +4722,7 @@ function relaunchWorkBuddy() {
       });
       child.unref();
       if (!IS_WIN) return;
-      // 窗口创建可能晚于 CDP/进程就绪，重复几次恢复，仍不影响重启流程本身。
-      for (let attempt = 0; attempt < 5; attempt++) {
-        await sleep(1000);
-        await restoreWorkBuddyWindow(child.pid);
-      }
+      await restoreWorkBuddyWindowWhenReady(child.pid);
       return;
     }
     const workDaddy = findWorkDaddyApp();
@@ -20514,7 +20794,7 @@ function handleApiRoute(req, res) {
   if (req.method === 'GET' && p === '/api/devtools-url') {
     return new Promise((resolve) => {
       const httpMod = require('http');
-      const devtoolsPort = cdp.port || readCdpPortFile() || CDP_PORT_HINT || 9222;
+      const devtoolsPort = cdp.port || readCdpPortFile() || CDP_PORT_HINT || 9333;
       httpMod.get('http://127.0.0.1:' + devtoolsPort + '/json/list', (r) => {
         let d = '';
         r.on('data', (c) => (d += c));
@@ -20766,6 +21046,8 @@ function handleApiRoute(req, res) {
       totalBytes: updateState.totalBytes,
       downloadRate: updateState.downloadRate,
       etaSeconds: updateState.etaSeconds,
+      downloadVia: updateState.downloadVia,
+      recovery: updateState.recovery || null,
       attemptId: updateState.attemptId,
     };
     if (hasApiToken(req)) {
@@ -20775,14 +21057,14 @@ function handleApiRoute(req, res) {
     return json(res, 200, status);
   }
   if (req.method === 'POST' && p === '/api/update-download') {
+    const target = url.searchParams.get('target');
+    if (target && target !== updateState.latest) return json(res, 200, { ok: false, error: '安装目标已变化，请重新检查更新' });
     if (IS_LINUX) return json(res, 200, { ok: false, started: false, error: '当前平台（Linux）暂不支持自动更新' });
-    updateState.error = null;
-    downloadUpdate().then(() => {
-      log('[update] 后台下载任务完成');
-    }).catch((e) => {
-      updateState.error = e.message;
-      updateState.message = '下载失败';
-    });
+    if (!updateDownloadPromise && (updateBusy() || updateCheckPromise || IS_PORTABLE_WIN || !updateSnapshot())) {
+      const error = updateBusy() || updateCheckPromise ? '更新操作进行中，请稍后重试' : '当前渠道安装包或校验值不可用，请重新检查更新';
+      return json(res, 200, { ok: false, started: false, error });
+    }
+    downloadUpdate().catch(e => log('[update] ' + e.message));
     return json(res, 202, {
       ok: true,
       started: true,
@@ -20793,6 +21075,8 @@ function handleApiRoute(req, res) {
     });
   }
   if (req.method === 'POST' && p === '/api/update-apply') {
+    const target = url.searchParams.get('target');
+    if (target && target !== updateState.latest) return json(res, 200, { ok: false, error: '安装目标已变化，请重新检查更新' });
     if (IS_LINUX) return json(res, 200, { ok: false, error: '当前平台（Linux）暂不支持自动更新' });
     return applyUpdate()
       .then((r) => json(res, 200, { ...r, attemptId: updateState.attemptId, applyLog: path.join(UPDATE_DIR, 'apply.log'), debugLog: UPDATE_DEBUG_LOG }))
@@ -21507,7 +21791,7 @@ function startServer() {
       if (!m) { socket.destroy(); return; }
       // 与 /api/devtools-url 使用同一套回退顺序：CDP 尚未完成内存连接时，
       // 仍允许已持久化端口上的官方 DevTools 页面建立代理连接。
-      const upstreamPort = cdp.port || readCdpPortFile() || CDP_PORT_HINT || 9222;
+      const upstreamPort = cdp.port || readCdpPortFile() || CDP_PORT_HINT || 9333;
       if (!upstreamPort || !isAllowedDevtoolsOrigin(String(req.headers.origin || ''), upstreamPort)) {
         socket.destroy();
         return;

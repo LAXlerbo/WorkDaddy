@@ -239,7 +239,7 @@ fi
 echo "   Web 界面 : http://127.0.0.1:${UI_PORT}"
 echo "   备份目录 : ${DATA_DIR}"
 echo "   客户端   : ${PROFILE}"
-echo "   CDP 端口 : ${WBSWITCH_CDP_PORT:-自动选择 (9222-9232/9333)}"
+echo "   CDP 端口 : ${WBSWITCH_CDP_PORT:-自动选择 (9223-9232/9333)}"
 echo "   开机自启 : 已禁用（需要时手动启动）"
 echo ""
 echo "下一步：让 CDP 生效（必须，否则无法注入组件）"

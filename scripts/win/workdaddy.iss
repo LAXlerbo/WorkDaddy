@@ -98,10 +98,10 @@ var
   ClientPage: TInputFileWizardPage;
   ClientSourceLabel: TNewStaticText;
   ClientVersionLabel: TNewStaticText;
-  UseDetectedButton: TNewButton;
   DetectedOfficialPath: String;
   SelectedWorkBuddyPath: String;
   SelectedWorkBuddyVersion: String;
+  PreserveSavedClient: Boolean;
 
 function ShouldReplaceRuntime(): Boolean;
 begin
@@ -289,15 +289,75 @@ begin
   end;
 end;
 
+function IsVersionDirectory(const Value: String): Boolean;
+var
+  I, Parts, PartStart: Integer;
+begin
+  Result := False;
+  Parts := 1;
+  PartStart := 1;
+  for I := 1 to Length(Value) do
+  begin
+    if Value[I] = '.' then
+    begin
+      if (I = PartStart) or (StrToIntDef(Copy(Value, PartStart, I - PartStart), -1) < 0) then exit;
+      Parts := Parts + 1;
+      PartStart := I + 1;
+    end
+    else if (Value[I] < '0') or (Value[I] > '9') then exit;
+  end;
+  Result := (Parts >= 2) and (Parts <= 4) and (PartStart <= Length(Value)) and
+    (StrToIntDef(Copy(Value, PartStart, Length(Value)), -1) >= 0);
+end;
+
+function ResolveDisplayClientVersion(const Binary: String): String;
+var
+  VersionsDir, Expected, AppName, MainExe, Best, Ver: String;
+  FindRec: TFindRec;
+  Cmp: Integer;
+begin
+  Result := '';
+  if not UsableClientFile(Binary) then exit;
+  GetVersionNumbersString(Binary, Result);
+  Expected := ExpectedWorkBuddyName();
+  if (CompareText(ExtractFileName(Binary), Expected) <> 0) or
+     ((CompareText(Expected, 'WorkBuddy.exe') <> 0) and
+      (CompareText(Expected, 'WorkBuddyAI.exe') <> 0)) then exit;
+  VersionsDir := AddBackslash(ExtractFileDir(Binary)) + 'versions';
+  AppName := ChangeFileExt(Expected, '-app.exe');
+  Best := '';
+  if FindFirst(AddBackslash(VersionsDir) + '*', FindRec) then
+  begin
+    try
+      repeat
+        Ver := FindRec.Name;
+        if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+           ((FindRec.Attributes and FILE_ATTRIBUTE_REPARSE_POINT) = 0) and IsVersionDirectory(Ver) then
+        begin
+          MainExe := AddBackslash(AddBackslash(VersionsDir) + Ver) + AppName;
+          Cmp := CompareVersionStrings(Ver, Best);
+          if FileExists(MainExe) and ((Best = '') or (Cmp > 0) or
+             ((Cmp = 0) and (CompareStr(Ver, Best) > 0))) then Best := Ver;
+        end;
+      until not FindNext(FindRec);
+    finally
+      FindClose(FindRec);
+    end;
+  end;
+  if Best <> '' then
+  begin
+    MainExe := AddBackslash(AddBackslash(VersionsDir) + Best) + AppName;
+    if not GetVersionNumbersString(MainExe, Result) then Result := Best;
+  end;
+end;
+
 function CompareClientFileVersions(const LeftPath: String; const RightPath: String): Integer;
 var
   LeftVersion: String;
   RightVersion: String;
 begin
-  LeftVersion := '';
-  RightVersion := '';
-  GetVersionNumbersString(LeftPath, LeftVersion);
-  GetVersionNumbersString(RightPath, RightVersion);
+  LeftVersion := ResolveDisplayClientVersion(LeftPath);
+  RightVersion := ResolveDisplayClientVersion(RightPath);
   Result := CompareVersionStrings(LeftVersion, RightVersion);
 end;
 
@@ -316,6 +376,9 @@ var
 begin
   if not OfficialClientFile(Candidate) then
     exit;
+  { 版本化程序不能作为自动保存的永久入口。 }
+  if (CompareText(ExtractFileName(Candidate), 'WorkBuddy-app.exe') = 0) or
+     (CompareText(ExtractFileName(Candidate), 'WorkBuddyAI-app.exe') = 0) then exit;
   Log(Format('WorkDaddy installer candidate: %s (version comparison target: %s)', [Candidate, BestCandidate]));
   Cmp := CompareClientFileVersions(Candidate, BestCandidate);
   if (BestCandidate = '') or (Cmp > 0) or
@@ -523,25 +586,24 @@ begin
     Log('WorkDaddy installer did not find an official client for ' + Name);
 end;
 
-function PreferDetectedOfficialClient(const SavedPath: String;
-  const SavedClientType: String; const DetectedPath: String): Boolean;
-begin
-  Result := False;
-  if (CompareText(SavedClientType, 'official') <> 0) or
-    (not OfficialClientFile(DetectedPath)) then
-    exit;
-  Result := (not UsableClientFile(SavedPath)) or
-    (CompareClientFileVersions(DetectedPath, SavedPath) > 0);
-end;
-
 procedure UpdateClientDetails();
 var
   Candidate: String;
+  DisplayVersion: String;
 begin
   Candidate := Trim(ClientPage.Values[0]);
   SelectedWorkBuddyVersion := '';
-  if UsableClientFile(Candidate) and GetVersionNumbersString(Candidate, SelectedWorkBuddyVersion) then
-    ClientVersionLabel.Caption := '检测到版本：' + SelectedWorkBuddyVersion
+  if UsableClientFile(Candidate) then
+  begin
+    DisplayVersion := ResolveDisplayClientVersion(Candidate);
+    if DisplayVersion <> '' then
+    begin
+      SelectedWorkBuddyVersion := DisplayVersion;
+      ClientVersionLabel.Caption := '检测到安装版本：' + DisplayVersion;
+    end
+    else
+      ClientVersionLabel.Caption := '无法读取版本，安装时仍会保存所选路径';
+  end
   else if Candidate = '' then
     ClientVersionLabel.Caption := '尚未选择客户端'
   else if not FileExists(Candidate) then
@@ -552,13 +614,6 @@ end;
 
 procedure ClientPathChanged(Sender: TObject);
 begin
-  UpdateClientDetails();
-end;
-
-procedure UseDetectedClient(Sender: TObject);
-begin
-  ClientPage.Values[0] := DetectedOfficialPath;
-  ClientSourceLabel.Caption := '已使用自动识别出的官方客户端。';
   UpdateClientDetails();
 end;
 
@@ -577,6 +632,7 @@ var
   DetectedPath: String;
   DetectedVersion: String;
   SavedClientType: String;
+  SavedPath: String;
   HasSavedClient: Boolean;
   HasOfficialClient: Boolean;
 begin
@@ -604,47 +660,36 @@ begin
   ClientVersionLabel.Height := ScaleY(18);
   ClientVersionLabel.AutoSize := False;
 
-  UseDetectedButton := TNewButton.Create(ClientPage);
-  UseDetectedButton.Parent := ClientPage.Surface;
-  UseDetectedButton.Left := 0;
-  UseDetectedButton.Top := ClientVersionLabel.Top + ScaleY(26);
-  UseDetectedButton.Width := ScaleX(126);
-  UseDetectedButton.Height := ScaleY(26);
-  UseDetectedButton.Caption := '使用自动识别路径';
-  UseDetectedButton.OnClick := @UseDetectedClient;
-  UseDetectedButton.Visible := False;
-
   DetectedPath := '';
   DetectedVersion := '';
   SavedClientType := '';
+  SavedPath := '';
   DetectedOfficialPath := '';
-  HasSavedClient := ReadSavedClient(DetectedPath, DetectedVersion, SavedClientType);
+  HasSavedClient := ReadSavedClient(SavedPath, DetectedVersion, SavedClientType);
   HasOfficialClient := DetectOfficialClient(DetectedOfficialPath);
-  if HasSavedClient and
-    (CompareText(SavedClientType, 'enterprise') = 0) then
-  begin
-    ClientSourceLabel.Caption := '已保留上次安装选择，可直接继续或修改。';
-    UseDetectedButton.Visible := HasOfficialClient and
-      (CompareText(DetectedPath, DetectedOfficialPath) <> 0);
-  end
-  else if HasOfficialClient and
-    ((not HasSavedClient) or PreferDetectedOfficialClient(
-      DetectedPath, SavedClientType, DetectedOfficialPath)) then
+  { 5.12+ 客户端升级后版本化目录会变，上次保存的路径易失效：
+    只要自动识别到官方客户端就作为默认路径；企业版/自定义位置仍可通过“浏览”覆盖。 }
+  if WizardSilent and HasSavedClient and (UsableClientFile(SavedPath) or
+     (CompareText(SavedClientType, 'enterprise') = 0)) then
+    DetectedPath := SavedPath
+  else if HasOfficialClient then
   begin
     DetectedPath := DetectedOfficialPath;
-    if HasSavedClient then
-      ClientSourceLabel.Caption := '检测到更新的官方客户端，已自动使用新路径。'
+    if HasSavedClient and (CompareText(SavedClientType, 'enterprise') = 0) and
+      (CompareText(SavedPath, DetectedOfficialPath) <> 0) then
+      ClientSourceLabel.Caption := '已默认使用自动识别的官方客户端；上次为企业版/自定义路径，如需沿用请点击“浏览”。'
     else
-      ClientSourceLabel.Caption := '已自动识别官方客户端，可直接继续或修改。';
+      ClientSourceLabel.Caption := '已自动识别官方客户端路径，可直接继续；其他安装位置请点击“浏览”修改。';
   end
   else if HasSavedClient then
   begin
-    ClientSourceLabel.Caption := '已保留上次安装选择，可直接继续或修改。';
-    UseDetectedButton.Visible := HasOfficialClient and
-      (CompareText(DetectedPath, DetectedOfficialPath) <> 0);
+    DetectedPath := SavedPath;
+    ClientSourceLabel.Caption := '未自动识别到官方客户端，已保留上次安装选择；如需更换请点击“浏览”。';
   end
   else
     ClientSourceLabel.Caption := '未自动找到客户端，请点击“浏览”选择。';
+  PreserveSavedClient := WizardSilent and HasSavedClient and UsableClientFile(SavedPath) and
+    (CompareText(DetectedPath, SavedPath) = 0);
   ClientPage.Values[0] := DetectedPath;
   ClientPage.Edits[0].OnChange := @ClientPathChanged;
   UpdateClientDetails();
@@ -666,6 +711,11 @@ var
   ResultCode: Integer;
 begin
   Result := False;
+  if PreserveSavedClient then
+  begin
+    Result := True;
+    exit;
+  end;
   NodePath := ExpandConstant('{app}\scripts\runtime\node\node.exe');
   ScriptPath := ExpandConstant('{app}\scripts\workbuddy-target.js');
   DataDir := ExpandConstant('{userappdata}\WorkDaddy');

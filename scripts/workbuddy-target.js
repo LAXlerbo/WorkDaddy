@@ -90,7 +90,7 @@ function validateTarget(target, options = {}) {
     if (target[field] && !isAbsolute(target[field], platform)) throw new Error(`${field} 路径必须是 absolute path`);
   }
   const apiHost = validateApiHost(clean(target.apiHost));
-  const cdp = target.cdp || { mode: 'argument', port: profileId === 'workbuddy-ai' ? 9223 : 9222 };
+  const cdp = target.cdp || { mode: 'argument', port: profileId === 'workbuddy-ai' ? 9223 : 9333 };
   if (!cdp || (cdp.mode !== 'argument' && cdp.mode !== 'environment')) throw new Error('CDP mode 只能是 argument 或 environment');
   const cdpPort = Number(cdp.port);
   if (!Number.isInteger(cdpPort) || cdpPort < 1024 || cdpPort > 65535) throw new Error('CDP port 必须在 1024-65535 之间');
@@ -173,6 +173,28 @@ function findAuthFile(authDir, stem) {
   return matches.length === 1 ? path.join(authDir, matches[0]) : '';
 }
 
+// #3: Windows 版本化主程序的 -app 是程序名后缀，不是数据目录后缀。
+// 新安装和读取旧安装器配置共用此判断；不改磁盘配置，也不迁移任何文件。
+function resolveWindowsDataPaths(target, home) {
+  const win = path.win32;
+  if (target.profileId !== 'workbuddy-cn' || target.clientType !== 'enterprise' ||
+      !/\\WorkBuddy\\versions\\\d+\.\d+\.\d+(?:\.\d+)?\\WorkBuddy-app\.exe$/i.test(win.normalize(target.binary))) return target;
+  const previous = win.join(home, '.workbuddy-app');
+  const dataRoot = win.join(home, '.workbuddy');
+  const sessionDb = win.join(dataRoot, 'workbuddy.db');
+  const same = (a, b) => !!a && win.normalize(a).toLowerCase() === b.toLowerCase();
+  if (!same(target.dataRoot, previous) || !same(target.sessionDb, win.join(previous, 'workbuddy.db'))) return target;
+  // 已在使用旧库或无法确认它不存在时不切换，防止混用两套数据。
+  try {
+    if (!fs.statSync(sessionDb).isFile()) return target;
+    if (fs.statSync(target.sessionDb, { throwIfNoEntry: false })) return target;
+  } catch (_) { return target; }
+  return {
+    ...target, dataRoot, sessionDb,
+    ...(same(target.modelsFile, win.join(previous, 'models.json')) ? { modelsFile: win.join(dataRoot, 'models.json') } : {}),
+  };
+}
+
 function buildTargetFromBinary(options = {}) {
   const platform = options.platform || process.platform;
   const pathApi = platformPath(platform);
@@ -189,7 +211,7 @@ function buildTargetFromBinary(options = {}) {
     const posixPath = path.posix;
     const profileId = clean(options.profileId) || 'workbuddy-cn';
     const ai = profileId === 'workbuddy-ai';
-    const port = Number(options.cdpPort) || (ai ? 9223 : 9222);
+    const port = Number(options.cdpPort) || (ai ? 9223 : 9333);
     const home = options.home || os.homedir();
     const xdgData = clean(options.xdgDataHome) || clean(process.env.XDG_DATA_HOME) ||
       posixPath.join(home, '.local', 'share');
@@ -245,7 +267,7 @@ function buildTargetFromBinary(options = {}) {
     // 用它 join 会产出 C:\ 风格路径，被 darwin 的绝对路径校验拒绝。
     const posixPath = path.posix;
     const profileId = clean(options.profileId) || 'workbuddy-cn';
-    const port = Number(options.cdpPort) || (profileId === 'workbuddy-ai' ? 9223 : 9222);
+    const port = Number(options.cdpPort) || (profileId === 'workbuddy-ai' ? 9223 : 9333);
     const appName = posixPath.basename(binary.replace(/\/Contents\/MacOS\/[^/]+$/i, '')).replace(/\.app$/i, '');
     const home = options.home || os.homedir();
     const appSupport = posixPath.join(home, 'Library', 'Application Support');
@@ -272,7 +294,7 @@ function buildTargetFromBinary(options = {}) {
   const stem = processName.replace(/\.exe$/i, '').toLowerCase();
   const home = options.home || os.homedir();
   const localAppData = options.localAppData || process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
-  const dataRoot = path.join(home, `.${stem}`);
+  const dataRoot = pathApi.join(home, `.${stem}`);
   const authDir = path.join(localAppData, 'CodeBuddyExtension', 'Data', 'Public', 'auth');
   const authFile = findAuthFile(authDir, stem);
   let apiHost = '';
@@ -281,7 +303,7 @@ function buildTargetFromBinary(options = {}) {
   }
   const profileId = clean(options.profileId) || 'workbuddy-cn';
   const port = Number(options.cdpPort) || (profileId === 'workbuddy-ai' ? 9233 : 9226);
-  return validateTarget({
+  const target = validateTarget({
     schemaVersion: 1,
     clientType: 'enterprise',
     profileId,
@@ -291,13 +313,14 @@ function buildTargetFromBinary(options = {}) {
     processNames,
     dataRoot,
     ...(authFile ? { authFile } : {}),
-    sessionDb: path.join(dataRoot, 'workbuddy.db'),
-    modelsFile: path.join(dataRoot, 'models.json'),
+    sessionDb: pathApi.join(dataRoot, 'workbuddy.db'),
+    modelsFile: pathApi.join(dataRoot, 'models.json'),
     ...(apiHost ? { apiHost } : {}),
     targetHints: [stem, apiHost ? new URL(apiHost).hostname : ''].filter(Boolean),
     cdp: { mode: 'environment', port },
     capabilities: { accounts: !!authFile, sessions: true, models: true, stashPrompt: true, theme: true, checkin: false },
   }, { platform });
+  return platform === 'win32' ? resolveWindowsDataPaths(target, home) : target;
 }
 
 function buildOfficialTargetFromBinary(options = {}) {
@@ -319,7 +342,7 @@ function buildOfficialTargetFromBinary(options = {}) {
     lockVersion: false,
     processNames: [pathApi.basename(binary)],
     targetHints: [],
-    cdp: { mode: 'argument', port: profileId === 'workbuddy-ai' ? 9223 : 9222 },
+    cdp: { mode: 'argument', port: profileId === 'workbuddy-ai' ? 9223 : 9333 },
     capabilities: {},
   }, { platform });
 }
@@ -348,7 +371,9 @@ function readWorkBuddyTarget({ dataDir, profileId, env = process.env, platform =
     // target（进程名非 .exe），按当前平台严格校验会误报；先按当前平台尝试，
     // 失败则按另一平台校验，仅平台相关约束（.exe / 绝对路径形态）被放宽。
     try {
-      return { ...validateTarget(merged, { platform }), configured: true, source: envBinary ? 'environment' : 'file' };
+      const validated = validateTarget(merged, { platform });
+      const resolved = platform === 'win32' ? resolveWindowsDataPaths(validated, os.homedir()) : validated;
+      return { ...resolved, configured: true, source: envBinary ? 'environment' : 'file' };
     } catch (error) {
       const fallbackPlatform = platform === 'win32' ? 'darwin' : 'win32';
       if (fallbackPlatform === platform) throw error;
@@ -414,7 +439,7 @@ function configureFromInstaller(argv = process.argv.slice(2)) {
       binary,
       version,
       profileId,
-      cdpPort: profileId === 'workbuddy-ai' ? 9223 : 9222,
+      cdpPort: profileId === 'workbuddy-ai' ? 9223 : 9333,
       platform,
     });
     const saved = writeWorkBuddyTarget({ dataDir, profileId, target, platform });

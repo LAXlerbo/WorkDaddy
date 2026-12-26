@@ -113,7 +113,49 @@ function resolveMutedUpdateOrigin(dataDir) {
   return MUTED_UPDATE_FALLBACK_ORIGIN;
 }
 
-function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, env = process.env) {
+function needsWorkBuddyCdpEnv(profileId, binary, cdpPort) {
+  if (!SUPPORTED_PROFILE_IDS.includes(profileId)) return false;
+  if (!Number.isInteger(cdpPort) || cdpPort < 1 || cdpPort > 65535) return false;
+  const match = /[\\/]versions[\\/](\d+\.\d+\.\d+)(?:\.\d+)?[\\/]([^\\/]+)$/i.exec(String(binary || ''));
+  const exe = profileId === 'workbuddy-ai' ? 'workbuddyai-app.exe' : 'workbuddy-app.exe';
+  if (!match || match[2].toLowerCase() !== exe) return false;
+  const [major, minor, patch] = match[1].split('.').map(Number);
+  return major > 5 || (major === 5 && (minor > 14 || (minor === 14 && patch >= 1)));
+}
+
+function resolveVersionedOfficialMain(profile, binary, io = fs) {
+  if (!binary || !SUPPORTED_PROFILE_IDS.includes(profile && profile.id) || profile.customTarget) return '';
+  const normalized = path.win32.normalize(String(binary).trim());
+  const launcherName = profile.id === 'workbuddy-ai' ? 'workbuddyai.exe' : 'workbuddy.exe';
+  const appName = profile.id === 'workbuddy-ai' ? 'WorkBuddyAI-app.exe' : 'WorkBuddy-app.exe';
+  const base = path.win32.basename(normalized).toLowerCase();
+  if (base === appName.toLowerCase()) {
+    try { return io.statSync(normalized).isFile() ? normalized : ''; } catch (_) { return ''; }
+  }
+  if (base !== launcherName) return '';
+  const versionsDir = path.win32.join(path.win32.dirname(normalized), 'versions');
+  let entries;
+  try { entries = io.readdirSync(versionsDir, { withFileTypes: true }); } catch (_) { return ''; }
+  const dirs = entries
+    .filter((d) => d && d.isDirectory() && /^\d+(?:\.\d+){1,3}$/.test(d.name) &&
+      d.name.split('.').every((n) => Number(n) <= 2147483647))
+    .map((d) => d.name)
+    .sort((a, b) => {
+      const pa = a.split('.').map(Number);
+      const pb = b.split('.').map(Number);
+      for (let i = 0; i < 4; i++) {
+        if ((pa[i] || 0) !== (pb[i] || 0)) return (pb[i] || 0) - (pa[i] || 0);
+      }
+      return a === b ? 0 : (a < b ? 1 : -1);
+    });
+  for (const dir of dirs) {
+    const candidate = path.win32.join(versionsDir, dir, appName);
+    try { if (io.statSync(candidate).isFile()) return candidate; } catch (_) {}
+  }
+  return '';
+}
+
+function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, env = process.env, { binary, cdpPort } = {}) {
   const childEnv = { ...env };
   if (platform !== 'win32' || profile.customTarget || !SUPPORTED_PROFILE_IDS.includes(profile.id)) return childEnv;
   if (!profile.dataRoot || !path.isAbsolute(profile.dataRoot) || !dataDir || !path.isAbsolute(dataDir)) {
@@ -141,6 +183,8 @@ function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, en
     TEMP: tempDir,
     TMP: tempDir,
   };
+  // 仅对实际启动的版本化主程序启用，避免重启后配置里的版本字段过期导致误判。
+  if (needsWorkBuddyCdpEnv(profile.id, binary, cdpPort)) overrides.NODE_ENV = 'development';
   // Windows keys are case-insensitive. Remove aliases before adding canonical
   // names; Node otherwise passes only the first case variant to the child.
   for (const key of Object.keys(childEnv)) {
@@ -149,8 +193,18 @@ function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, en
   return Object.assign(childEnv, overrides);
 }
 
+// 进程查询与安装入口分离，验证仍使用解析后的完整路径。
+function windowsProcessNames(profile, names) {
+  if (profile.customTarget || !SUPPORTED_PROFILE_IDS.includes(profile.id)) return names;
+  const app = profile.id === 'workbuddy-ai' ? 'workbuddyai-app.exe' : 'workbuddy-app.exe';
+  return [...new Set([...names, app])];
+}
+
 module.exports = {
+  windowsProcessNames,
   getWorkBuddyLaunchEnv,
+  needsWorkBuddyCdpEnv,
+  resolveVersionedOfficialMain,
   readUpdatePolicy,
   readUpdateMute,
   writeUpdateMute,

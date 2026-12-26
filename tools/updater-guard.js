@@ -51,19 +51,30 @@ const profiles = read('scripts/profiles.js');
 const installer = read('scripts/build-win-installer.ps1');
 const workflow = read('.github/workflows/build-win.yml');
 
-// ---------- A. 更新器的资产名正则（改名/换包名后最先失效的地方） ----------
-check('A1', 'daemon.js 仍保留 CN 安装包资产正则', () => {
-  must(/\/\^WorkDaddy-Setup-\\d\+\\\.\\d\+\\\.\\d\+\\\.exe\$\/i/.test(daemon), 'CN Setup.exe 正则缺失或被改写');
-  must(/\/\^WorkDaddy-\\d\+\\\.\\d\+\\\.\\d\+-win64\\\.zip\$\/i/.test(daemon), 'CN ZIP 正则缺失或被改写');
-  return 'CN exe/zip 正则在位';
-});
-check('A2', 'daemon.js 仍保留 AI 安装包资产正则', () => {
-  must(/\/\^WorkDaddy-AI-Setup-\\d\+\\\.\\d\+\\\.\\d\+\\\.exe\$\/i/.test(daemon), 'AI Setup.exe 正则缺失或被改写');
-  must(/\/\^WorkDaddy-AI-\\d\+\\\.\\d\+\\\.\\d\+-win64\\\.zip\$\/i/.test(daemon), 'AI ZIP 正则缺失或被改写');
-  return 'AI exe/zip 正则在位';
+// 用实际选择器验证构建产物，而非匹配实现文本。
+const selectSource = daemon.slice(daemon.indexOf('const UPDATE_BRANDS ='), daemon.indexOf('// 仅用于界面展示的品牌名')) +
+  daemon.slice(daemon.indexOf('function deterministicAssetURL('), daemon.indexOf('function validUpdateIdentity('));
+const ids = ['workbuddy-cn','workbuddy-ai','codebuddy-cn','codebuddy-intl'];
+function selector(id, win) {
+  return require('node:vm').runInNewContext(selectSource + ';({ selectUpdateAsset, WORKDADDY_INSTALL_NAME })', {
+    PROFILE:{id}, IS_WIN:win, IS_MAC:!win, UPDATE_REPO:'fixture/WorkDaddy',
+  });
+}
+for (const win of [true,false]) check(win ? 'A1':'A2', (win ? 'Windows':'macOS') + ' 四渠道安装包隔离', () => {
+  const tag_name = 'v9.9.9';
+  const assets = ids.map(id => {
+    const name = psMapValue('packageName',id) + (win ? '-Setup-9.9.9.exe':'-9.9.9.dmg');
+    return {name,browser_download_url:`https://github.com/fixture/WorkDaddy/releases/download/${tag_name}/${name}`};
+  });
+  ids.forEach((id,i) => {
+    const select = selector(id,win).selectUpdateAsset;
+    must(select({tag_name,assets:[...assets].reverse()}) === assets[i], id + ' 匹配失败');
+    must(!select({tag_name,assets:assets.filter(a => a!==assets[i])}), id + ' 缺包时误选');
+    must(!select({tag_name:'v9.9.8',assets}), id + ' 错版本');
+  });
+  return '四渠道乱序、缺包与版本检查通过';
 });
 
-// ---------- B. 真的产物名能被真的正则匹配（唯一能自动发现「改名忘改正则」的手段） ----------
 function psMapValue(varName, key) {
   const block = installer.match(new RegExp('\\$' + varName + '\\s*=\\s*@\\{([\\s\\S]*?)\\}\\[\\$Profile\\]'));
   must(block, `未解析到 $${varName} 映射表（安装器脚本结构变了，本测试需同步）`);
@@ -147,7 +158,12 @@ check('E1', 'parseSha256 支持 `SHA256 (文件名): <hex>` 多资产写法', ()
   const callers = daemon.match(/parseSha256\([^)]*\)/g) || [];
   const withoutName = callers.filter((c) => !/,/.test(c) && !/assetName/.test(c));
   must(withoutName.length === 0, `仍有未按文件名匹配的调用：${withoutName.join(' / ')}`);
-  must(/SHA256 \(\$\(\$_\.Name\)\)/.test(workflow), 'CI 未按 `SHA256 (文件名):` 格式写入 Release 说明');
+  const { releaseBody } = require('../scripts/build-release-notes.js');
+  const name = 'WorkDaddy-Code-CN-1.2.3.dmg';
+  const hash = 'a'.repeat(64);
+  const asset = { name, size: 1, state: 'uploaded', digest: 'sha256:' + hash };
+  const body = releaseBody({ id: 1, tag_name: 'v1.2.3', assets: [asset] }, '1.2.3', [asset], '');
+  must(body.trim() === `SHA256 (${name}): ${hash}`, '发布摘要与客户端格式不一致');
   return `${callers.length} 处调用全部按文件名匹配，CI 说明格式一致`;
 });
 check('E2', '下载前置校验不可豁免：拿不到 SHA-256 必须停在 preflight', () => {
@@ -175,8 +191,13 @@ check('F1', 'CI 在打包前把 .cmd 规范化为 CRLF，并用字节校验（�
   return '规范化 + 逐文件字节校验到位，且不依赖 grep';
 });
 check('F2', 'CI 发布到 GitHub Release（更新器只认 Release）', () => {
-  must(/softprops\/action-gh-release/.test(workflow), 'CI 未发布 Release，更新器收不到新版本');
-  return 'action-gh-release 在位';
+  const shared = read('.github/workflows/publish-packages.yml');
+  for (const platform of ['mac', 'linux', 'win']) {
+    const build = read(`.github/workflows/build-${platform}.yml`);
+    must(build.includes('uses: ./.github/workflows/publish-packages.yml'), `${platform} 未接入统一发布`);
+  }
+  must(shared.includes('softprops/action-gh-release@') && shared.includes('--sync') && shared.includes('queue: max'), '发布流程缺少上传、同步或队列');
+  return '三平台共用发布队列和摘要写入';
 });
 
 // ---------- G. 显示名（浅改名只允许改这三处） ----------
@@ -190,7 +211,7 @@ check('G1', '三处显示名均未被改回 WorkDaddy', () => {
   return `appName=${m[1]}，inject/daemon 显示名一致`;
 });
 check('G2', '安装路径与数据目录名仍为 WorkDaddy（不可改名）', () => {
-  must(/WORKDADDY_INSTALL_NAME = PROFILE\.id === 'workbuddy-ai' \? 'WorkDaddy AI' : 'WorkDaddy'/.test(daemon), 'WORKDADDY_INSTALL_NAME 被改名（会破坏更新替换路径）');
+  for (const id of ids) must(selector(id,false).WORKDADDY_INSTALL_NAME === psMapValue('packageName', id).replace(/-/g,' '), id + ' 安装名不一致');
   must(/DATA_DIR/.test(daemon) && !/DATA_DIR[^\n]*WorkBuddy 助手/.test(daemon), 'DATA_DIR 疑似被改名');
   return 'WORKDADDY_INSTALL_NAME / DATA_DIR 保持 WorkDaddy';
 });

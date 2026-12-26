@@ -263,24 +263,27 @@ function cacheHitRate(cached, input) {
 
 /** 目录里按后缀递归收文件（不跟随符号链接，避免统计把链接目标算两遍） */
 function walkFiles(dir, extension, options = {}) {
-  const out = [];
+  return Array.from(iterateFiles(dir, extension, options));
+}
+
+function* iterateFiles(dir, extension, options = {}) {
+  let count = 0;
   const maxFiles = Math.max(1, Number(options.maxFiles) || 20000);
   const skipNames = new Set(Array.isArray(options.skipNames) ? options.skipNames : []);
   const stack = [dir];
-  while (stack.length && out.length < maxFiles) {
+  while (stack.length && count < maxFiles) {
     const current = stack.pop();
     let entries;
     try { entries = fs.readdirSync(current, { withFileTypes: true }); } catch (_) { continue; }
     for (const entry of entries) {
-      if (out.length >= maxFiles) break;
+      if (count >= maxFiles) break;
       if (skipNames.has(entry.name) || entry.name.startsWith('.')) continue;
       const full = path.join(current, entry.name);
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) stack.push(full);
-      else if (entry.isFile() && (!extension || entry.name.endsWith(extension))) out.push(full);
+      else if (entry.isFile() && (!extension || entry.name.endsWith(extension))) { count++; yield full; }
     }
   }
-  return out;
 }
 
 module.exports = {
@@ -296,5 +299,5 @@ module.exports = {
   // 纪律 5
   cacheHitRate, cacheHitRateDetail,
   // 杂项
-  walkFiles,
+  walkFiles, iterateFiles,
 };

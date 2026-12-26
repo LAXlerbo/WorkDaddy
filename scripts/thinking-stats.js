@@ -71,11 +71,18 @@ function traceDir(root) {
 
 function listTraceFiles(root, options = {}) {
   const maxFiles = Math.max(1, Number(options.maxFiles) || MAX_FILES);
-  const filter = (files) => files.filter((file) => TRACE_FULL_RE.test(file));
-  // 两种官方格式并存：旧版单文件 .json，新版逐行事件流 .jsonl
-  const json = filter(discipline.walkFiles(traceDir(root), '.json', { maxFiles }));
-  const jsonl = filter(discipline.walkFiles(traceDir(root), '.jsonl', { maxFiles }));
-  return [...json, ...jsonl].slice(0, maxFiles);
+  // 两种格式共享一个时间窗口。分批截断，避免大目录占用无界内存。
+  const recent = [];
+  const newestFirst = (a, b) => b.time - a.time || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
+  const limit = Math.max(1, Math.floor(maxFiles));
+  for (const file of discipline.iterateFiles(traceDir(root), null, { maxFiles: Infinity })) {
+    if (!TRACE_FULL_RE.test(file)) continue;
+    let time;
+    try { time = fs.statSync(file).mtimeMs; } catch (_) { continue; }
+    recent.push({ file, time });
+    if (recent.length >= limit * 2) recent.sort(newestFirst).length = limit;
+  }
+  return recent.sort(newestFirst).slice(0, limit).map(({ file }) => file);
 }
 
 function cacheFilePath(root, options = {}) {

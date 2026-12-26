@@ -48,7 +48,10 @@ fs.readFileSync = function counted(target) {
   return realReadFileSync.apply(this, arguments);
 };
 function takeReads(sandboxRoot) {
-  const hits = readPaths.filter((p) => p.indexOf(path.resolve(sandboxRoot)) === 0);
+  const resolved = path.resolve(sandboxRoot);
+  let real = resolved;
+  try { real = fs.realpathSync.native(resolved); } catch (_) {}
+  const hits = readPaths.filter((p) => p.indexOf(resolved) === 0 || p.indexOf(real) === 0);
   readPaths = [];
   return hits;
 }

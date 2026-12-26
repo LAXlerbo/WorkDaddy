@@ -69,8 +69,17 @@ console.log('[C] daemon 接线与打包');
     && /releases\/tag\/v\$\{version\}/.test(daemon), 'C5a daemon 有从 Release 网页取 SHA 的函数');
   ok(daemon.includes('await shaFromReleasePage(latest, asset && asset.name)')
     && /updateState\.dmgSha256 = pageSha;/.test(daemon), 'C5b 网页兜底把网页 SHA 落到 dmgSha256（installable 才能成立）');
-  ok(daemon.includes("PROFILE.id === 'workbuddy-ai' ? 'WorkDaddy-AI-' : 'WorkDaddy-') + version + '.dmg'"),
-    'C5c 确定性资产 URL 同时支持 Windows exe 与 macOS dmg');
+  const names = { 'workbuddy-cn': 'WorkDaddy', 'workbuddy-ai': 'WorkDaddy-AI',
+    'codebuddy-cn': 'WorkDaddy-Code-CN', 'codebuddy-intl': 'WorkDaddy-Code' };
+  const source = daemon.slice(daemon.indexOf('const UPDATE_BRANDS ='), daemon.indexOf('// 仅用于界面展示的品牌名')) +
+    daemon.slice(daemon.indexOf('function deterministicAssetURL('), daemon.indexOf('function selectUpdateAsset('));
+  const repo = 'fixture/WorkDaddy';
+  ok(Object.entries(names).every(([id, brand]) => [true, false].every(win => {
+    const ctx = { PROFILE: { id }, IS_WIN: win, IS_MAC: !win, UPDATE_REPO: repo };
+    const asset = require('vm').runInNewContext(source + "\ndeterministicAssetURL('2.3.4')", ctx);
+    const name = brand + (win ? '-Setup-2.3.4.exe' : '-2.3.4.dmg');
+    return asset?.name === name && asset.url === `https://github.com/${repo}/releases/download/v2.3.4/${name}`;
+  })), 'C5c 网页兜底生成四渠道 Windows 和 macOS 的准确安装包地址');
 
   const mac = fs.readFileSync(path.join(ROOT, 'scripts', 'build-mac-dmg.sh'), 'utf8');
   ok(/\bupdate-error\.js\b/.test(mac), 'C5d update-error.js 已进 mac DMG 打包清单');

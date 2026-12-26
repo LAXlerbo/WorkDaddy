@@ -23,7 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const REPO = 'D:/WorkDaddy';
+const REPO = path.resolve(__dirname, '..');
 const OUT = path.join(REPO, '.wd-analysis', 'CODE-INDEX.md');
 const TARGETS = [
   { rel: 'scripts/daemon.js' },

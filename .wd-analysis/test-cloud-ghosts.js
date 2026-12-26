@@ -189,7 +189,7 @@ ok(/id="wbs-cloud-card" class="wbs-cloud-card collapsed"|class="wbs-cloud-card c
   'C3 内容区默认收起（.collapsed + .wbs-fold-body 显隐，保留 role/tabindex）');
 ok(/function wireCloudCard\(\)/.test(injectSrc) && /wireCloudCard\(\);/.test(injectSrc),
   'C4 绑定函数已定义**且被调用**（漏调用会静默失效 —— 本轮真机就是这么抓到的）');
-ok(/if \(open && !cloudState\.report && !cloudState\.busy\) checkCloudGhosts\(\);/.test(injectSrc),
+ok(/if \(!collapsed && !cloudState\.report && !cloudState\.busy\) checkCloudGhosts\(\);/.test(injectSrc),
   'C5 展开时自动检测一次');
 ok(/data-cloud-switch="' \+ \(mine \? '0' : '1'\)/.test(injectSrc), 'C6 按钮按"是否本账号"分流');
 ok(/'立即清理' : '切到该账号清理'/.test(injectSrc), 'C7 两种按钮文案');
@@ -198,10 +198,16 @@ ok(/switchAccount: isSwitch/.test(injectSrc), 'C9 把是否切号显式传给后
 ok(/'\/api\/cloud\/ghosts'/.test(injectSrc) && /'\/api\/cloud\/ghosts\/purge'/.test(injectSrc),
   'C10 前端调的正是这两个端点');
 
-ok(injectSrc.indexOf('本机删除不会同步到其它设备') >= 0, 'C11 删除确认里有跨设备提示');
-const noticeHits = (injectSrc.match(/wbs-modal-note">本机删除不会同步到其它设备/g) || []).length;
-ok(noticeHits === 2, 'C12 级联/非级联两条删除路径**都**加上了提示', noticeHits);
-ok(/'本机删除不会同步到其它设备，手机端／其它电脑上仍可能看到这些会话。'/.test(injectSrc),
+ok(injectSrc.indexOf('class="wbs-modal-note">') >= 0 && injectSrc.indexOf('删除不会同步到手机或其他电脑。') >= 0,
+  'C11 删除确认里有跨设备提示');
+const modalIdx = injectSrc.indexOf('function openDeleteModal(');
+const modalBody = modalIdx >= 0 ? injectSrc.slice(modalIdx, modalIdx + 4000) : '';
+ok(/cascade \? panelText\('其他账号中的同源副本也会删除/.test(modalBody) &&
+  /: panelText\('只删除所选副本，其他账号不受影响/.test(modalBody) &&
+  /class="wbs-modal-note">/.test(modalBody) && /删除不会同步到手机或其他电脑。/.test(modalBody),
+  'C12 级联/非级联两条删除路径共用带跨设备提示的确认弹窗');
+ok(/panelText\('删除不会同步到手机或其他电脑。', 'This does not delete copies on your other devices\.'\)/.test(injectSrc) &&
+  /'云端残留': 'Cloud leftovers'/.test(injectSrc),
   'C13 i18n 词条齐全（英文）');
 ok(/'云端残留': 'Cloud leftovers'/.test(injectSrc), 'C14 卡片标题可翻译');
 
@@ -214,9 +220,12 @@ ok(/\.wbs-cloud-btn-armed\{border-color:#e24b4a/.test(injectSrc), 'C16 确认态
 
 (async () => {
   section('[D] HTTP 集成（不触碰真实数据）');
-  const TOKEN_FILE = path.join(process.env.APPDATA || '', 'WorkDaddy', '.api-token');
+  const live = process.env.WBS_REGRESSION_LIVE === '1';
+  const { PROFILES, profileDataDir } = require('../scripts/profiles.js');
+  const dir = profileDataDir(PROFILES['workbuddy-cn'], process.env.WBSWITCH_DATA_DIR);
+  const TOKEN_FILE = path.join(dir, '.api-token');
   let token = '';
-  try { token = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch (_) {}
+  if (live) try { token = fs.readFileSync(TOKEN_FILE, 'utf8').trim(); } catch (_) {}
 
   function apiCall(method, p, body) {
     return new Promise((resolve) => {
@@ -240,8 +249,10 @@ ok(/\.wbs-cloud-btn-armed\{border-color:#e24b4a/.test(injectSrc), 'C16 确认态
     });
   }
 
-  const probe = await apiCall('GET', '/api/status');
-  if (probe.status !== 200) {
+  const probe = live ? await apiCall('GET', '/api/status') : null;
+  if (!live) {
+    console.log('  skip  实机 HTTP 测试未启用 (WBS_REGRESSION_LIVE=1)');
+  } else if (probe.status !== 200) {
     console.log('  skip  daemon 未在 127.0.0.1:47832 运行，跳过 HTTP 集成断言');
   } else {
     const live = String((probe.body && probe.body.buildId) || '');
@@ -279,10 +290,15 @@ ok(/\.wbs-cloud-btn-armed\{border-color:#e24b4a/.test(injectSrc), 'C16 确认态
       ' failed=' + ((nb.failed || []).length) + '（云端回什么就记什么，二者之和必须为 1）');
     ok(nothing.status === 200 && nb.ok === true,
       'D9 purge 不存在的 id → 200/ok（云端回 not found 或幂等成功都不得报错）', { deleted: nb.deleted, skipped: nb.skipped });
-    ok(accounted === 1 && Number(nb.requested || 0) === 1,
-      'D10 这一个 id 必须被记账（deleted + skipped === 1，不多不少）', accounted);
-    ok(Array.isArray(nb.failed) && nb.failed.length === 0,
-      'D11 云端"本来就没有"绝不算失败', nb.failed);
+    const cdpOffline = Array.isArray(nb.failed) && nb.failed.some((f) => f && f.reason === 'offline');
+    if (cdpOffline) {
+      console.log('  skip  CDP 命令无响应，跳过需云端交互的 D10/D11 断言');
+    } else {
+      ok(accounted === 1 && Number(nb.requested || 0) === 1,
+        'D10 这一个 id 必须被记账（deleted + skipped === 1，不多不少）', accounted);
+      ok(Array.isArray(nb.failed) && nb.failed.length === 0,
+        'D11 云端"本来就没有"绝不算失败', nb.failed);
+    }
 
     const guarded = await apiCall('POST', '/api/cloud/ghosts/purge', {
       ids: ['__wd_missing_uuid_probe2__'], uid: '__wd_other_account__',

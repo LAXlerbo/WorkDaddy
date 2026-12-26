@@ -27,6 +27,10 @@ env:
 
 jobs:
   build-and-verify:
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
     name: Build Setup.exe + verify
     runs-on: windows-latest
     steps:
@@ -234,30 +238,6 @@ jobs:
         run: |
           call scripts\verify-win.cmd
 
-      - name: 生成 Release 说明（含各安装包 SHA-256，作客户端校验兜底）
-        shell: pwsh
-        run: |
-          $lines = @()
-          Get-ChildItem -LiteralPath release\windows -Filter '*.exe' -File | Sort-Object Name | ForEach-Object {
-            $h = (Get-FileHash -Algorithm SHA256 -LiteralPath $_.FullName).Hash.ToLower()
-            $lines += "SHA256 ($($_.Name)): $h"
-          }
-          # 注意：必须写成 SHA256 (文件名): <hex> —— 客户端的 parseSha256 按文件名匹配当前 profile，
-          # 多资产共用一份说明时不会取错文件。GitHub 也会为资产提供 digest，这里是冗余兜底。
-          $lines += ''
-          $lines | Out-File -FilePath release\notes-sha.txt -Encoding ascii
-          Get-Content release\notes-sha.txt
-
-      # 正文 = CHANGELOG 当前版本的可读变更说明 + 上面的 SHA-256 行。
-      # SHA256 保留在末尾供 update-check 的 parseSha256 兜底，面板会过滤掉这些机器行。
-      - name: 合成 Release 正文（变更说明 + SHA-256）
-        shell: bash
-        run: node scripts/build-release-notes.js "${{ steps.ver.outputs.version }}"
-
-      # ⭐ 网关 sidecar 跟主程序一起发（2026-11-02 起不再单独发 gateway-v* Release）。
-      #    对外只有一个版本号；面板「更新网关」拉的是本 Release 里的 wb2api-windows-amd64.zip。
-      #    放在本 job 而不是独立 job：Go 工具链上面已装好，且 Release 只被创建一次，顺序天然确定
-      #    （两个 job 各自往同一个 Release 传资产会有竞态，正文可能被覆盖成空）。
       - name: 编译网关 sidecar（wb2api.exe）
         shell: bash
         working-directory: vendor/wb2api-go
@@ -303,6 +283,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: workbuddy-helper-win64
+          if-no-files-found: error
           path: |
             release/windows/WorkDaddy-Setup-*.exe
             release/windows/WorkDaddy-AI-Setup-*.exe
@@ -315,45 +296,10 @@ jobs:
             release/wb2api-windows-amd64.zip
             release/checksums.txt
 
-      # 内置更新器只认 GitHub Release（不认 Actions artifact），因此打 tag 或手动触发都会挂 Release
-      - name: 发布到 GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
-          name: WorkBuddy 助手 ${{ steps.ver.outputs.version }}
-          body_path: release/notes.txt
-          # 重跑/移动 tag 时必须覆盖同名资产，否则 Release 一直留着第一次构建的旧包。
-          overwrite_files: true
-          files: |
-            release/windows/WorkDaddy-Setup-*.exe
-            release/windows/WorkDaddy-AI-Setup-*.exe
-            release/windows/WorkDaddy-Code-CN-Setup-*.exe
-            release/windows/WorkDaddy-Code-Setup-*.exe
-            release/windows/WorkDaddy-Portable-*.zip
-            release/windows/WorkDaddy-AI-Portable-*.zip
-            release/windows/WorkDaddy-Code-CN-Portable-*.zip
-            release/windows/WorkDaddy-Code-Portable-*.zip
-            release/wb2api-windows-amd64.zip
-            release/checksums.txt
-          generate_release_notes: true
-
-      # ⚠️ action-gh-release 在更新**已存在**的 Release 时，实测出现过「资产换新了、正文却停在上一版」
-      # 的情况（2026-09-15 v1.3.0 第二次发版）。正文里的 SHA256 是内置更新器的**兜底**校验值
-      # （正常路径走 asset.digest，所以不影响更新，但兜底值不对是隐患）。这里用 API 再 PATCH 一次，
-      # 保证正文与本次产物必然一致。
-      - name: 校正 Release 说明（确保 SHA256 与本次产物一致）
-        if: success()
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $tag = "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.ver.outputs.version) }}"
-          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" `
-                   -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
-          $body = (Get-Content -Raw -Encoding utf8 -LiteralPath release\notes.txt) + "`n"
-          $payload = @{ body = $body } | ConvertTo-Json
-          Invoke-RestMethod -Method Patch -Uri "https://api.github.com/repos/${{ github.repository }}/releases/$($rel.id)" `
-            -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' } `
-            -ContentType 'application/json' -Body $payload | Out-Null
-          Write-Host "Release 正文已校正："
-          Write-Host $body
+  publish:
+    needs: build-and-verify
+    uses: ./.github/workflows/publish-packages.yml
+    with:
+      platform: windows
+      version: ${{ needs.build-and-verify.outputs.version }}
+      artifact: workbuddy-helper-win64

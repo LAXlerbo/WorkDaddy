@@ -1,0 +1,75 @@
+name: Windows installer preflight
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/win/**'
+      - 'scripts/windows-native/**'
+      - 'scripts/build-win-*'
+      - 'scripts/win-launcher.js'
+      - 'scripts/workbuddy-launch-env.js'
+      - 'scripts/workbuddy-target.js'
+      - 'scripts/daemon.js'
+      - '.github/workflows/windows-preflight.yml'
+      - '.github/workflows/build-win.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: win-preflight-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: '1'
+  PYTHONIOENCODING: 'utf-8'
+
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.0'
+          cache: false
+      - name: Normalize Windows command files
+        shell: python
+        run: |
+          import pathlib, subprocess
+          files = subprocess.check_output(['git', 'ls-files', '-z', '*.cmd']).decode().split('\0')
+          for name in filter(None, files):
+              file = pathlib.Path(name)
+              raw = file.read_bytes().replace(b'\r\n', b'\n').replace(b'\r', b'\n')
+              file.write_bytes(raw.replace(b'\n', b'\r\n'))
+      - name: Resolve version and stage installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          export WORKDADDY_BUILD_VERSION="$(node -p "require('./scripts/package.json').version")"
+          [[ "$WORKDADDY_BUILD_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "WORKDADDY_BUILD_VERSION=$WORKDADDY_BUILD_VERSION" >> "$GITHUB_ENV"
+          node .wd-analysis/test-windows-client-compat.js
+          node --test .wd-analysis/test-relaunch-ports.js
+          bash scripts/build-win-zip.sh
+      - name: Compile all four installers without publishing
+        shell: pwsh
+        run: |
+          choco upgrade innosetup --version=6.7.1 --allow-downgrade --no-progress --yes
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          $iscc = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          foreach ($profile in @('workbuddy-cn', 'workbuddy-ai', 'codebuddy-cn', 'codebuddy-intl')) {
+            powershell.exe -NoLogo -NoProfile -ExecutionPolicy RemoteSigned `
+              -File .\scripts\build-win-installer.ps1 -IsccPath $iscc -Profile $profile -Version $env:WORKDADDY_BUILD_VERSION
+            if ($LASTEXITCODE -ne 0) { throw "$profile installer compilation failed" }
+          }
+          $packages = @(Get-ChildItem -LiteralPath release\windows -Filter "*-Setup-$env:WORKDADDY_BUILD_VERSION.exe" -File | Where-Object Length -gt 0)
+          if ($packages.Count -ne 4) { throw 'Expected four non-empty installers' }

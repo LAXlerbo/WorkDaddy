@@ -104,6 +104,19 @@ console.log('==== [1] .jsonl 发现与流式解析 ====');
     traceId: 'trace_j1', sessionId: 'sess_j1', runMs: 5000,
     spans: [{ at: 100, duration: 3000, model: 'hy4flash-free' }, { at: 3200, duration: 1500, model: '' }],
   }));
+  const mixed = path.join(SANDBOX, 'mixed');
+  const traceDir = path.join(mixed,'traces','123');
+  fs.mkdirSync(traceDir,{recursive:true});
+  const fixtures = ['trace_1.json','trace_2.json','trace_3.json','trace_4.jsonl','trace_5.json','other.json'];
+  fixtures.forEach((name,index)=>{
+    const file = path.join(traceDir,name);
+    fs.writeFileSync(file,'{}');
+    const time = new Date(Date.now() - (fixtures.length-index)*60000);
+    fs.utimesSync(file,time,time);
+  });
+  const limited = thinking.listTraceFiles(mixed,{maxFiles:2}).map(file=>path.basename(file));
+  ok(limited.join(',')==='trace_5.json,trace_4.jsonl','混合格式按时间统一截断，不受旧记录或无关文件占位');
+  ok(thinking.listTraceFiles(mixed,{maxFiles:1})[0].endsWith('trace_5.json'),'同一格式超过上限仍保留最新记录');
   const files = thinking.listTraceFiles(root);
   eq(files.length, 1, 'J1 listTraceFiles 同时发现 .jsonl');
   eq(files[0], file, 'J2 返回正确路径');

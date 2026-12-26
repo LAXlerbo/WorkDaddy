@@ -441,7 +441,7 @@ console.log('\n== I. 网关发布源：单一版本号（主 Release 资产）==
   ok(GW.gatewayDownloadCandidates(undefined).length === 0, 'I7 undefined 也不炸');
 
   const base = GW.gatewayDownloadBase(cands[0]);
-  ok(base.endsWith('/releases/download/v1.9.9/') && base.startsWith('https://gh-proxy.com/https://github.com/'),
+  ok(base.endsWith('/releases/download/v1.9.9/') && base.startsWith('https://gh-proxy.org/https://github.com/'),
     'I8 下载前缀 = gh-proxy 镜像 + 标准 release 路径', base);
 
   // 集成层的 GATEWAY_VERSION 必须等于二进制自报的 appVersion，否则面板永久「版本漂移」。

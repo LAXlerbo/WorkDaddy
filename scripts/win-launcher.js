@@ -52,7 +52,7 @@ const { getProfile, profileDataDir } = require('./profiles.js');
 const { isTargetForProfile } = require('./cdp-targets.js');
 const { replaceFileWithRetry } = require('./atomic-file-write.js');
 const { parseUiPortState, profileUiPortCandidates } = require('./ui-port.js');
-const { getWorkBuddyLaunchEnv } = require('./workbuddy-launch-env.js');
+const { getWorkBuddyLaunchEnv, windowsProcessNames, resolveVersionedOfficialMain } = require('./workbuddy-launch-env.js');
 
 const SCRIPTS_DIR = __dirname;
 const WORKDADDY_APP_DIR = path.resolve(SCRIPTS_DIR, '..');
@@ -75,12 +75,12 @@ let UI_PORT = REQUESTED_UI_PORT;
 process.env.WBSWITCH_PORT = String(UI_PORT);
 const UI_PORT_FILE = path.join(DATA_DIR, 'ui-port.json');
 const PROFILE_CDP_PORTS = {
-  'workbuddy-cn': [9222, 9226, 9227, 9228, 9229, 9230, 9231, 9232],
+  'workbuddy-cn': [9333, 9226, 9227, 9228, 9229, 9230, 9231, 9232],
   'workbuddy-ai': [9223, 9233, 9234, 9235, 9236, 9237, 9238, 9239],
   'codebuddy-cn': [9224],
   'codebuddy-intl': [9225],
 };
-const DEFAULT_CDP_PORT = Number(PROFILE.cdp && PROFILE.cdp.port) || (PROFILE_CDP_PORTS[PROFILE.id] || [9222])[0];
+const DEFAULT_CDP_PORT = Number(PROFILE.cdp && PROFILE.cdp.port) || (PROFILE_CDP_PORTS[PROFILE.id] || [9333])[0];
 const cliCdpPort = process.argv.find((arg) => /^--cdp-port=\d+$/i.test(arg));
 const HAS_EXPLICIT_CDP_PORT = Boolean(process.env.WBSWITCH_CDP_PORT || cliCdpPort);
 let CDP_PORT = parseInt(process.env.WBSWITCH_CDP_PORT || (cliCdpPort ? cliCdpPort.split('=')[1] : '') || String(DEFAULT_CDP_PORT), 10);
@@ -118,7 +118,7 @@ function injectRetryDelay(attempt) {
 // 每个 profile 只查询自己的主程序镜像；其他 CodeBuddy/WorkBuddy profile 不参与退出判定。
 const PROFILE_BINARY_NAME_LIST = PROFILE.binaryNames || (PROFILE.id === 'workbuddy-ai' ? ['workbuddyai.exe'] :
   PROFILE.id === 'workbuddy-cn' ? ['workbuddy.exe'] : ['codebuddy.exe']);
-const PROFILE_PROCESS_NAMES = new Set(PROFILE_BINARY_NAME_LIST.map((name) => String(name).toLowerCase()));
+const PROFILE_PROCESS_NAMES = new Set(windowsProcessNames(PROFILE, PROFILE_BINARY_NAME_LIST.map((name) => String(name).toLowerCase())));
 const PROFILE_BINARY_NAMES = new Set(PROFILE_BINARY_NAME_LIST.map((name) => String(name).toLowerCase()));
 
 function log(...args) {
@@ -1226,7 +1226,7 @@ function launchWorkBuddy(wb) {
   // 上游 1.2.16：TEMP/TMP 隔离到 <dataDir>/client-tmp/<profileId>，并钉住更新域。
   // 官方 Windows updater 会在检查 feed 之前恢复缓存的 Setup.exe（#424），
   // 只钉 URL 拦不住 —— 隔离 TEMP 才能让它看不见旧安装包。
-  const env = getWorkBuddyLaunchEnv(PROFILE, DATA_DIR, process.platform, process.env);
+  const env = getWorkBuddyLaunchEnv(PROFILE, DATA_DIR, process.platform, process.env, { binary: wb, cdpPort: CDP_PORT });
   if (environmentMode) env.WORKBUDDY_REMOTE_DEBUGGING_PORT = String(CDP_PORT);
   const child = spawn(wb, args, {
     // WorkBuddy 是 GUI 程序：windowsHide:true 会把 STARTUPINFO 的 wShowWindow 置为 SW_HIDE，
@@ -1599,7 +1599,8 @@ function findWorkBuddyNative() {
       summary.validCandidateCount += 1;
       summary.selectedSource = item.source;
       summary.completed = true;
-      return fs.realpathSync.native(item.path);
+      const rootBinary = fs.realpathSync.native(item.path);
+      return resolveVersionedOfficialMain(PROFILE, rootBinary) || rootBinary;
     } catch (_) {}
   }
   summary.completed = true;

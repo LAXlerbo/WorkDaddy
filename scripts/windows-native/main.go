@@ -603,7 +603,7 @@ func parseVersionDirName(name string) ([]int, bool) {
 		return nil, false
 	}
 	parts := strings.Split(name, ".")
-	if len(parts) > 4 {
+	if len(parts) < 2 || len(parts) > 4 {
 		return nil, false
 	}
 	result := make([]int, 0, len(parts))
@@ -617,7 +617,7 @@ func parseVersionDirName(name string) ([]int, bool) {
 			}
 		}
 		value, err := strconv.Atoi(part)
-		if err != nil {
+		if err != nil || value > 2147483647 {
 			return nil, false
 		}
 		result = append(result, value)
@@ -649,7 +649,7 @@ func compareVersionDirNames(left, right string) int {
 				return -1
 			}
 		}
-		return 0
+		return strings.Compare(left, right)
 	}
 	if leftOK {
 		return 1
@@ -673,7 +673,7 @@ func resolveOfficialWorkBuddyBinary(profile, binary string) (string, string) {
 	}
 	dirs := make([]string, 0, len(entries))
 	for _, entry := range entries {
-		if entry.IsDir() {
+		if _, ok := parseVersionDirName(entry.Name()); ok && entry.IsDir() {
 			dirs = append(dirs, entry.Name())
 		}
 	}
@@ -707,6 +707,10 @@ func resolveOfficialWorkBuddyBinary(profile, binary string) (string, string) {
 
 
 func configuredTarget(profile string) workBuddyTarget {
+	return readConfiguredTarget(profile, true)
+}
+
+func readConfiguredTarget(profile string, resolveMain bool) workBuddyTarget {
 	dir, err := dataDir(profile)
 	if err != nil {
 		return workBuddyTarget{}
@@ -744,7 +748,7 @@ func configuredTarget(profile string) workBuddyTarget {
 	}
 	target.Binary = filepath.Clean(configuredBinary)
 	target.ProcessNames = processNames
-	if isOfficialWorkBuddyProfile(profile) &&
+	if resolveMain && isOfficialWorkBuddyProfile(profile) &&
 		(strings.EqualFold(strings.TrimSpace(target.ClientType), "official") || officialWorkBuddyInstallRoot(profile, target.Binary) != "") {
 		if resolved, version := resolveOfficialWorkBuddyBinary(profile, target.Binary); resolved != "" {
 			target.Binary = resolved
@@ -1656,7 +1660,7 @@ func helperMain(appDir, profile string) (bool, int) {
 	}
 
 	if hasArgument("--target-info") {
-		target := configuredTarget(profile)
+		target := readConfiguredTarget(profile, false)
 		output := argumentValue("--output")
 		if target.Binary == "" || output == "" || !filepath.IsAbs(output) || strings.ContainsAny(target.Binary, "\r\n") {
 			return true, exitFailure
