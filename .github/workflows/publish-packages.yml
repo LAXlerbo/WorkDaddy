@@ -40,7 +40,7 @@ jobs:
       - name: 校验标签与本平台产物，生成上传清单
         run: node scripts/build-release-notes.js "$RELEASE_VERSION" --stage "$RELEASE_PLATFORM"
       - name: 上传本平台发行文件
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ inputs.version }}
           name: WorkBuddy 助手 ${{ inputs.version }}
