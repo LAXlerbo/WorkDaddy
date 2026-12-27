@@ -20,7 +20,7 @@ permissions:
 
 # 同一 ref 重复触发时排队而非并发构建，避免同名 artifact 冲突与 Release 资产互相覆盖。
 concurrency:
-  group: workdaddy-build-${{ github.ref }}
+  group: workdaddy-build-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
