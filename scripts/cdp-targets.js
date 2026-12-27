@@ -31,9 +31,11 @@ const APP_AI_LINUX = /\/workbuddy-ai\//i;
 const APP_CN_LINUX = /\/opt\/WorkBuddy\//i;
 // Windows 没有 .app 包，renderer URL 直接落在安装目录的 resources/app.asar 下。
 // 目录可能位于任意盘符，但官方 CN/AI 目录名仍可作为 profile 强信号。
-const APP_AI_WIN = /\/WorkBuddy(?:%20| )?AI\/resources\/app\.asar(?:\/|$)/i;
-const APP_AI_WIN_COMPACT = /\/WorkBuddyAI\/resources\/app\.asar(?:\/|$)/i;
-const APP_CN_WIN = /\/WorkBuddy\/resources\/app\.asar(?:\/|$)/i;
+// #3: 5.12+ 版本化安装目录插入 versions/<ver>/ 一段，三条 Windows 路径规则一并兼容，
+// 避免版本化客户端退回宽松标题兜底或跨 profile 误判。
+const APP_AI_WIN = /\/WorkBuddy(?:%20| )?AI\/(?:versions\/[^/]+\/)?resources\/app\.asar(?:\/|$)/i;
+const APP_AI_WIN_COMPACT = /\/WorkBuddyAI\/(?:versions\/[^/]+\/)?resources\/app\.asar(?:\/|$)/i;
+const APP_CN_WIN = /\/WorkBuddy\/(?:versions\/[^/]+\/)?resources\/app\.asar(?:\/|$)/i;
 const DOMAIN_WB_AI = /https?:\/\/(?:[^/]+\.)?workbuddy\.ai(?:\/|$)/i;
 const DOMAIN_WB_CN = /https?:\/\/(?:[^/]+\.)?workbuddy\.cn(?:\/|$)/i;
 const DOMAIN_CB_CN = /https?:\/\/(?:[^/]+\.)?codebuddy\.cn(?:\/|$)/i;

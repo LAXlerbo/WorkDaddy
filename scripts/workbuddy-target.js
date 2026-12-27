@@ -164,11 +164,21 @@ function apiHostFromAuth(value) {
 }
 
 function findAuthFile(authDir, stem) {
-  const exact = path.join(authDir, `workbuddy-desktop-${stem}.info`);
-  try { if (fs.statSync(exact).isFile()) return exact; } catch (_) {}
+  // #3: 版本化主程序 WorkBuddy-app.exe 的 stem 带 -app 后缀，而国内版当前登录文件
+  // 仍是 workbuddy-desktop.info（5.13.2 起落在 ~/.workbuddy/auth），需一并识别。
+  const base = stem.replace(/-app$/i, '');
+  const exactNames = Array.from(new Set([
+    `workbuddy-desktop-${stem}.info`,
+    `workbuddy-desktop-${base}.info`,
+    'workbuddy-desktop.info',
+  ]));
+  for (const name of exactNames) {
+    const exact = path.join(authDir, name);
+    try { if (fs.statSync(exact).isFile()) return exact; } catch (_) {}
+  }
   let names = [];
   try { names = fs.readdirSync(authDir); } catch (_) { return ''; }
-  const tokens = stem.toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2);
+  const tokens = base.toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2);
   const matches = names.filter((name) => name.toLowerCase().endsWith('.info') && tokens.every((token) => name.toLowerCase().includes(token)));
   return matches.length === 1 ? path.join(authDir, matches[0]) : '';
 }
@@ -296,7 +306,11 @@ function buildTargetFromBinary(options = {}) {
   const localAppData = options.localAppData || process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
   const dataRoot = pathApi.join(home, `.${stem}`);
   const authDir = path.join(localAppData, 'CodeBuddyExtension', 'Data', 'Public', 'auth');
-  const authFile = findAuthFile(authDir, stem);
+  // #3: 5.12+ 版本化安装把当前登录态放在 ~/.workbuddy/auth（或自定义 dataRoot/auth）。
+  // 优先新位置，旧 CodeBuddyExtension 目录兜底，保持向后兼容。
+  const authFile = findAuthFile(path.join(dataRoot, 'auth'), stem)
+    || findAuthFile(path.join(home, '.workbuddy', 'auth'), stem)
+    || findAuthFile(authDir, stem);
   let apiHost = '';
   if (authFile) {
     try { apiHost = apiHostFromAuth(JSON.parse(fs.readFileSync(authFile, 'utf8'))); } catch (_) {}

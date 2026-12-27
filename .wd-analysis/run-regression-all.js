@@ -4,6 +4,7 @@
 // 报告写到 .wd-analysis/regression-all.out.txt（.out.txt 属本机证据，已 gitignore）。
 const { execFileSync } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 const NODE = process.execPath;
@@ -80,7 +81,7 @@ const SUITES = [
   ['test-audit-fixes.js', 21],
   ['test-official-schedule.js', 20],
   ['test-upstream-1211.js', 26],
-  ['test-launcher-privilege.js', 26],
+  ['test-launcher-privilege.js', 28],
   ['test-mac-launcher-plist.js', 10],  // 2026-12-07 Mac plist 路径陈旧守卫（M1–M6）+ 2026-12-17 在线但未注册时的 launchd 托管自愈（M7–M10）
   ['test-codebuddy-launcher-identity.js', 9],  // 2026-10-22 CodeBuddy 启动入口（方案A 直跑 node 启动器）：A 进程身份白名单认识 "codebuddy cn.exe"（缺它 ⇒ Expected executable is not a WorkBuddy-family binary，重启客户端那步直接崩，实测复现）+ 反向两条（外来 exe / 带路径分隔符的进程名仍拒）+ B start-codebuddy.cmd 纯 CRLF 且清 ELECTRON_RUN_AS_NODE（否则 --remote-debugging-port 变 bad option exit 9，实测前后对照）+ NODE_OPTIONS + WBSWITCH_NATIVE_LAUNCHER（原生发现只认 WorkBuddy 名字）+ 内置 node + profile 绑定 + C 能力表自洽（cdp / nativeComposer / enhance:false / binaryNames 对齐）
   ['test-codebuddy-lite-mode.js', 32],  // 2026-10-22 CodeBuddy 轻量版 + 注入健壮性：A daemon 漏导入 selectIdeTargets（每次 ideSyncScan 抛 ReferenceError ⇒ IDE 主窗口从未注入，实测 8 次/40 秒）+ B 全局错误钩子同类节流（CodeBuddy 的 AutomationBridge 失败 13 秒抛出 2870 条 unhandledrejection，250 条/秒，日志涨到 3.7MB）+ C 轻量版（codebuddy 两个 profile 标 lite，只摘 theme/automations/pc 页签且不碰 pane 容器；daemon 不装内置任务、不调度）+ D 行尾与语法
@@ -204,6 +205,7 @@ const SUITES = [
   ['test-wb-versioned-key-candidates.js', 13],
   ['test-update-download-mirror.js', 60],
   ['test-workbuddy-cdp-launch.js', 12],  // Windows CDP 启动兼容：版本化主程序解析 + 实际启动路径版本判据 + 子进程 NODE_ENV
+  ['test-windows-versioned-compat.js', 34],  // #3 Bug1/Bug2 与 #4 Bug4/Bug5 最小修复守卫
   // 2026-12-26 国内更新下载镜像候选链（gh-proxy.org → github → gh-proxy.com）+ 停滞超时 + 摘要不豁免
 ];
 
@@ -296,18 +298,23 @@ bad += unregisteredSuites.length;
 // 2026-11-03 控制台重构后接入。这块代码是 Go，不在 node 套件里；单独跑。
 // ⚠️ 没有 Go 工具链时**整体跳过**（本机默认没装，装了才跑），不阻断回归。
 // ⚠️ 需要 GOPROXY 镜像：直连 proxy.golang.org 在本机会 Bad Gateway。
+const findGoBin = () => {
+  // 优先 PATH，其次几个常见/临时安装位置（本机验证用的是 /d/go-toolchain）
+  const cands = ['go', 'D:/go-toolchain/go/bin/go.exe', 'C:/Go/bin/go.exe', 'C:/Program Files/Go/bin/go.exe',
+    // 与上游 scripts/build-windows-native.ps1 的 Go 定位口径保持一致
+    ...(process.env.USERPROFILE ? [path.join(process.env.USERPROFILE, '.workdaddy-toolchains', 'go1.27.0', 'bin', 'go.exe')] : []),
+    path.join(os.tmpdir(), 'wd-go-toolchain', 'go', 'bin', 'go.exe'),
+    ...(process.env.TEMP ? [path.join(process.env.TEMP, 'wd-go-toolchain', 'go', 'bin', 'go.exe')] : [])];
+  for (const c of cands) {
+    try {
+      execFileSync(c, ['version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000 });
+      return c;
+    } catch (_) { }
+  }
+  return null;
+};
 {
-  const goBin = (() => {
-    // 优先 PATH，其次几个常见/临时安装位置（本机验证用的是 /d/go-toolchain）
-    const cands = ['go', 'D:/go-toolchain/go/bin/go.exe', 'C:/Go/bin/go.exe', 'C:/Program Files/Go/bin/go.exe'];
-    for (const c of cands) {
-      try {
-        execFileSync(c, ['version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15000 });
-        return c;
-      } catch (_) { }
-    }
-    return null;
-  })();
+  const goBin = findGoBin();
   if (!goBin) {
     skipped++;
     out.push('skip  vendor/wb2api-go/internal/panel'.padEnd(34) + ' rc=-  未装 Go 工具链（跳过，不算失败）');
@@ -333,6 +340,37 @@ bad += unregisteredSuites.length;
     if (!okFlag) bad++;
     out.push((okFlag ? 'ok  ' : 'FAIL') + '  vendor/wb2api-go/internal/panel'.padEnd(34) +
       ' rc=' + code + '  汇总: ' + (okFlag ? 'all pass' : ('FAIL ' + fails.length + ': ' + fails.slice(0, 6).join(', '))));
+  }
+}
+
+// ── Windows 原生启动器（Go 单文件）：有 Go 工具链时 vet + 编译检查 ────────────
+// 2026-12-27：为 WM_CLOSE 优雅关闭兜底补编译守卫；无 Go 工具链时跳过不算失败。
+{
+  const goBin = findGoBin();
+  const nativeDir = path.join(ROOT, 'scripts', 'windows-native');
+  const native = path.join(nativeDir, 'main.go');
+  const nativeTest = path.join(nativeDir, 'main_test.go');
+  const label = 'scripts/windows-native/main.go';
+  if (!goBin) {
+    skipped++;
+    out.push('skip  ' + label.padEnd(34) + ' rc=-  未装 Go 工具链（跳过，不算失败）');
+  } else {
+    let text = '', code = 0;
+    try {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-native-check-'));
+      const tmpExe = path.join(tmpDir, 'WorkDaddyLauncher.exe');
+      execFileSync(goBin, ['build', '-o', tmpExe, native], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 300000 });
+      execFileSync(goBin, ['vet', native], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 300000 });
+      execFileSync(goBin, ['test', native, nativeTest], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 300000 });
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    } catch (e) {
+      text = String((e.stdout || '') + (e.stderr || ''));
+      code = e.status === undefined ? -1 : e.status;
+    }
+    const okFlag = code === 0;
+    if (!okFlag) bad++;
+    out.push((okFlag ? 'ok  ' : 'FAIL') + '  ' + label.padEnd(34) + ' rc=' + code +
+      '  汇总: ' + (okFlag ? 'go build + vet + test pass' : ('go build/vet/test failed: ' + text.slice(0, 300).replace(/\s+/g, ' '))));
   }
 }
 out.push('');

@@ -149,14 +149,19 @@ ok((SRC.split('tryStopNativeWorkBuddy(').length - 1) >= 4,
   'D2 tryStopNativeWorkBuddy 被调用 ≥3 次 + 1 次定义',
   { occurrences: SRC.split('tryStopNativeWorkBuddy(').length - 1 });
 
-ok(/if \(!tryStopNativeWorkBuddy\('startup-reclaim'\)\) return EXIT_WORKBUDDY_RUNNING;/.test(SRC),
-  'D3 ⭐⭐ nativeStartupMain 停不掉 ⇒ **return EXIT_WORKBUDDY_RUNNING**（让外层弹友好提示）');
+ok(/if \(!tryStopNativeWorkBuddy\('startup-reclaim'\)\) \{[\s\S]{0,700}if \(nativeWorkBuddyRunning\(\)\) \{[\s\S]{0,200}return EXIT_WORKBUDDY_RUNNING;/.test(SRC),
+  'D3 ⭐⭐ nativeStartupMain 停不掉先复检旧实例是否退出，确认仍在运行才 return 10（弹友好提示）');
 ok(/if \(!tryStopNativeWorkBuddy\('launch-failed-reclaim'\)\) break;/.test(SRC),
   'D4 CDP 等待循环第 1 处停不掉 ⇒ break（不再空转重试）');
 ok(/if \(!tryStopNativeWorkBuddy\('single-instance-handoff'\)\) break;/.test(SRC),
   'D5 CDP 等待循环第 2 处停不掉 ⇒ break');
 ok(/CDP 等待失败且 WorkBuddy 仍在运行 ⇒ 按「需用户手动退出」处理/.test(SRC),
   'D6 ⭐ 超时后若进程仍在运行 ⇒ 也返回 10（而不是报"超时"误导用户）');
+ok(/WM_CLOSE 已使旧 WorkBuddy 优雅退出，直接启动带调试端口的新实例/.test(SRC),
+  'D7 ⭐⭐ 旧实例已优雅退出时直接启动带端口的新实例，不弹窗');
+const GO_SRC = fs.readFileSync(path.join(repo, 'scripts', 'windows-native', 'main.go'), 'utf8');
+ok(/进程树正在回收时 Toolhelp 快照可能瞬时失败；继续轮询，不误判为关闭失败/.test(GO_SRC),
+  'D8 ⭐ Go WM_CLOSE 等待循环忽略 Toolhelp 瞬态失败，不误返回 exitAccessDenied');
 
 /* ============ E. 反向：入口 catch 仍保留通用兜底 ============ */
 section('E. 通用兜底未被破坏');

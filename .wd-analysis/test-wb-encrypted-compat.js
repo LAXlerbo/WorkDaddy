@@ -332,10 +332,11 @@ ok(INTENTIONAL.every(([p, n]) => (daemonSrc.split(p).length - 1) === n),
 
 // 2026-09-30：反代网关的凭证桥（daemon 的 gatewayCollectAccounts）新增 1 处 wdCompatDecryptAuthJson。
 // 2026-12-16：切号重启前读取官方登录文件生成目标账号首屏快照，再新增 1 处接了密的调用。
-// 两者都不是本断言要防的"未接线的裸读" ⇒ 更新计数而不是回退代码；wdCompatAuthToken 未动，仍为 15。
+// 2026-12-27：#4 Bug4 同步当前账号用量前读取备份 auth.domain 选域名，再新增 1 处接了密的调用。
+// 三者都不是本断言要防的"未接线的裸读" ⇒ 更新计数而不是回退代码；wdCompatAuthToken 未动，仍为 15。
 ok((daemonSrc.split('wdCompatAuthToken').length - 1) === 15
-  && (daemonSrc.split('wdCompatDecryptAuthJson').length - 1) === 15,
-  'F4 daemon 层已接线：wdCompatAuthToken ×15 / wdCompatDecryptAuthJson ×15（含导入与切号快照），'
+  && (daemonSrc.split('wdCompatDecryptAuthJson').length - 1) === 16,
+  'F4 daemon 层已接线：wdCompatAuthToken ×15 / wdCompatDecryptAuthJson ×16（含导入与切号快照），'
   + '数目不符即有人动过接线面');
 
 const importFn = LIB_SRC.slice(LIB_SRC.indexOf('function normalizeAccountImportJson('),

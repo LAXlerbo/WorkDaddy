@@ -2367,6 +2367,20 @@ function validateUpdateArtifact(file, expectSha = null) {
 // 国际版（WorkBuddy AI / CodeBuddy 国际版）为 www.workbuddy.ai / www.codebuddy.ai。
 // 签到、积分查询、无感登录必须打到自己对应域名的接口，不能复用国内 host。
 const WB_API_ENDPOINT = PROFILE.apiHost || 'https://www.workbuddy.cn';
+// #4 Bug4：多账号可能属于不同认证域（www.workbuddy.cn / www.codebuddy.cn / *.ai），
+// 全局 PROFILE.apiHost 会把刷新与成长请求打到错误域名。这里按账号 auth.domain 选择 host，
+// 仅接受白名单域名，其余一律回落到 profile 默认值，不允许任意域名 SSRF。
+const ALLOWED_CN_API_HOSTS = new Set(['https://www.workbuddy.cn', 'https://www.codebuddy.cn']);
+function apiHostForAccount(authOrDomain) {
+  const raw = typeof authOrDomain === 'string' ? authOrDomain
+    : (authOrDomain && typeof authOrDomain === 'object' ? authOrDomain.domain : '');
+  const domain = String(raw || '').trim().toLowerCase().replace(/^https?:\/\//i, '').split('/')[0];
+  if (domain) {
+    if (ALLOWED_CN_API_HOSTS.has(`https://${domain}`)) return `https://${domain}`;
+    if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ai$/.test(domain)) return `https://${domain}`;
+  }
+  return WB_API_ENDPOINT;
+}
 const WB_API_PREFIX = '/v2/plugin';
 const OAUTH_TIMEOUT_SECONDS = 600;
 const OAUTH_RESULT_RETENTION_SECONDS = 300;
@@ -4884,14 +4898,14 @@ const CHECKIN_REQUEST_TIMEOUT_MS = 12000;
 const growthStreakCache = createGrowthStreakCache(async (uid) => {
   const raw = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(accountBackupFile(uid), 'utf8')));
   const auth = raw && raw.auth || {};
-  return fetchGrowthStreak(wdCompatAuthToken(auth), { apiHost: PROFILE.apiHost });
+  return fetchGrowthStreak(wdCompatAuthToken(auth), { apiHost: apiHostForAccount(auth) });
 });
 const dailyProgressCache = createDailyProgressCache(async (uid) => {
   const raw = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(accountBackupFile(uid), 'utf8')));
   const auth = raw && raw.auth || {};
   const token = wdCompatAuthToken(auth);
   if (!token) throw new Error('备份中无 accessToken');
-  return fetchDailyProgress(token, { apiHost: PROFILE.apiHost });
+  return fetchDailyProgress(token, { apiHost: apiHostForAccount(auth) });
 });
 const automationRuns = new Map();
 // 成长任务「一键完成」的 per-account 在跑标记。
@@ -4932,7 +4946,7 @@ async function automationAccountStatus(account, fields) {
   if (wanted.includes('activity.today')) {
     const token = wdCompatAuthToken(auth);
     if (!token) throw new Error('备份中无 accessToken');
-    result.activity = Object.assign({ source: 'server' }, await fetchGrowthTodayActive(token, { apiHost: PROFILE.apiHost }));
+    result.activity = Object.assign({ source: 'server' }, await fetchGrowthTodayActive(token, { apiHost: apiHostForAccount(auth) }));
   }
   if (wanted.includes('activity.streak')) {
     const streak = await growthStreakCache.get(target.uid);
@@ -4941,7 +4955,7 @@ async function automationAccountStatus(account, fields) {
   if (wanted.includes('credits')) {
     const token = wdCompatAuthToken(auth);
     if (!token) throw new Error('备份中无 accessToken');
-    const credits = await fetchCredits(token, raw.account || {});
+    const credits = await fetchCredits(token, raw.account || {}, auth);
     result.credits = { total: credits.credits, unlimited: !!credits.unlimited, cycleResetTime: credits.cycleResetTime || null };
   }
   return result;
@@ -6780,7 +6794,7 @@ function automationSwitchAccount(account) {
     if (active && active.uid === uid) return { ok: true, uid, switched: false };
     const releaseRendererReload = beginRendererReloadPriority();
     try {
-      await prepareLiveAuthBeforeSwitch();
+      await prepareLiveAuthBeforeSwitch(uid);
       const acct = switchTo(DATA_DIR, uid, log);
       pendingAutomationAccountSwitch = { account: { uid: acct.uid, nickname: acct.nickname } };
       await reloadWorkBuddyPage();
@@ -7164,7 +7178,7 @@ function startAutomationRun(task, event = null) {
           const auth = raw.auth || {};
           const token = wdCompatAuthToken(auth);
           if (!token) throw new Error('主账号凭据不可用');
-          try { return await activateGrowthAccount(token, { apiHost: PROFILE.apiHost, prompt: message, purpose: 'completion-report', timeoutMs: 60000 }); }
+          try { return await activateGrowthAccount(token, { apiHost: apiHostForAccount(auth), prompt: message, purpose: 'completion-report', timeoutMs: 60000 }); }
           catch (_) { throw new Error('云端汇报未确认成功，请检查主账号云端会话；不会自动重试，避免重复发送'); }
         },
       });
@@ -7471,7 +7485,7 @@ async function refreshAccountBackupTokenExecute(uid, options = {}) {
     }
   }
 
-  const result = await refreshAuthToken(auth, { apiHost: PROFILE.apiHost, fetchImpl: globalThis.fetch, now });
+  const result = await refreshAuthToken(auth, { apiHost: apiHostForAccount(auth), fetchImpl: globalThis.fetch, now });
   if (!result.ok) {
     log(`[token-refresh] 账号 ${uid} 刷新失败: ${redactDiagnosticText(result.error, 300)}`);
     return { root, refreshed: false, error: result.error };
@@ -7527,8 +7541,45 @@ async function refreshAllAccountTokensOnPanelOpen() {
   return wrapped;
 }
 
-/** 切号前等在途刷新落盘，并把当前实时登录态对齐备份，避免切走后备份仍是过期凭据。 */
-async function prepareLiveAuthBeforeSwitch() {
+/** 刷新失败是否属于「服务端明确拒绝凭据」；网络/本地异常仅告警，不阻断切号。 */
+function isDefiniteAuthRefreshError(errorText) {
+  const text = String(errorText || '');
+  if (!text) return false;
+  if (/超时|timeout|fetch failed|ECONN|ETIMEDOUT|ENOTFOUND|网络|read-account-failed|write-account-failed|encrypt-account-unavailable|account-changed-during-refresh/i.test(text)) return false;
+  return /401|403|unauthorized|forbidden|expired|过期|未授权|session|token|登录|鉴权|认证/i.test(text);
+}
+
+/**
+ * #4 Bug5：切号前强制刷新目标账号备份，确认服务端仍接受其凭据。
+ * 明确鉴权错误 ⇒ 409 中止并提示在 WorkBuddy 登录页重新登录；网络/本地异常仅告警不阻断。
+ */
+async function precheckTargetCredentialsBeforeSwitch(uid) {
+  const targetUid = String(uid || '').trim();
+  if (!targetUid) return;
+  const file = accountBackupFile(targetUid);
+  if (!fs.existsSync(file)) {
+    const err = new Error('目标账号没有可用备份，请在 WorkBuddy 登录页重新登录该账号后重试');
+    err.statusCode = 409;
+    throw err;
+  }
+  const inFlight = accountTokenRefreshes.get(targetUid);
+  if (inFlight) await Promise.allSettled([inFlight]);
+  const result = await refreshAccountBackupToken(targetUid, { force: true });
+  if (result && result.refreshed === true) {
+    log(`[switch] 目标账号凭据预检通过，已刷新备份 uid=${targetUid}`);
+    return;
+  }
+  const detail = redactDiagnosticText(result && result.error, 120);
+  if (isDefiniteAuthRefreshError(result && result.error)) {
+    const err = new Error(`目标账号凭据已失效，切号已中止。请在 WorkBuddy 登录页重新登录该账号后重试${detail ? `（${detail}）` : ''}`);
+    err.statusCode = 409;
+    throw err;
+  }
+  log(`[switch] 目标账号凭据预检未能确认刷新（${detail || 'unknown'}），按网络/本地异常仅告警，不阻断切号`);
+}
+
+/** 切号前等在途刷新落盘，把当前实时登录态对齐备份，并预检目标账号凭据。 */
+async function prepareLiveAuthBeforeSwitch(targetUid) {
   if (accountTokenRefreshes.size) {
     await Promise.allSettled(Array.from(accountTokenRefreshes.values()));
   }
@@ -7540,6 +7591,7 @@ async function prepareLiveAuthBeforeSwitch() {
   } catch (e) {
     log(`[switch] 切号前实时登录态备份失败: ${String(e && e.message || e).slice(0, 160)}`);
   }
+  await precheckTargetCredentialsBeforeSwitch(targetUid);
 }
 
 /**
@@ -16387,9 +16439,9 @@ async function sendStashToComposer(record) {
  * 查询剩余积分余额。
  * WorkBuddy v2 接口返回所有有效资源 Account，避免按 PackageCode 白名单漏掉赠送或付费额度。
  */
-async function fetchResource(accessToken, body, source) {
-  // 积分查询与签到同源：按 profile 归属域名请求（国际版为 www.workbuddy.ai）
-  const apiHost = PROFILE.apiHost || 'https://www.workbuddy.cn';
+async function fetchResource(accessToken, body, source, apiHostOverride) {
+  // #4 Bug4：优先按当前账号 auth.domain 选域名，缺省回落 profile 归属域名
+  const apiHost = apiHostOverride || WB_API_ENDPOINT;
   const r = await fetch(`${apiHost}/v2/billing/meter/get-user-resource`, {
     method: 'POST',
     headers: {
@@ -16456,8 +16508,8 @@ async function fetchResource(accessToken, body, source) {
  *   headers 必须带 X-Enterprise-Id / X-Tenant-Id（缺了网关直接 400 "uid or enterpriseID is empty"）。
  * 响应 data { credit, limitNum, cycleResetTime }；limitNum===-1 表示不限量。
  */
-async function fetchEnterpriseResource(accessToken, enterpriseId, domain) {
-  const apiHost = PROFILE.apiHost || 'https://www.workbuddy.cn';
+async function fetchEnterpriseResource(accessToken, enterpriseId, domain, apiHostOverride) {
+  const apiHost = apiHostOverride || WB_API_ENDPOINT;
   const headers = {
     accept: 'application/json, text/plain, */*',
     'content-type': 'application/json',
@@ -16502,11 +16554,11 @@ async function fetchEnterpriseResource(accessToken, enterpriseId, domain) {
   return parsed;
 }
 
-async function robustFetchEnterpriseResource(accessToken, enterpriseId, domain) {
+async function robustFetchEnterpriseResource(accessToken, enterpriseId, domain, apiHostOverride) {
   let lastErr = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      return await fetchEnterpriseResource(accessToken, enterpriseId, domain);
+      return await fetchEnterpriseResource(accessToken, enterpriseId, domain, apiHostOverride);
     } catch (e) {
       lastErr = e;
       // 401 = 凭证已失效，重试只会再拿 HTML 401，直接终止并向上带 expired 标记
@@ -16525,8 +16577,8 @@ async function robustFetchEnterpriseResource(accessToken, enterpriseId, domain) 
  * 用户信息接口 /console/accounts 补一次（官方 session.account 的数据来源）。
  * 拿不到就返回空串，由调用方按「无法查询」处理，绝不误报 0。
  */
-async function resolveEnterpriseId(uid, accessToken) {
-  const apiHost = PROFILE.apiHost || 'https://www.workbuddy.cn';
+async function resolveEnterpriseId(uid, accessToken, apiHostOverride) {
+  const apiHost = apiHostOverride || WB_API_ENDPOINT;
   try {
     const r = await fetch(`${apiHost}/console/accounts`, {
       method: 'GET',
@@ -16557,11 +16609,11 @@ const retryDelay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 接口/http 偶发失败或返回空 Accounts 时，若直接按 0 计入会让总余额偏低。
 // 重试耗尽仍失败才抛出，由上层按现有错误路径处理。
-async function robustFetchResource(accessToken, body, label) {
+async function robustFetchResource(accessToken, body, label, apiHostOverride) {
   let lastErr = null;
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const r = await fetchResource(accessToken, body, label);
+      const r = await fetchResource(accessToken, body, label, apiHostOverride);
       // 偶发返回空 Accounts（count=0）也会把该组余额算成 0，同样再多试一次（bound 在 3 次内）
       if (r.count === 0 && attempt < 3) {
         log(`[credits] ${label} 返回空结果，第 ${attempt} 次重试`);
@@ -16588,14 +16640,16 @@ async function robustFetchResource(accessToken, body, label) {
  *   否则 → 个人接口 get-user-resource。
  * @param {string} accessToken
  * @param {object} [account] .info 备份中的 account 字段（enterpriseId / type / uid / domain）
+ * @param {object} [auth] .info 备份中的 auth 字段（提供 auth.domain 供按域名选 host）
  */
-async function fetchCredits(accessToken, account) {
+async function fetchCredits(accessToken, account, auth) {
   const info = account && typeof account === 'object' ? account : {};
+  const apiHost = apiHostForAccount(auth || info);
   const enterpriseId = typeof info.enterpriseId === 'string' ? info.enterpriseId.trim() : '';
   const isEnterpriseEdition = typeof info.type === 'string' && ENTERPRISE_EDITIONS.includes(info.type);
   if (enterpriseId || isEnterpriseEdition) {
     const resolvedId = enterpriseId ||
-      (typeof info.uid === 'string' && info.uid ? await resolveEnterpriseId(info.uid, accessToken) : '');
+      (typeof info.uid === 'string' && info.uid ? await resolveEnterpriseId(info.uid, accessToken, apiHost) : '');
     if (!resolvedId) {
       log('[credits] 企业账号缺少 enterpriseId，无法查询企业配额');
       return {
@@ -16605,7 +16659,7 @@ async function fetchCredits(accessToken, account) {
         segments: [], unlimited: false, cycleResetTime: null,
       };
     }
-    const r = await robustFetchEnterpriseResource(accessToken, resolvedId, typeof info.domain === 'string' ? info.domain : undefined);
+    const r = await robustFetchEnterpriseResource(accessToken, resolvedId, typeof info.domain === 'string' ? info.domain : undefined, apiHost);
     return {
       credits: r.unlimited ? null : r.credits,
       count: r.count,
@@ -16621,7 +16675,7 @@ async function fetchCredits(accessToken, account) {
   }
 
   // 个人账号：v2 全量资源 Account 汇总（原逻辑）
-  const result = await robustFetchResource(accessToken, buildCreditResourceBody(), 'all-resources');
+  const result = await robustFetchResource(accessToken, buildCreditResourceBody(), 'all-resources', apiHost);
   const credits = result.credits;
   const totalDosage = Number(result.totalDosage) || 0;
   let segments = sortCreditSegments(result.segments || []);
@@ -16662,7 +16716,7 @@ async function refreshCreditRotationAccounts(currentUid, currentResult) {
       const raw = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(accountBackupFile(uid), 'utf8')));
       const token = wdCompatAuthToken(raw && raw.auth);
       if (!token) throw new Error('账号凭证不可用');
-      const result = await fetchCredits(token, raw.account || {});
+      const result = await fetchCredits(token, raw.account || {}, raw.auth);
       if (!Array.isArray(result.segments) || result.meterError || result.packageError) throw new Error('积分段不可用');
       // 同源补「记好」：这条路径也会在 401 时记 needs_reauth（/api/credit-rotation 的错误分支），
       // 成功却不解除就会留下和积分查询一样的永久标签。恢复失败不能拖垮轮换建议。
@@ -16718,9 +16772,14 @@ async function syncCurrentCreditUsage(uid, accessToken) {
       ? new Date(state.lastSuccessAt)
       : now;
     const startTime = startOfLocalDay(lastSuccessAt);
+    let authDomain = '';
+    try {
+      const backup = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(accountBackupFile(uid), 'utf8')));
+      authDomain = backup && backup.auth && backup.auth.domain || '';
+    } catch (_) {}
     const result = await fetchUsageSinceAnchor({
       accessToken,
-      apiHost: PROFILE.apiHost || 'https://www.workbuddy.cn',
+      apiHost: apiHostForAccount(authDomain),
       startTime,
       endTime: now,
       anchorRequestId: state && state.anchorRequestId,
@@ -16779,18 +16838,19 @@ async function activateAccountForGrowth(account, detail) {
   const parsed = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(file, 'utf8')));
   const token = wdCompatAuthToken(parsed.auth);
   if (!token) throw new Error('备份中无 accessToken');
-  const before = await fetchGrowthTodayActive(token, { apiHost: PROFILE.apiHost });
+  const apiHost = apiHostForAccount(parsed.auth);
+  const before = await fetchGrowthTodayActive(token, { apiHost });
   if (before.is_active) return { ok: true, uid, activated: false, alreadyActive: true, ...before };
   const opts = detail && typeof detail === 'object' ? detail : {};
   const created = await activateGrowthAccount(token, {
-    apiHost: PROFILE.apiHost,
+    apiHost,
     prompt: opts.prompt,
     model: opts.model,
     purpose: 'growth-activate',
   });
   let after = before;
   for (let attempt = 0; attempt < 3; attempt++) {
-    after = await fetchGrowthTodayActive(token, { apiHost: PROFILE.apiHost });
+    after = await fetchGrowthTodayActive(token, { apiHost });
     if (after.is_active || attempt === 2) break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -18649,7 +18709,7 @@ function handleApiRoute(req, res) {
               return { synced: false };
             })
           : Promise.resolve({ synced: false });
-        const [r, usage] = await Promise.all([fetchCredits(tk, j.account), usagePromise]);
+        const [r, usage] = await Promise.all([fetchCredits(tk, j.account, j.auth), usagePromise]);
         const payload = {
           ok: true,
           uid,
@@ -18703,7 +18763,7 @@ function handleApiRoute(req, res) {
         const raw = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(file, 'utf8')));
         const token = wdCompatAuthToken(raw && raw.auth);
         if (!token) return json(res, 400, { ok: false, error: '备份中无 accessToken' });
-        const refreshed = await fetchCredits(token, raw.account || {});
+        const refreshed = await fetchCredits(token, raw.account || {}, raw.auth);
         // 当前账号在这条路径上拿到 401 会记 needs_reauth（见下方 catch），成功就必须对称解除。
         try { recoverAccountHealthAfterReauth(uid, 'credit-rotation-success', { clearFailedCheckin: true }); } catch (_) {}
         let accounts;
@@ -19165,7 +19225,7 @@ function handleApiRoute(req, res) {
         const j = wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(file, 'utf8')));
         const tk = wdCompatAuthToken(j.auth);
         if (!tk) return json(res, 400, { ok: false, error: '备份中无 accessToken' });
-        const today = await fetchGrowthTodayActive(tk, { apiHost: PROFILE.apiHost });
+        const today = await fetchGrowthTodayActive(tk, { apiHost: apiHostForAccount(j.auth) });
         return json(res, 200, { ok: true, uid, ...today });
       } catch (e) {
         log(`[growth] 查询 ${uid} 今日活跃失败: ${e.message}`);
@@ -21363,7 +21423,7 @@ function handleApiRoute(req, res) {
         //   位置刻意放在 `preserveAccountSwitchTheme` 之后、`switchTo` 之前：
         //   前者是普通的 CDP 读写（不 reload），不需要被保护；后者到 reload 结束才是要保护的窗口。
         releaseRendererReload = body.reload ? beginRendererReloadPriority() : null;
-        await prepareLiveAuthBeforeSwitch();
+        await prepareLiveAuthBeforeSwitch(uid);
         const acct = switchTo(DATA_DIR, uid, log);
         // [2026-10-02 吸纳上游 1.2.11] 文案修正：原来说「重启 WorkBuddy」，但实际**只需刷新窗口**
         // （daemon 已经在下面调 reloadWorkBuddyPage 做 CDP 刷新）。说「重启」会让用户多做一个多余动作。

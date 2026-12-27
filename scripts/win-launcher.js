@@ -1874,10 +1874,21 @@ async function nativeStartupMain() {
 
   if (nativeWorkBuddyRunning()) {
     log('WorkBuddy 已运行但没有 CDP，按当前 profile 的唯一真实路径精确重启');
-    // ⭐ 停不掉时**返回 10 而不是抛错** —— 让 Go 外层弹
-    //   「WorkBuddy 已经打开，但没有启用 WorkDaddy 所需的调试端口。请完全退出 WorkBuddy，
-    //    然后点击"重试"。」并给出重试按钮。这比「启动失败（错误码 4）」有用得多。
-    if (!tryStopNativeWorkBuddy('startup-reclaim')) return EXIT_WORKBUDDY_RUNNING;
+    // 2026-12-27：WM_CLOSE 优雅关闭是异步生效的，Go helper 返回 11 只说明
+    // 「当时拿不到 PROCESS_TERMINATE」，并不等于旧实例没退出。先等一小段时间复检，
+    // 只要旧实例已经不在，就直接带调试端口启动，不打扰用户弹窗；
+    // 只有确实停不掉/被中断时才返回 10 让 Go 弹「完全退出后点重试」。
+    if (!tryStopNativeWorkBuddy('startup-reclaim')) {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        await sleep(250);
+        if (!nativeWorkBuddyRunning()) break;
+      }
+      if (nativeWorkBuddyRunning()) {
+        log('[launcher] 旧 WorkBuddy 仍未退出 ⇒ 交由用户手动退出后重试');
+        return EXIT_WORKBUDDY_RUNNING;
+      }
+      log('[launcher] WM_CLOSE 已使旧 WorkBuddy 优雅退出，直接启动带调试端口的新实例');
+    }
     await sleep(1000);
   }
 

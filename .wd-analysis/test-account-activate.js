@@ -94,7 +94,8 @@ function section(title) { console.log('\n--- ' + title + ' ---'); }
     'B2 ⭐ 自动化端口在未激活时抛错（logic.catch / 运行台账能看到失败）');
   ok(daemonSrc.indexOf("appendRunLog('account:activate:'") > 0,
     'B3 端口写运行日志：skipped / success / failed 三态可追溯');
-  ok(daemonSrc.indexOf("fetchGrowthTodayActive(token, { apiHost: PROFILE.apiHost })") > 0
+  ok((daemonSrc.indexOf("fetchGrowthTodayActive(token, { apiHost: PROFILE.apiHost })") > 0
+      || daemonSrc.indexOf('fetchGrowthTodayActive(token, { apiHost })') > 0)
     && daemonSrc.indexOf("if (before.is_active) return { ok: true, uid, activated: false, alreadyActive: true") > 0,
     'B4 ⭐ 当天已活跃零请求（heatmap 先查，跳过时不发任何会话）');
   ok(daemonSrc.indexOf("purpose: 'growth-activate'") > 0,

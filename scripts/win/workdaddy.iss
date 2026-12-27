@@ -622,7 +622,7 @@ begin
   SelectedWorkBuddyPath := Trim(ClientPage.Values[0]);
   Result := UsableClientFile(SelectedWorkBuddyPath);
   if (not Result) and ShowError then
-    MsgBox('请选择要连接的 WorkBuddy .exe 主程序。', mbError, MB_OK);
+    MsgBox('请选择要连接的 WorkBuddy .exe 主程序。' + #13#10 + '例如 WorkBuddy.exe，或版本化目录下的 WorkBuddy-app.exe；如不确定位置，请点击“浏览”定位已安装的客户端。', mbError, MB_OK);
   if Result then
     UpdateClientDetails();
 end;
@@ -640,7 +640,8 @@ begin
     wpSelectDir,
     'WorkBuddy 客户端',
     '确认 WorkDaddy 要连接的客户端',
-    '安装程序会自动识别客户端。企业专享版或其他安装位置可以点击“浏览”修改。'
+    '安装程序会自动识别客户端，直接继续即可；企业专享版或其他安装位置可点击“浏览”修改。' + #13#10 +
+    '安装完成后，从桌面快捷方式打开 WorkDaddy 助手即可自动接入；若 WorkBuddy 已先打开且未带调试端口，WorkDaddy 会提示你完全退出后一键重启接入。'
   );
   ClientPage.Add('客户端主程序：', '可执行文件 (*.exe)|*.exe|所有文件 (*.*)|*.*', '.exe');
 

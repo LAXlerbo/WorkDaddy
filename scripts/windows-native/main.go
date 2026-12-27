@@ -55,6 +55,12 @@ const (
 	mbIconError                    = 0x00000010
 	mbRetryCancel                  = 0x00000005
 	idRetry                        = 4
+	wmClose                        = 0x0010
+	gwOwner                        = 4
+	gracefulCloseWaitMs            = 8000
+	gracefulCloseWindowGraceMs     = 3000
+	gracefulClosePollMs            = 250
+	electronMainWindowClass        = "Chrome_WidgetWin_1"
 )
 
 var (
@@ -80,6 +86,12 @@ var (
 	procMessageBoxW               = user32.NewProc("MessageBoxW")
 	procGetShellWindow            = user32.NewProc("GetShellWindow")
 	procGetWindowThreadProcessID  = user32.NewProc("GetWindowThreadProcessId")
+	procEnumWindows               = user32.NewProc("EnumWindows")
+	procGetClassNameW             = user32.NewProc("GetClassNameW")
+	procGetWindowTextW            = user32.NewProc("GetWindowTextW")
+	procGetWindow                 = user32.NewProc("GetWindow")
+	procIsWindowVisible           = user32.NewProc("IsWindowVisible")
+	procPostMessageW              = user32.NewProc("PostMessageW")
 	procGetFileVersionInfoSizeW   = versionDLL.NewProc("GetFileVersionInfoSizeW")
 	procGetFileVersionInfoW       = versionDLL.NewProc("GetFileVersionInfoW")
 	procVerQueryValueW            = versionDLL.NewProc("VerQueryValueW")
@@ -1069,6 +1081,105 @@ func inspectExactProcess(pid int, expectedPath string, label string) (bool, int,
 	return true, 0, nil
 }
 
+// 按「已验证 PID + Electron 主窗口类名 + 非空标题 + 顶层可见 + 无 owner」精确找主窗口，
+// 绝不按窗口标题猜进程，也不触达托盘宿主或其他客户端。
+func findMainWindowByPID(pid uint32) syscall.Handle {
+	var found syscall.Handle
+	callback := syscall.NewCallback(func(hwnd syscall.Handle, lParam uintptr) uintptr {
+		if found != 0 {
+			return 0
+		}
+		var owner uint32
+		procGetWindowThreadProcessID.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&owner)))
+		if owner != pid {
+			return 1
+		}
+		var className [256]uint16
+		n, _, _ := procGetClassNameW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&className[0])), uintptr(len(className)))
+		if n == 0 || syscall.UTF16ToString(className[:n]) != electronMainWindowClass {
+			return 1
+		}
+		parent, _, _ := procGetWindow.Call(uintptr(hwnd), gwOwner)
+		if parent != 0 {
+			return 1
+		}
+		var title [512]uint16
+		t, _, _ := procGetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&title[0])), uintptr(len(title)))
+		if t == 0 || strings.TrimSpace(syscall.UTF16ToString(title[:t])) == "" {
+			return 1
+		}
+		visible, _, _ := procIsWindowVisible.Call(uintptr(hwnd))
+		if visible == 0 {
+			return 1
+		}
+		found = hwnd
+		return 0
+	})
+	procEnumWindows.Call(callback, 0)
+	return found
+}
+
+func closeMainWindowByPID(pid uint32) bool {
+	hwnd := findMainWindowByPID(pid)
+	if hwnd == 0 {
+		return false
+	}
+	ok, _, _ := procPostMessageW.Call(uintptr(hwnd), wmClose, 0, 0)
+	return ok != 0
+}
+
+// PROCESS_TERMINATE 被拒时的优雅关闭兜底：向已验证路径的进程主窗口发 WM_CLOSE，
+// 再等待整组 WorkBuddy 进程自行退出（Electron 会一并回收 GPU/renderer/crashpad）。
+// 超时或无法投递时仍返回 exitAccessDenied，由上层维持「请手动退出后重试」的 fail-closed 行为。
+func gracefulCloseWorkBuddyProcesses(expectedPath string, matches []processRecord) int {
+	// 客户端刚启动或官方更新后，主窗口可能尚未出现：给 3 秒轮询窗口就绪，
+	// 避免误判为「无法优雅关闭」而立刻退回到让用户手动退出的弹窗。
+	posted := 0
+	windowDeadline := time.Now().Add(time.Duration(gracefulCloseWindowGraceMs) * time.Millisecond)
+	for {
+		posted = 0
+		for _, match := range matches {
+			if !samePath(match.Path, expectedPath) {
+				continue
+			}
+			if closeMainWindowByPID(match.PID) {
+				posted++
+			}
+		}
+		if posted > 0 || !time.Now().Before(windowDeadline) {
+			break
+		}
+		time.Sleep(time.Duration(gracefulClosePollMs) * time.Millisecond)
+	}
+	if posted == 0 {
+		return exitAccessDenied
+	}
+	fmt.Fprintln(os.Stderr, "WM_CLOSE requested for verified WorkBuddy main window")
+	deadline := time.Now().Add(time.Duration(gracefulCloseWaitMs) * time.Millisecond)
+	for time.Now().Before(deadline) {
+		records, err := enumerateProcesses()
+		if err != nil {
+			// 进程树正在回收时 Toolhelp 快照可能瞬时失败；继续轮询，不误判为关闭失败。
+			time.Sleep(time.Duration(gracefulClosePollMs) * time.Millisecond)
+			continue
+		}
+		alive := 0
+		for _, match := range matches {
+			for _, record := range records {
+				if record.PID == match.PID && record.Path != "" && samePath(record.Path, expectedPath) {
+					alive++
+					break
+				}
+			}
+		}
+		if alive == 0 {
+			return 0
+		}
+		time.Sleep(time.Duration(gracefulClosePollMs) * time.Millisecond)
+	}
+	return exitAccessDenied
+}
+
 func terminateExactProcess(pid int, expectedPath string, label string) (bool, int, error) {
 	active, code, inspectErr := inspectExactProcess(pid, expectedPath, label)
 	if inspectErr != nil {
@@ -1194,10 +1305,18 @@ func terminateWorkBuddyTarget(profile string, target workBuddyTarget) int {
 		if !samePath(match.Path, expectedPath) {
 			continue
 		}
-		if _, code, stopErr := terminateExactProcess(int(match.PID), expectedPath, "WorkBuddy"); stopErr != nil {
-			fmt.Fprintln(os.Stderr, stopErr)
-			return code
+		_, code, stopErr := terminateExactProcess(int(match.PID), expectedPath, "WorkBuddy")
+		if stopErr == nil {
+			continue
 		}
+		// 2026-12-27：普通权限拿不到 PROCESS_TERMINATE 时（官方客户端自我保护/权限不对等），
+		// 向已验证 PID 的 Electron 主窗口发 WM_CLOSE，给应用一次优雅退出机会。
+		// 失败仍原样返回 exitAccessDenied，上层维持「请完全退出后点重试」提示。
+		if code == exitAccessDenied && gracefulCloseWorkBuddyProcesses(expectedPath, matches) == 0 {
+			return 0
+		}
+		fmt.Fprintln(os.Stderr, stopErr)
+		return code
 	}
 	return 0
 }
@@ -1557,6 +1676,28 @@ func appendLog(dir string, args ...any) *os.File {
 	return file
 }
 
+// 启动失败按退出码给出可操作、正向的引导；不要求用户提权，也不猜凭据或路径。
+func startupFailureMessage(code int, logPath string) string {
+	var detail string
+	switch code {
+	case 3:
+		detail = "等待 WorkBuddy 调试端口超时。请确认官方更新已完成，完全退出旧实例后从 WorkDaddy 重试。"
+	case exitFailure:
+		detail = "启动器遇到异常。请点击桌面快捷方式重试；若仍失败，请把下列日志提供给维护者。"
+	case exitElevated:
+		detail = "当前为提权安装兼容模式，安装器不会自动启动或结束 WorkBuddy。请手动退出后从普通权限桌面双击快捷方式。"
+	case exitAccessDenied:
+		detail = "无法以当前权限检查或关闭旧 WorkBuddy 实例，已保留原有登录态。请手动完全退出 WorkBuddy（含右下角托盘图标），检查是否勾选了“以管理员身份运行”后重试。"
+	case exitIdentityMismatch:
+		detail = "无法验证旧进程的安装路径或身份，已停止操作以免误关其他客户端。请手动退出旧实例后重试；若仍失败，请重新选择客户端安装路径。"
+	case exitPreserveLifecycle:
+		detail = "无法确认当前组件归属，已保留现有进程。请手动退出当前 WorkBuddy 与 WorkDaddy 后重试。"
+	default:
+		detail = "启动失败。请点击桌面快捷方式重试；若仍失败，请查看日志中的具体原因。"
+	}
+	return fmt.Sprintf("%s\n\n错误码：%d\n详细日志：%s", detail, code, logPath)
+}
+
 func runNodeLauncher(appDir, profile string) int {
 	dir, err := dataDir(profile)
 	if err != nil {
@@ -1598,14 +1739,20 @@ func runNodeLauncher(appDir, profile string) int {
 			}
 		}
 		if code == exitWorkBuddyRunning {
-			choice := messageBox(productName(profile), "WorkBuddy 已经打开，但没有启用 WorkDaddy 所需的调试端口。\n\n请完全退出 WorkBuddy，然后点击“重试”。", mbRetryCancel|mbIconWarning)
+			choice := messageBox(productName(profile),
+				"WorkBuddy 已在运行，但这次是以普通方式打开的，没有带 WorkDaddy 所需的调试端口。\n\n"+
+					"WorkDaddy 不修改官方安装包，也不会改动你的聊天记录。请按两步继续：\n"+
+					"1. 完全退出 WorkBuddy（包括右下角托盘图标；若以管理员身份打开，请用相同方式退出）；\n"+
+					"2. 点击“重试”，WorkDaddy 会自动带调试端口重启 WorkBuddy 并接入面板。\n\n"+
+					"若暂时不想重启，可点“取消”，稍后再打开 "+productName(profile)+" 即可。",
+				mbRetryCancel|mbIconWarning)
 			if choice == idRetry {
 				continue
 			}
 			return 0
 		}
 		if code != 0 {
-			messageBox(productName(profile), fmt.Sprintf("启动失败（错误码 %d）。\n\n详细信息已写入 native-launcher.log。", code), mbOK|mbIconError)
+			messageBox(productName(profile), startupFailureMessage(code, filepath.Join(dir, "native-launcher.log")), mbOK|mbIconError)
 		}
 		return code
 	}
