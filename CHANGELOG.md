@@ -1,7 +1,7 @@
 # 更新日志
 
-本分支（[LAXlerbo/WorkDaddy](https://github.com/LAXlerbo/WorkDaddy)）是上游 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 的个人维护分支。
-本文件按**版本倒序**记录本分支**自有**的全部改动；上游原版历史不在此列。
+本项目（[LAXlerbo/WorkDaddy](https://github.com/LAXlerbo/WorkDaddy)）基于上游 [babygoton/WorkDaddy](https://github.com/babygoton/WorkDaddy) 发展而来，由社区持续维护并发布。
+本文件按**版本倒序**记录本项目的全部改动与历史决策；上游原版历史不在此列。
 
 **读法**
 
@@ -14,8 +14,7 @@
   - **工程与文档** —— 回归套件、探针、索引、构建与版本口径
   - **判定不做** —— 评估过、有明确判据、**故意不做**的项（留档，避免以后重复评估）
 
-> ⚠️ **版本断层**：v1.9.2 – v1.9.7 的条目尚未回填（那几版只打了 tag 未补文档）。
-> 需要时用 `git log v1.9.1..v1.9.7 --oneline` 还原。**跨版本的完整清单以 [`docs/DONE-TODO.md`](docs/DONE-TODO.md) 为准**，本文件只管「某一版改了什么」。
+> **历史说明**：v1.9.2 – v1.9.7 仅打了 tag，未单独补写条目；可用 `git log v1.9.1..v1.9.7 --oneline` 追溯。
 
 ## v2.0.5 —— 2026-12-27
 
@@ -428,7 +427,6 @@
 **主题**：**吸纳上游 1.2.16 + 1.2.18** + **反代网关转为自维护**（源码入库 / CI 出包 / 出站指纹对齐）
 + **发布链路收口为单一版本号**（网关不再单独发 Release，改当主 Release 的资产）。
 
-> 完整台账（含判定不做的理由、待办优先级）见 [`docs/DONE-TODO.md`](docs/DONE-TODO.md)；
 > 反代取证过程见 [`docs/gateway-audit-2026-10.md`](docs/gateway-audit-2026-10.md)。
 
 ### 新增功能
@@ -478,9 +476,9 @@
 - **Go 网关源码入库**：`vendor/wb2api-go/`（182 个 `.go` / 54,799 行）。`bash vendor/wb2api-go/build.sh` 32 秒出包（便携 Go 在 `%APPDATA%\WorkDaddy\golang\go`）。
   ⚠️ 入库时**必须删掉上游的 `.github/` 与 `.gitignore`** —— 前者会被 GitHub 当成本仓 CI 跑起来，后者（`*.md` + `!README.md`）会**静默排除** `internal/prompt/defaultprompt.md` 这类源码必需文件。
 - **网关 CI 出包**：已并入 `.github/workflows/build-win.yml`（见上）。`build-gateway.yml` 只剩 `workflow_dispatch`，只出 artifact。**不再推 `gateway-v*` 标签** —— 那会再造出孤儿 Release。
-- **网关自维护修订号**：`appVersion = "1.13.1-panel-wd<n>"`（当前 **wd8**），每改一次网关行为 +1。上游基线也叫 `1.13.x-panel`，同号就分不清面板上报的是哪个包。
-  ⚠️ 这个值**不是** GitHub tag：tag 是主程序版本（`v1.9.9`）。2026-11-02 之前两者混在一起，才出现 `gateway-v1.13.1-panel-wd4` 这种怪 tag。
-- **新增 `docs/`**：`DONE-TODO.md`（已办 / 待办总清单）+ `gateway-audit-2026-10.md`（反代取证报告）。
+- **网关自维护修订号**：`appVersion = "1.13.1-panel-wd<n>"`，每改一次网关行为 +1（本版为 wd8，当前值以 `scripts/api-gateway.js` 的 `GATEWAY_VERSION` 为准）。上游基线也叫 `1.13.x-panel`，同号就分不清面板上报的是哪个包。
+  ⚠️ 这个值**不是** GitHub tag：tag 对应主程序版本。2026-11-02 之前两者混在一起，才出现 `gateway-v1.13.1-panel-wd4` 这种怪 tag。
+- **新增 `docs/` 专题文档**：`gateway-audit-2026-10.md`（反代取证报告）；同版建立的 `DONE-TODO.md` 历史台账已清理。
 - **回归基线**：83 套件 / 4813 断言全通过（另 `tools/updater-guard.js` 18 PASS）；Go 17 个包全通过。
 - **新增守门 `test-api-gateway.js` [I] 组**（9 条）：`GATEWAY_REPO` 必须指向自家仓库、资产名固定、主源优先/兜底顺序、`GATEWAY_VERSION` 必须等于 `cmd/server/main.go` 的 `appVersion` —— 再有人把源改回上游或版本号脱节，立刻红。
 
@@ -496,7 +494,7 @@
 
 ## v1.9.1 —— 2026-09-29
 
-**本版主题**：**吸纳上游 1.2.8**（本分支迄今最大一版）+ **修掉 5 个用户报告的缺陷** + 新增「中文思考」开关。
+**本版主题**：**吸纳上游 1.2.8** + **修掉 5 个用户报告的缺陷** + 新增「中文思考」开关。
 
 **真增量**（相对 v1.9.0）：工作区改动 **26 文件 / +2715 / −1437**；新增 3 个文件（`test-upstream-128.js`、`test-zh-reasoning.js`、`session-sync.upstream-1.2.8.js` fixture）。上游 1.2.8 本体为 45 文件 / +3485，符号级新增 69 / 删除 4。
 
@@ -1014,7 +1012,7 @@ CI run [`35980452866`](https://github.com/miantanjun/WorkDaddy-/actions/runs/359
 | v1.4.0 | `c52e002` | 融合上游 1.2.3 到自建版 |
 | v1.3.x | — | 归档改为「仅主账号」、`session.open` 侧栏收起修复、定时发送改走 composer store、用量归属修复等（逐条见 `git log`） |
 
-完整功能对照见 [README「与上游的差异」](README.md#与上游的差异)；维护者本机另有一份详细排障手册（`workdaddy-maintain`，不入库）。
+完整功能对照见 [README「功能特性」](README.md#功能特性)。
 
 ---
 
