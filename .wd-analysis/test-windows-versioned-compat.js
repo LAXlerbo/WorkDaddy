@@ -71,7 +71,8 @@ try {
   ok(target.authFile && target.authFile.toLowerCase().endsWith('workbuddy-desktop.info'), 'B1 发现 ~/.workbuddy/auth/workbuddy-desktop.info');
   ok(target.apiHost === 'https://www.codebuddy.cn', 'B2 从 auth.domain 推导 apiHost');
   ok(target.capabilities.accounts === true, 'B3 capabilities.accounts 为 true');
-  ok(target.dataRoot && path.dirname(target.sessionDb).toLowerCase() === target.dataRoot.toLowerCase(), 'B4 dataRoot 与 sessionDb 同根');
+  // Windows 目标的目录分隔符语义：在 macOS 上宿主 path 是 posix，必须用 path.win32.dirname
+  ok(target.dataRoot && path.win32.dirname(target.sessionDb).toLowerCase() === target.dataRoot.toLowerCase(), 'B4 dataRoot 与 sessionDb 同根');
   ok(target.sessionDb && target.sessionDb.toLowerCase().endsWith('workbuddy.db'), 'B5 sessionDb 指向 workbuddy.db');
   // 旧目录兜底：删除新位置，写入旧 CodeBuddyExtension 目录
   fs.unlinkSync(path.join(authDir, 'workbuddy-desktop.info'));
