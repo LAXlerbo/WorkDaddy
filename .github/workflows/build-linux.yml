@@ -16,7 +16,12 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
+
+# 同一 ref 重复触发时排队而非并发构建，避免同名 artifact 冲突与 Release 资产互相覆盖。
+concurrency:
+  group: workdaddy-build-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build-deb:
@@ -26,6 +31,7 @@ jobs:
       version: ${{ steps.version.outputs.value }}
     name: Build DEB (amd64)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -96,12 +102,15 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: linux-deb-${{ steps.version.outputs.value }}
+          retention-days: 7
           path: release/linux/*.deb
           if-no-files-found: error
 
   publish:
     needs: build-deb
     if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
     uses: ./.github/workflows/publish-packages.yml
     with:
       platform: linux

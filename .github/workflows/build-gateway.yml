@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   GOFLAGS: '-mod=mod'
@@ -23,6 +23,7 @@ jobs:
   build:
     name: 编译 wb2api.exe
     runs-on: windows-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: vendor/wb2api-go
@@ -88,7 +89,7 @@ jobs:
           path: |
             vendor/wb2api-go/dist/wb2api.exe
             vendor/wb2api-go/dist/wb2api.exe.sha256
-          retention-days: 30
+          retention-days: 14
 
       # 不发 Release：正式发版由 build-win.yml 把网关资产挂到主 Release。
       # 需要发布时请发主版本标签（v*），不要再产生 gateway-v* Release。

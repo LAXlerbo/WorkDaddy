@@ -19,6 +19,7 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # 仅串行化同一版本的发布，不能让第三个平台挤掉正在等待的任务。
     concurrency:
       group: workdaddy-release-v${{ inputs.version }}
