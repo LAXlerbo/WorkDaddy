@@ -22,9 +22,12 @@ check('国内版与国际版模型配置各自独立', cn.modelsFile !== ai.mode
 const cb = profiles.getProfile('codebuddy-cn');
 check('CodeBuddy CN 会话库指向实际的 ~/.codebuddy/codebuddy.db',
   cb.sessionDb === path.join(cb.dataRoot, 'codebuddy.db') && cb.sessionDb !== cn.sessionDb && cb.sessionDb !== ai.sessionDb);
+// userDataRoot 的平台父目录不同：macOS 在 Library/Application Support，Windows 在 %APPDATA%。
+const expectedUserDataParent = process.platform === 'win32' ? process.env.APPDATA || '' : path.join(os.homedir(), 'Library', 'Application Support');
 check('CodeBuddy CN userDataRoot 指向实际的 CodeBuddy CN 并保留更名目录候选',
-  cb.userDataRoot.endsWith(path.join('Application Support', 'CodeBuddy CN')) &&
-  (cb.legacyUserDataRoots || []).some(r => r.endsWith('WorkBuddy Code CN')));
+  path.basename(cb.userDataRoot) === 'CodeBuddy CN' &&
+  (!expectedUserDataParent || path.dirname(cb.userDataRoot).toLowerCase() === path.dirname(path.join(expectedUserDataParent, 'CodeBuddy CN')).toLowerCase()) &&
+  (cb.legacyUserDataRoots || []).some(r => path.basename(r) === 'WorkBuddy Code CN'));
 
 function setupProfile(id, dataRoot, dataDir) {
   fs.mkdirSync(dataRoot, { recursive: true });

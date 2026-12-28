@@ -70,7 +70,9 @@ async function main() {
   check('未授权时账号 B 不能召回账号 A 的记忆', before.items.length === 1 && /账号 B/.test(before.items[0].text));
 
   const g = inh.grant(dataDir, { targetUid: 'B', sourceUid: 'A', sourceSids: ['a1', 'a2', 'a_del'], ttlMs: 3600000 });
-  check('创建授权并校验文件存在与权限', g.ok && fs.existsSync(inh.file(dataDir)) && (fs.statSync(inh.file(dataDir)).mode & 0o777) === 0o600);
+  // Windows 的 stat().mode 不反映 POSIX 权限，0600 只在 POSIX 校验。
+  const modeOk = process.platform === 'win32' || (fs.statSync(inh.file(dataDir)).mode & 0o777) === 0o600;
+  check('创建授权并校验文件存在与权限', g.ok && fs.existsSync(inh.file(dataDir)) && modeOk);
   check('授权不会留下临时文件', !fs.readdirSync(dataDir).some(f => f.includes('.tmp-')));
   const scope = ck._internal.accountScope('b1', { fresh: true });
   check('授权只把列明且有效的源 SID 加入范围', scope.sids.has('a1') && scope.sids.has('a2') && !scope.sids.has('a_del') && !scope.sids.has('a_auto'));
