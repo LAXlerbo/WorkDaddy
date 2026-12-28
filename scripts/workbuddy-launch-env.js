@@ -123,6 +123,30 @@ function needsWorkBuddyCdpEnv(profileId, binary, cdpPort) {
   return major > 5 || (major === 5 && (minor > 14 || (minor === 14 && patch >= 1)));
 }
 
+/**
+ * 5.14.1+ 的认证文件随启动模式不同而不同（参考 Ghost64847/WorkDaddy）：
+ *   - true  ：Windows 官方版本化主程序 + 5.14.1+ + 带有效 CDP 端口启动 → 客户端进入
+ *             NODE_ENV=development 开发登录位（workbuddy-desktop[-ai]-dev.info）。
+ *   - false ：满足 5.14.1+ 版本化主程序条件，但本次不带 CDP 普通启动 → 普通登录位。
+ *   - null  ：旧版客户端、非版本化路径、customTarget、CodeBuddy 系，或**非 Windows**
+ *             （macOS / Linux 无 dev 登录位，始终使用普通登录位），走动态发现。
+ */
+function workBuddyAuthMode(profile, binary, cdpPort, platform = process.platform) {
+  if (platform !== 'win32' || !profile || profile.customTarget || !SUPPORTED_PROFILE_IDS.includes(profile.id)) return null;
+  const match = /[\\/]versions[\\/](\d+\.\d+\.\d+)(?:\.\d+)?[\\/]([^\\/]+)$/i.exec(String(binary || ''));
+  const exe = profile.id === 'workbuddy-ai' ? 'workbuddyai-app.exe' : 'workbuddy-app.exe';
+  if (!match || match[2].toLowerCase() !== exe) return null;
+  const [major, minor, patch] = match[1].split('.').map(Number);
+  if (major < 5 || (major === 5 && (minor < 14 || (minor === 14 && patch < 1)))) return null;
+  return Number.isInteger(cdpPort) && cdpPort >= 1 && cdpPort <= 65535;
+}
+
+/** 普通模式用原文件名；开发模式在扩展名前插入 -dev（workbuddy-desktop.info → workbuddy-desktop-dev.info）。 */
+function workBuddyAuthName(profile, development) {
+  const base = profile && profile.authFile ? path.basename(profile.authFile) : 'workbuddy-desktop.info';
+  return development && !base.endsWith('-dev.info') ? base.slice(0, -5) + '-dev.info' : base;
+}
+
 function resolveVersionedOfficialMain(profile, binary, io = fs) {
   if (!binary || !SUPPORTED_PROFILE_IDS.includes(profile && profile.id) || profile.customTarget) return '';
   const normalized = path.win32.normalize(String(binary).trim());
@@ -184,11 +208,18 @@ function getWorkBuddyLaunchEnv(profile, dataDir, platform = process.platform, en
     TMP: tempDir,
   };
   // 仅对实际启动的版本化主程序启用，避免重启后配置里的版本字段过期导致误判。
-  if (needsWorkBuddyCdpEnv(profile.id, binary, cdpPort)) overrides.NODE_ENV = 'development';
+  const devMode = workBuddyAuthMode(profile, binary, cdpPort, platform) === true;
+  if (devMode) {
+    overrides.NODE_ENV = 'development';
+    // 5.14.1+ 开发模式读取独立登录文件；显式传入避免继承到普通模式的覆盖值。
+    if (profile.authFile) overrides.CODEBUDDY_AUTH_FILE_PATH = path.join(profile.dataRoot, 'auth', workBuddyAuthName(profile, true));
+  }
   // Windows keys are case-insensitive. Remove aliases before adding canonical
   // names; Node otherwise passes only the first case variant to the child.
   for (const key of Object.keys(childEnv)) {
     if (Object.hasOwn(overrides, key.toUpperCase())) delete childEnv[key];
+    // 普通模式/非 5.14.1 不得继承 dev 终端的 CODEBUDDY_AUTH_FILE_PATH（否则普通客户端会误用 dev 登录位）。
+    if (!devMode && key.toUpperCase() === 'CODEBUDDY_AUTH_FILE_PATH') delete childEnv[key];
   }
   return Object.assign(childEnv, overrides);
 }
@@ -204,6 +235,8 @@ module.exports = {
   windowsProcessNames,
   getWorkBuddyLaunchEnv,
   needsWorkBuddyCdpEnv,
+  workBuddyAuthMode,
+  workBuddyAuthName,
   resolveVersionedOfficialMain,
   readUpdatePolicy,
   readUpdateMute,

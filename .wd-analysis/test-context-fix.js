@@ -38,6 +38,20 @@ function rmrf(dir) {
   // 空目录残留等场景下会静默失败，导致上一组 fixture 的 backup 目录
   // 留到下一组，让 C5「dryRun 不创建备份目录」误红。
   try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* 不存在就算了 */ }
+  // 某些 WorkBuddy 会话把 rmSync 接到「回收站」代理上，回收站不可用时它 fail closed
+  // 却把目录留在原地 ⇒ 上一轮 fixture 会污染下一轮（C5/D 组连锁报红）。
+  // 这里补一条纯文件级兜底，保证「重跑一定能从干净夹具开始」，不做任何递归删除之外的动作。
+  if (!fs.existsSync(dir)) return;
+  try {
+    const walk = (d) => {
+      for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+        const p = path.join(d, entry.name);
+        if (entry.isDirectory()) walk(p); else fs.unlinkSync(p);
+      }
+      fs.rmdirSync(d);
+    };
+    walk(dir);
+  } catch (_) { /* 仍失败就交给后续断言如实报错 */ }
 }
 function mk(file, content) {
   fs.mkdirSync(path.dirname(file), { recursive: true });

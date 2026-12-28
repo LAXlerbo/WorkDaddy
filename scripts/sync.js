@@ -5,15 +5,15 @@
  * 输出: JSON 摘要
  */
 'use strict';
-const { defaultDataDir, backupCurrent } = require('./lib.js');
+const { prepareCliAuth, defaultDataDir, backupCurrent } = require('./lib.js');
 
-try {
+prepareCliAuth().then(() => {
   const info = backupCurrent(defaultDataDir());
   console.log(
     JSON.stringify({ ok: true, uid: info.uid, nickname: info.nickname })
   );
   process.exit(0);
-} catch (e) {
+}).catch((e) => {
   console.error('备份失败: ' + e.message);
   process.exit(1);
-}
+});

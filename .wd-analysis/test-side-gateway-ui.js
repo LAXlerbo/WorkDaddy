@@ -4,8 +4,8 @@
  * ⚠️ 不进 run-regression-all 默认列表（依赖浏览器、慢）。改 side-gateway-ui.js 后手动跑：
  *     node .wd-analysis/test-side-gateway-ui.js
  *
- * 做法：起一个本地 mock 服务（模拟 daemon 的 /api/side-gateway/*）+ 一份与 inject.js 同构的
- * 面板骨架（.wbs-panel > .wbs-tabs + .wbs-body），把插件原样内联进去，用无头 Edge + CDP 断言。
+ * 对齐 2026-11-03 轻量版契约：不再自建「网关」一级标签，状态条嵌在
+ * `.wbs-pane[data-pane="models"] > .wbs-model-card` 最前面（data-wsg-slot，rev=5）。
  * mock 数据是内置 fixture，不依赖网关进程是否在跑。
  */
 const fs = require('fs');
@@ -19,11 +19,10 @@ const LAB = path.join(ROOT, '.wd-tmp', 'wsg-lab-run');
 const PORT = 7911;
 const CDP = 9333;
 
-// ── 内置 fixture（结构照抄真实响应，数值无所谓） ──
 const FIXTURE = {
   status: {
     ok: true,
-    gateways: [{ id: 'unified', installed: true, running: true, ownsProcess: true, pid: 4242, port: 7866, autostart: true, root: 'C:\\lab\\unified', startedAt: Date.now() - 60000 }],
+    gateways: [{ id: 'unified', installed: true, running: true, ownsProcess: true, pid: 4242, port: 7866, autostart: true, root: 'C://lab//unified', startedAt: Date.now() - 60000 }],
     health: {
       status: 'ok',
       providers: {
@@ -34,41 +33,8 @@ const FIXTURE = {
     },
     healthError: null,
   },
-  detail: {
-    ok: true,
-    detail: {
-      providers: {
-        raccoon: {
-          name: '小浣熊 xiaohuanxiong', pool: 50, alive: 41, cooling: 9, dead: 9,
-          accounts: [
-            { uid: 'pu-01a1365c-aa', state: 'alive', pts: 0, inflight: 0, fails: 0, lastErr: '' },
-            { uid: 'pu-01a18e2a-bb', state: 'cooling', pts: 0, inflight: 1, fails: 2, lastErr: '401 authorization_verify_error', coolLeftS: 21600 },
-            { uid: 'pu-01a1999c-cc', state: 'dead', pts: 0, inflight: 0, fails: 5, lastErr: 'dead' },
-          ],
-        },
-        loomy: {
-          name: '讯飞星火 Loomy', pool: 100, alive: 55, cooling: 0, dead: 0, funded: 55, points_total: 797239,
-          accounts: [
-            { uid: 'loomy-10001', state: 'alive', pts: 21493, inflight: 0, fails: 0, lastErr: '' },
-            { uid: 'loomy-10002', state: 'alive', pts: 5000, inflight: 0, fails: 0, lastErr: '' },
-          ],
-        },
-      },
-      conflicts: [],
-    },
-  },
-  models: {
-    ok: true,
-    models: [
-      { id: 'spark-x2.6', provider: 'loomy', context_length: 1000000, max_output_tokens: 131072 },
-      { id: 'GLM-5.3-Flash', provider: 'loomy', context_length: 200000, max_output_tokens: 65536 },
-      { id: 'DeepSeek-V4.1-Flash', provider: 'loomy', context_length: 1000000, max_output_tokens: 384000 },
-      { id: 'sn-deepseek-v4-1-flash-1017', provider: 'raccoon', context_length: 1000000, max_output_tokens: 65536 },
-      { id: 'sn-glm-5-3-flash', provider: 'raccoon', context_length: 200000, max_output_tokens: 65536 },
-    ],
-  },
-  cred: { ok: true, baseUrl: 'http://127.0.0.1:7866/v1', apiKey: 'uni-0123456789abcdef0123456789abcdef01234567', extraKeys: 2, autoRetry: true },
-  log: { ok: true, text: '[chat] raccoon/sn-glm-5-3-flash 1200ms ok\n[chat] loomy/spark-x2.6 900ms ok\n[cool] loomy-10009 1800s insufficient_points', file: 'C:\\lab\\unified\\gateway.log' },
+  action: { ok: true, result: {} },
+  'open-url': { ok: true, result: {} },
 };
 
 const SKELETON = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>panel lab</title>
@@ -81,6 +47,7 @@ body{margin:0;font-family:system-ui;background:#fff}
 .wbs-body{flex:1;overflow:auto;padding:8px 12px}
 .wbs-pane{display:none}
 .wbs-pane.active{display:block}
+.wbs-model-card{display:flex;flex-direction:column;gap:8px}
 </style></head><body>
 <div class="wbs-panel">
   <div class="wbs-tabs">
@@ -99,7 +66,7 @@ body{margin:0;font-family:system-ui;background:#fff}
     <div class="wbs-pane" data-pane="theme"></div>
     <div class="wbs-pane" data-pane="sessions"></div>
     <div class="wbs-pane" data-pane="spaces"></div>
-    <div class="wbs-pane" data-pane="models"></div>
+    <div class="wbs-pane" data-pane="models"><div class="wbs-model-card"></div></div>
     <div class="wbs-pane" data-pane="enhance"></div>
     <div class="wbs-pane" data-pane="automations"></div>
     <div class="wbs-pane" data-pane="pc"></div>
@@ -109,8 +76,6 @@ body{margin:0;font-family:system-ui;background:#fff}
 <script>window.__LAB_ERRORS__=[];window.addEventListener('error',function(e){window.__LAB_ERRORS__.push(String(e.message||e))});
 window.addEventListener('unhandledrejection',function(e){window.__LAB_ERRORS__.push('rejection: '+String(e.reason))});</script>
 <script>
-// 模拟 inject.js 的真实行为：**初始化时**给当时存在的 tab 绑 switchTab，
-// 遍历所有 .wbs-tab / .wbs-pane 按名字 toggle active（后来插入的 tab 因此没有点击监听）。
 function switchTab(name){
   var tabs=document.querySelectorAll('.wbs-tab');
   for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle('active', tabs[i].getAttribute('data-tab')===name);
@@ -125,6 +90,8 @@ window.__LAB_switchTab = switchTab;
 <script>__UI__</script>
 </body></html>`;
 
+const CALLS = { status: 0, action: [], openUrl: [] };
+
 function buildHtml() {
   let ui = fs.readFileSync(UI_PATH, 'utf8');
   ui = ui.replace(/__WBS_API__/g, 'http://127.0.0.1:' + PORT).replace(/__WBS_API_TOKEN__/g, 'lab-token');
@@ -137,21 +104,40 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(buildHtml());
   }
-  const m = /^\/api\/side-gateway\/(\w+)/.exec(u);
-  if (m) {
-    const key = m[1];
+  if (u === '/api/side-gateway/status') {
+    CALLS.status++;
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
-    if (req.method === 'POST') return res.end(JSON.stringify({ ok: true, result: {} }));
-    if (FIXTURE[key]) return res.end(JSON.stringify(FIXTURE[key]));
-    return res.end('{"ok":false,"error":"nope"}');
+    return res.end(JSON.stringify(FIXTURE.status));
+  }
+  if (u === '/api/side-gateway/action') {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    return req.on('end', () => {
+      let action = '';
+      try { action = JSON.parse(body).action || ''; } catch (_) {}
+      CALLS.action.push(action);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify(FIXTURE.action));
+    });
+  }
+  if (u === '/api/open-url') {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    return req.on('end', () => {
+      let url = '';
+      try { url = JSON.parse(body).url || ''; } catch (_) {}
+      CALLS.openUrl.push(url);
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
+      res.end(JSON.stringify(FIXTURE['open-url']));
+    });
   }
   res.writeHead(404, { 'Content-Type': 'application/json' });
   res.end('{"ok":false,"error":"404"}');
 });
 
 const EDGE_CANDIDATES = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C://Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C://Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
 ];
 const PROFILE = path.join(LAB, 'edge-profile');
 
@@ -215,106 +201,56 @@ function ok(cond, name, extra) {
   await cdpSend(ws, 'Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/' });
   await sleep(2600);
 
-  console.log('\n== 注入 ==');
+  console.log('\n== 注入（轻量版：嵌入模型页，不建新标签） ==');
+  const SLOT = '[data-wsg-slot][data-wsg-rev="5"]';
   ok(await evalJs(ws, '!!window.__wsgUi'), '插件执行（window.__wsgUi）');
-  ok(await evalJs(ws, '!!document.querySelector(\'.wbs-tab[data-tab="sideapi"]\')'), '标签按钮已插入');
-  ok(await evalJs(ws, '!!document.querySelector(\'.wbs-pane[data-pane="sideapi"]\')'), 'pane 已插入');
+  ok(await evalJs(ws, '!document.querySelector(\'.wbs-tab[data-tab="sideapi"]\')'), '不新建「网关」一级标签');
   const tabs = await evalJs(ws, 'JSON.stringify(Array.from(document.querySelectorAll(".wbs-tab")).map(b=>b.getAttribute("data-tab")))');
-  ok(/enhance.*automations.*sideapi.*pc/.test(tabs), '位置在 automations 与 pc 之间', tabs);
-  const label = await evalJs(ws, '(document.querySelector(\'.wbs-tab[data-tab="sideapi"]\')||{}).textContent');
-  ok(/网关|Gateway/.test(label || ''), '按钮文案「网关」', label);
+  ok(JSON.parse(tabs).length === 9, '仍为 9 个官方一级标签', tabs);
+  ok(await evalJs(ws, `!!document.querySelector('.wbs-pane[data-pane="models"] .wbs-model-card > ${SLOT}')`), '状态条插入模型卡内');
+  ok(await evalJs(ws, `document.querySelector('.wbs-pane[data-pane="models"] .wbs-model-card').firstChild === document.querySelector('${SLOT}')`), '状态条排在模型卡最前面');
   ok(await evalJs(ws, '!!document.getElementById("wsg-style")') === true, '样式已注入');
 
-  console.log('\n== 切换 ==');
-  await evalJs(ws, 'document.querySelector(\'.wbs-tab[data-tab="sideapi"]\').click()');
-  await sleep(1300);
-  const cr = JSON.parse(await evalJs(ws, `JSON.stringify({
-    mine: document.querySelector('.wbs-tab[data-tab="sideapi"]').classList.contains('active'),
-    pane: document.querySelector('.wbs-pane[data-pane="sideapi"]').classList.contains('active'),
-    other: document.querySelector('.wbs-tab[data-tab="account"]').classList.contains('active')
-  })`));
-  ok(cr.mine && cr.pane, '自己的 tab/pane 变 active');
-  ok(cr.other === false, '官方页失焦');
+  console.log('\n== 状态与数据 ==');
+  const strip = await evalJs(ws, `(document.querySelector('${SLOT} .wsg-strip')||{}).textContent || ""`);
+  ok(/统一网关/.test(strip), '标题「统一网关」', strip);
+  ok(/150/.test(strip) && /96/.test(strip) && /15/.test(strip), '池 150 / 可用 96 / 模型 15', strip);
+  ok(/运行中/.test(strip), '状态「运行中」', strip);
+  ok(await evalJs(ws, `!!document.querySelector('${SLOT} .wsg-dot.on')`), '绿灯亮起');
+  ok(/控制台/.test(strip) && /刷新/.test(strip) && /重启/.test(strip) && /停止/.test(strip), '按钮齐全（控制台/刷新/重启/停止）', strip);
+  ok(CALLS.status >= 1, '启动时拉取了 /api/side-gateway/status', CALLS.status);
 
-  console.log('\n== 账号池视图 ==');
-  const t1 = await evalJs(ws, '(document.querySelector(\'.wbs-pane[data-pane="sideapi"]\')||{}).textContent || ""');
-  ok(/统一网关/.test(t1), '标题');
-  ok(/150/.test(t1) && /96/.test(t1), '池 150 / 可用 96');
-  ok(/小浣熊/.test(t1) && /Loomy/.test(t1), '两个上游分组');
-  ok(/立即探活/.test(t1), '探活按钮');
-  ok(await evalJs(ws, 'document.querySelectorAll(\'.wbs-pane[data-pane="sideapi"] .wsg-stat\').length') === 4, '四个数字卡');
-
-  console.log('\n== 明细展开 ==');
-  await evalJs(ws, 'document.querySelector(\'.wbs-pane[data-pane="sideapi"] [data-wsg-expand="raccoon"]\').click()');
-  await sleep(600);
-  const t2 = await evalJs(ws, 'document.querySelectorAll(\'.wbs-pane[data-pane="sideapi"] .wsg-table tbody tr\').length');
-  ok(t2 >= 3, '明细表出现账号行', t2);
-
-  console.log('\n== 模型视图 ==');
-  await evalJs(ws, 'document.querySelector(\'.wbs-pane[data-pane="sideapi"] [data-wsg-tab="models"]\').click()');
-  await sleep(500);
-  const t3 = await evalJs(ws, '(document.querySelector(\'.wbs-pane[data-pane="sideapi"]\')||{}).textContent || ""');
-  ok(/spark-x2\.6/.test(t3) && /sn-deepseek-v4-1-flash-1017/.test(t3), '模型表有内容');
-  ok(/reasoning|思考/.test(t3), '有 reasoning 提示');
-
-  console.log('\n== 接入视图 ==');
-  await evalJs(ws, 'document.querySelector(\'.wbs-pane[data-pane="sideapi"] [data-wsg-tab="access"]\').click()');
-  await sleep(600);
-  const t4 = await evalJs(ws, '(document.querySelector(\'.wbs-pane[data-pane="sideapi"]\')||{}).textContent || ""');
-  ok(/127\.0\.0\.1:7866\/v1/.test(t4), 'base_url');
-  ok(/models\.json/.test(t4), 'models.json 片段');
-  ok(/••••/.test(t4), 'api_key 默认打码');
-
-  console.log('\n== 日志视图 ==');
-  await evalJs(ws, 'document.querySelector(\'.wbs-pane[data-pane="sideapi"] [data-wsg-tab="log"]\').click()');
-  await sleep(900);
-  const t5 = await evalJs(ws, '(document.querySelector(\'.wbs-pane[data-pane="sideapi"]\')||{}).textContent || ""');
-  ok(t5.length > 40, '日志有内容', t5.length);
-
-  console.log('\n== 与官方 tab 共存 ==');
-  await evalJs(ws, 'document.querySelector(\'.wbs-tab[data-tab="models"]\').click()');
+  console.log('\n== 交互 ==');
+  const statusBefore = CALLS.status;
+  await evalJs(ws, `document.querySelector('${SLOT} [data-wsg="refresh"]').click()`);
   await sleep(400);
-  const bk = JSON.parse(await evalJs(ws, `JSON.stringify({
-    mine: document.querySelector('.wbs-tab[data-tab="sideapi"]').classList.contains('active'),
-    pane: document.querySelector('.wbs-pane[data-pane="sideapi"]').classList.contains('active'),
-    count: document.querySelectorAll('.wbs-tab').length
-  })`));
-  ok(bk.mine === false && bk.pane === false, '点官方 tab 后自己失焦');
-  ok(bk.count === 10, '共 10 个 tab（9 官方 + 1 插件）', bk.count);
+  ok(CALLS.status > statusBefore, '点「刷新」触发状态重拉', { before: statusBefore, after: CALLS.status });
+  await evalJs(ws, `document.querySelector('${SLOT} [data-wsg="console"]').click()`);
+  await sleep(400);
+  ok(CALLS.openUrl.some((u) => u === 'http://127.0.0.1:7866/panel/'), '点「控制台」经 /api/open-url 打开网关页面', CALLS.openUrl);
+  await evalJs(ws, `document.querySelector('${SLOT} [data-wsg="stop"]').click()`);
+  await sleep(400);
+  ok(CALLS.action.indexOf('stop') >= 0, '点「停止」提交 action=stop', CALLS.action);
 
-  console.log('\n== 幂等 / 热更 ==');
+  console.log('\n== 生命周期 ==');
   await evalJs(ws, 'for(var i=0;i<3;i++){try{window.__wsg.mount()}catch(e){}}');
-  await sleep(300);
-  const dp = JSON.parse(await evalJs(ws, `JSON.stringify({
-    tabs: document.querySelectorAll('.wbs-tab[data-tab="sideapi"]').length,
-    panes: document.querySelectorAll('.wbs-pane[data-pane="sideapi"]').length
-  })`));
-  ok(dp.tabs === 1 && dp.panes === 1, '重复 mount 不重复插', dp);
-  // teardown → 再 mount 应能干净重建（模拟 daemon 重新注入）
-  await evalJs(ws, 'window.__wsg.teardown()');
-  await sleep(300);
-  const td = JSON.parse(await evalJs(ws, `JSON.stringify({
-    tabs: document.querySelectorAll('.wbs-tab[data-tab="sideapi"]').length,
-    panes: document.querySelectorAll('.wbs-pane[data-pane="sideapi"]').length,
-    style: !!document.getElementById('wsg-style')
-  })`));
-  ok(td.tabs === 0 && td.panes === 0 && td.style === false, 'teardown 清干净', td);
+  ok(await evalJs(ws, `document.querySelectorAll('${SLOT}').length`) === 1, '重复 mount 不重复插');
+  const td = JSON.parse(await evalJs(ws, `(function(){
+    try { window.__wsg.teardown(); } catch(e) { return JSON.stringify({threw: String(e && e.message || e)}); }
+    return JSON.stringify({
+      slots: document.querySelectorAll('${SLOT}').length,
+      style: !!document.getElementById('wsg-style'),
+      flag: !!window.__wsgUi,
+      attrs: Array.from(document.querySelectorAll('[data-wsg-slot]')).map(x => x.getAttribute('data-wsg-slot') + ':' + x.getAttribute('data-wsg-rev')),
+    });
+  })()`));
+  ok(td.slots === 0 && td.style === false && td.flag === false, 'teardown 清干净', td);
   await evalJs(ws, 'window.__wsg.mount()');
-  await sleep(900);
-  const re = await evalJs(ws, 'document.querySelectorAll(\'.wbs-tab[data-tab="sideapi"]\').length');
-  ok(re === 1, 'teardown 后可重新挂载', re);
+  ok(await evalJs(ws, `document.querySelectorAll('${SLOT}').length`) === 1, 'teardown 后可重新挂载');
 
-  console.log('\n== 异常 ==');
   const errs = await evalJs(ws, 'JSON.stringify(window.__LAB_ERRORS__)');
   ok(errs === '[]', '无 JS 异常', errs);
 
-  ws.close();
-  await sleep(300);
-  server.close();
-  console.log('\n结果：' + pass + ' 通过 / ' + fail + ' 失败');
+  console.log(`\nside-gateway-ui: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
-})().catch((e) => {
-  console.log('FATAL ' + (e && e.message));
-  try { server.close(); } catch (_) {}
-  process.exit(2);
-});
+})();

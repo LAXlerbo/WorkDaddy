@@ -27,6 +27,10 @@ const a = LIB_SRC.indexOf('function syncOfficialAuthFromSource(');
 const b = LIB_SRC.indexOf('function switchTo(', a);
 assert(a >= 0 && b > a, '反向对齐函数切片锚点缺失');
 const FN = LIB_SRC.slice(a, b);
+const hs = LIB_SRC.indexOf('function officialAuthDir(');
+const he = LIB_SRC.indexOf('function setWorkBuddyAuthMode(');
+assert(hs >= 0 && he > hs, 'officialAuthDir / authMirrorPath 系列切片锚点缺失');
+const HELPERS = LIB_SRC.slice(hs, he);
 
 let pass = 0;
 const failures = [];
@@ -55,14 +59,15 @@ function makeLib(opts) {
   const tokenOf = (auth) => (auth && typeof auth.accessToken === 'string' ? auth.accessToken : '');
   const api = new Function(
     'fs', 'path', 'process', 'AUTH_FILE', 'ACTIVE_PROFILE', 'safeAuthFileName', 'IS_MAC',
-    'retireLogoutMarker', 'wdCompatDecryptAuthJson', 'wdCompatAuthToken',
-    FN + '\nreturn { syncOfficialAuthFromSource, authCredentialFacts, authCredentialNewer, officialAuthStorePath };'
+    'retireLogoutMarker', 'wdCompatDecryptAuthJson', 'wdCompatAuthToken', 'plat', 'EXPLICIT_AUTH_FILE',
+    HELPERS + '\n' + FN + '\nreturn { syncOfficialAuthFromSource, authCredentialFacts, authCredentialNewer, officialAuthStorePath };'
   )(
-    fs, path, fakeProcess, opts.authFile || null, opts.profile || { capabilities: { accounts: true }, dataRoot: opts.dataRoot },
+    fs, path, fakeProcess, opts.authFile || null, opts.profile || { capabilities: { accounts: true }, kind: 'workbuddy', dataRoot: opts.dataRoot },
     (name) => !!name && name.length <= 255 && path.basename(name) === name && /\.info$/i.test(name),
     false, // 非 mac：失败即抛错分支，避免 osascript 依赖
     (log, file) => { retired.push(file); log('retire ' + file); return true; },
-    identityDecrypt, tokenOf
+    identityDecrypt, tokenOf,
+    { extensionAuth: path.join(os.tmpdir(), '__unused-extension-auth__') }, false
   );
   return Object.assign(api, { retired, logList: logs, logs: (m) => logs.push(String(m)) });
 }
@@ -157,16 +162,16 @@ try {
   const dirI = path.join(tmp, 'i');
   const libI = makeLib({
     env: { WORKBUDDY_CONFIG_DIR: dirI }, authFile: oldFile, dataRoot,
-    profile: { capabilities: { accounts: true }, dataRoot: path.join(tmp, 'fallback-root') },
+    profile: { capabilities: { accounts: true }, kind: 'workbuddy', dataRoot: path.join(tmp, 'fallback-root') },
   });
-  ok(libI.officialAuthStorePath() === path.join(dirI, 'auth', 'workbuddy-desktop.info'), 'I1 优先用 WORKBUDDY_CONFIG_DIR');
+  ok(libI.officialAuthStorePath() === path.join(tmp, 'fallback-root', 'auth', 'workbuddy-desktop.info'), 'I1 固定用 profile.dataRoot 官方镜像目录（不受外部环境变量串端干扰）');
   const libI2 = makeLib({ env: {}, authFile: oldFile, dataRoot: path.join(tmp, 'fallback-root') });
   ok(libI2.officialAuthStorePath() === path.join(tmp, 'fallback-root', 'auth', 'workbuddy-desktop.info'), 'I2 无环境变量时用 dataRoot');
   ok(DAEMON_SRC.includes('function alignOfficialAuthStore('), 'I3 daemon 定义了对齐包装函数');
   ok(DAEMON_SRC.includes("alignOfficialAuthStore('面板打开')"), 'I4 面板打开时对齐');
   ok(DAEMON_SRC.includes("alignOfficialAuthStore('积分查询前对齐')"), 'I5 积分查询前对齐');
   ok(DAEMON_SRC.includes("alignOfficialAuthStore('daemon 启动')"), 'I6 启动对齐');
-  ok(DAEMON_SRC.includes("fs.watchFile(officialAuthFile"), 'I7 监听官方路径变化');
+  ok(DAEMON_SRC.includes('function refreshOfficialAuthWatch(') && DAEMON_SRC.includes('fs.watchFile(next, { interval: WATCH_INTERVAL }'), 'I7 监听官方路径变化（支持模式切换重设）');
   ok(DAEMON_SRC.includes("try { alignOfficialAuthStore('备份前对齐'); }"), 'I8 备份前对齐');
   for (const f of ['lib.js', 'daemon.js']) {
     const raw = fs.readFileSync(path.join(ROOT, 'scripts', f));

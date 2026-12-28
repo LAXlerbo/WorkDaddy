@@ -229,7 +229,7 @@ ok(/function fillIdleSummary\(summary, info\)/.test(injectSrc) && injectSrc.slic
 const idleMod = fs.readFileSync(path.join(ROOT, 'scripts', 'idle-switchback.js'), 'utf8');
 ok(/collapsed: r\.collapsed === undefined \|\| r\.collapsed === null \? DEFAULTS\.collapsed : !!r\.collapsed/.test(idleMod),
   'C29 配置里持久化 collapsed');
-ok(/const DEFAULTS = \{ enabled: true, minutes: 30, collapsed: true \};/.test(idleMod), 'C30 默认收起（把版面还给账号列表）');
+ok(/const DEFAULTS = \{ enabled: false, minutes: 30, collapsed: true \};/.test(idleMod), 'C30 默认关闭自动切回且默认收起（把版面还给账号列表）');
 ok(/if \(body && body\.collapsed !== undefined\) patch\.collapsed = !!body\.collapsed;/.test(daemonSrc),
   'C31 POST /api/idle-switchback 接受 collapsed');
 

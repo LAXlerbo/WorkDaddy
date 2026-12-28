@@ -19,6 +19,7 @@ const crypto = require('crypto');
 const { getProfile, profileDataDir, sharedDataDir } = require('./profiles.js');
 
 const plat = require('./platform.js');
+const { workBuddyAuthName, workBuddyAuthMode } = require('./workbuddy-launch-env.js');
 
 const IS_WIN = plat.IS_WIN;
 const IS_MAC = plat.IS_MAC;
@@ -310,20 +311,175 @@ function isLegacyDataDir(dataDir) {
   return !!LEGACY_DATA_DIR && samePath(dataDir, LEGACY_DATA_DIR);
 }
 
-// 登录凭据文件：<扩展数据根>/CodeBuddyExtension/Data/Public/auth/workbuddy-desktop.info
-//   macOS: ~/Library/Application Support/...   Windows: %LOCALAPPDATA%\...   Linux: ~/.local/share/...
-// 正常路径已由 profile 给出；此处的兜底仅在 profile 未提供 authFile 时使用。
+// 登录凭据路径模型（对齐 Ghost64847/WorkDaddy，按平台实际行为区分）：
+//   - 旧扩展目录（默认逻辑锚点）：<扩展数据根>/CodeBuddyExtension/Data/Public/auth/<basename>
+//   - 官方 5.13+ 登录副本：        <profile.dataRoot>/auth/<basename>（Windows / macOS / Linux 三平台同构）
+// 读取与切号以 primaryAuthFile() 为真相源（官方 auth 目录存在则优先，否则扩展目录）；
+// clientAuthMode 仅用于 Windows 5.14.1+ 的普通（false）与开发模式（true，-dev.info）登录位隔离。
 const ACTIVE_PROFILE = getProfile();
-const AUTH_FILE = process.env.WBSWITCH_AUTH_FILE !== undefined
+const DEFAULT_AUTH_FILE = process.env.WBSWITCH_AUTH_FILE !== undefined
   ? process.env.WBSWITCH_AUTH_FILE
   : (ACTIVE_PROFILE.authFile === null ? null : (ACTIVE_PROFILE.authFile || path.join(
       plat.extensionAuth,
       'workbuddy-desktop.info'
     )));
 
-const LOGOUT_MARKER = `${AUTH_FILE}.logged-out`;
 const EXPLICIT_AUTH_FILE = process.env.WBSWITCH_AUTH_FILE !== undefined;
-const DYNAMIC_AUTH_DISCOVERY = !EXPLICIT_AUTH_FILE && !!ACTIVE_PROFILE.authFile && !!ACTIVE_PROFILE.capabilities.accounts;
+const DYNAMIC_AUTH_DISCOVERY = ACTIVE_PROFILE.kind !== 'codebuddy' && !EXPLICIT_AUTH_FILE && !!ACTIVE_PROFILE.authFile && !!ACTIVE_PROFILE.capabilities.accounts;
+
+// 5.14.1+ 的开发模式只属于启动的客户端，不能从 daemon 自身的 NODE_ENV 推断。
+const OFFICIAL_AUTH = DYNAMIC_AUTH_DISCOVERY && !ACTIVE_PROFILE.customTarget;
+let AUTH_FILE = DEFAULT_AUTH_FILE;
+let clientAuthMode = null;
+
+/** 官方 5.13+ 认证存储目录：<profile.dataRoot>/auth（固定取本 profile 的 dataRoot，避免环境变量串到兄弟端）。 */
+function officialAuthDir(profile = ACTIVE_PROFILE) {
+  if (!profile || !profile.capabilities || !profile.capabilities.accounts || profile.kind !== 'workbuddy' || !profile.dataRoot) return null;
+  return path.join(path.resolve(profile.dataRoot), 'auth');
+}
+
+/** 官方 5.13+ 同名片镜像路径；显式 WBSWITCH_AUTH_FILE 时不做镜像映射。 */
+function authMirrorPath(file = AUTH_FILE, profile = ACTIVE_PROFILE) {
+  if (EXPLICIT_AUTH_FILE) return null;
+  const name = path.basename(String(file || ''));
+  if (!safeAuthFileName(name) || !profile || profile.kind !== 'workbuddy' || !profile.dataRoot) return null;
+  const mirror = path.join(path.resolve(profile.dataRoot), 'auth', name);
+  if (path.resolve(mirror) === path.resolve(String(file || ''))) return null;
+  return mirror;
+}
+
+/** 只返回**目录已存在**的镜像路径，绝不凭空创建客户端没有的目录。 */
+function authMirrorTargets(file = AUTH_FILE, profile = ACTIVE_PROFILE) {
+  const mirror = authMirrorPath(file, profile);
+  if (!mirror) return [];
+  try {
+    if (!fs.statSync(path.dirname(mirror)).isDirectory()) return [];
+  } catch (_) {
+    return [];
+  }
+  return [mirror];
+}
+
+/** 同一登录态在扩展锚点与已存在的官方镜像目录中的全部副本路径（写文件/退出标记时成对覆盖）。 */
+function authStoragePaths(file = AUTH_FILE) {
+  const paths = [];
+  const add = (candidate) => {
+    if (!candidate) return;
+    const resolved = path.resolve(String(candidate));
+    if (!paths.some((item) => path.resolve(item) === resolved)) paths.push(String(candidate));
+  };
+  if (!file) return paths;
+  add(file);
+  for (const mirror of authMirrorTargets(file)) add(mirror);
+  if (!EXPLICIT_AUTH_FILE && AUTH_FILE) {
+    const expectedMirror = authMirrorPath(AUTH_FILE);
+    if (expectedMirror && path.resolve(file) === path.resolve(expectedMirror)) add(AUTH_FILE);
+  }
+  return paths;
+}
+
+function setWorkBuddyAuthMode(development) {
+  if (!OFFICIAL_AUTH) return;
+  clientAuthMode = development === true ? true : (development === false ? false : null);
+  const name = workBuddyAuthName(ACTIVE_PROFILE, clientAuthMode === true);
+  AUTH_FILE = DEFAULT_AUTH_FILE ? path.join(path.dirname(DEFAULT_AUTH_FILE), name) : null;
+}
+
+function getWorkBuddyAuthMode() {
+  return clientAuthMode;
+}
+
+function clientAuthFiles(development) {
+  if (!OFFICIAL_AUTH || !ACTIVE_PROFILE.dataRoot) return [];
+  const name = workBuddyAuthName(ACTIVE_PROFILE, development);
+  const legacyBase = DEFAULT_AUTH_FILE || path.join(plat.extensionAuth, 'workbuddy-desktop.info');
+  return [path.join(path.resolve(ACTIVE_PROFILE.dataRoot), 'auth', name), path.join(path.dirname(legacyBase), name)];
+}
+
+function activeAuthFileName() {
+  return path.basename(AUTH_FILE || '');
+}
+
+/** 与当前启动模式不符的另一份官方固定登录文件（普通模式下的 -dev.info，或 dev 模式下的普通 .info）。 */
+function isInactiveAuthName(name) {
+  return OFFICIAL_AUTH && !!name &&
+    String(name).toLowerCase() === workBuddyAuthName(ACTIVE_PROFILE, !clientAuthMode).toLowerCase();
+}
+
+function isInactiveAuthAccount(uid) {
+  return clientAuthFiles(!clientAuthMode).some((file) => {
+    if (fs.existsSync(file + '.logged-out')) return false;
+    try {
+      const json = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const acct = json.account || (Array.isArray(json.accounts) && json.accounts[0]);
+      return !!acct && String(acct.uid) === String(uid);
+    } catch (_) { return false; }
+  });
+}
+
+/**
+ * 解析当前官方主登录文件（三平台通用）：
+ *  - 5.14.1 模式已明确时：优先官方 auth 目录下当前模式的文件，不存在但扩展目录有该模式文件则兼容读取；
+ *  - 其他情况：官方 <dataRoot>/auth 目录存在则返回其中的同名文件，否则返回扩展目录锚点。
+ */
+function primaryAuthFile() {
+  if (!AUTH_FILE) return null;
+  const mirror = authMirrorPath(AUTH_FILE);
+  if (mirror) {
+    if (clientAuthMode !== null) {
+      if (['', '.logged-out', '.migrated'].some((suffix) => fs.existsSync(mirror + suffix))) return mirror;
+      return fs.existsSync(AUTH_FILE) || fs.existsSync(AUTH_FILE + '.logged-out') ? AUTH_FILE : mirror;
+    }
+    try {
+      if (fs.statSync(path.dirname(mirror)).isDirectory()) return mirror;
+    } catch (_) {}
+  }
+  return AUTH_FILE;
+}
+
+function isPrimaryAuthLoggedOut() {
+  const primary = primaryAuthFile();
+  return Boolean(primary && fs.existsSync(`${primary}.logged-out`));
+}
+
+// CLI 初始模式：若环境显式给出 dev 登录位路径则按 dev 处理；daemon 启动后由 selectWorkBuddyAuthMode 精确重设。
+if (OFFICIAL_AUTH && process.env.CODEBUDDY_AUTH_FILE_PATH) {
+  const devFiles = clientAuthFiles(true);
+  if (devFiles.some((file) => samePath(file, process.env.CODEBUDDY_AUTH_FILE_PATH))) setWorkBuddyAuthMode(true);
+}
+
+/**
+ * 独立 CLI 命令没有启动器传入的 CDP 端口：优先向同 profile 的 daemon 查询真实启动模式
+ * （developmentAuth 布尔值，不传凭据也不接受远端指定路径），离线时按 CODEBUDDY_AUTH_FILE_PATH 判定。
+ */
+async function prepareCliAuth() {
+  if (!OFFICIAL_AUTH) return;
+  const hasDevState = clientAuthFiles(true).some((file) =>
+    ['', '.logged-out', '.migrated'].some((suffix) => fs.existsSync(file + suffix)));
+  if (!IS_WIN && !hasDevState) return;
+  try {
+    const { parseUiPortState } = require('./ui-port.js');
+    const port = parseUiPortState(fs.readFileSync(path.join(defaultDataDir(), 'ui-port.json'), 'utf8'), ACTIVE_PROFILE.id);
+    if (port) {
+      const response = await fetch('http://127.0.0.1:' + port + '/api/status', {
+        redirect: 'error', signal: AbortSignal.timeout(2000),
+      });
+      const status = response.ok && await response.json();
+      if (status && status.ok && status.profile && status.profile.id === ACTIVE_PROFILE.id &&
+          status.client && typeof status.client.developmentAuth === 'boolean') {
+        return setWorkBuddyAuthMode(status.client.developmentAuth);
+      }
+    }
+  } catch (_) { /* 未启动 daemon 时只使用明确的启动环境 */ }
+  for (const mode of [true, false]) {
+    if (clientAuthFiles(mode).some((file) => samePath(file, process.env.CODEBUDDY_AUTH_FILE_PATH))) {
+      return setWorkBuddyAuthMode(mode);
+    }
+  }
+  if (hasDevState && clientAuthMode !== true) {
+    throw new Error('无法确认当前登录文件，请启动 WorkDaddy 或指定 CODEBUDDY_AUTH_FILE_PATH');
+  }
+}
 
 function authDir(file = AUTH_FILE) {
   return file ? path.dirname(path.resolve(file)) : null;
@@ -457,24 +613,56 @@ function listAuthRecords() {
     const record = parseAuthFile(AUTH_FILE, { strict: false });
     return record ? [record] : [];
   }
-  const dir = authDir();
-  let names;
-  try { names = fs.readdirSync(dir); } catch (_) { return []; }
-  return names
-    .filter(safeAuthFileName)
-    .map((name) => parseAuthFile(path.join(dir, name)))
-    .filter(Boolean);
+  // 5.14.1 模式下只认当前启动模式的主登录文件，绝不把另一种模式（dev/普通）的文件混进来。
+  if (clientAuthMode !== null) {
+    const record = parseAuthFile(primaryAuthFile());
+    return record ? [record] : [];
+  }
+  const dirs = [];
+  const addDir = (dir) => {
+    if (!dir) return;
+    const resolved = path.resolve(dir);
+    if (!dirs.some((item) => path.resolve(item) === resolved)) dirs.push(dir);
+  };
+  addDir(authDir());
+  // WorkBuddy 5.13+ 在 Windows / macOS / Linux 均把当前登录副本保存在 <dataRoot>/auth，
+  // 只扫旧扩展目录会读到过期 token；同时纳入官方镜像目录，扩展目录不存在也不会报错。
+  const mirror = authMirrorPath(AUTH_FILE);
+  if (mirror) addDir(path.dirname(mirror));
+  const files = [];
+  const seen = new Set();
+  for (const dir of dirs) {
+    let names;
+    try { names = fs.readdirSync(dir); } catch (_) { continue; }
+    for (const name of names) {
+      if (!safeAuthFileName(name) || isInactiveAuthName(name)) continue;
+      const file = path.join(dir, name);
+      const resolved = path.resolve(file);
+      if (seen.has(resolved)) continue;
+      seen.add(resolved);
+      files.push(file);
+    }
+  }
+  return files.map((file) => parseAuthFile(file)).filter(Boolean);
 }
 
 function resolveCurrentAuth() {
   if (!DYNAMIC_AUTH_DISCOVERY) return { file: AUTH_FILE, record: parseAuthFile(AUTH_FILE, { strict: false }), ambiguous: false };
+  // 官方客户端用 .logged-out 标记本地主动退出：标记存在时视为未登录，不回退到残留文件或其他存档。
+  if (isPrimaryAuthLoggedOut()) return { file: null, record: null, ambiguous: false, loggedOut: true };
   const records = listAuthRecords();
   if (records.length === 1) return { file: records[0].file, record: records[0], ambiguous: false };
-  // 官方固定文件（workbuddy-desktop.info / workbuddy-desktop-ai.info）是官方实际读取的
-  // 当前登录文件：多份历史备份可能都残留 lastLogin 标记，只有固定文件是可信的「当前」。
-  // 固定文件有效时优先采用，避免被历史标记拖入 ambiguous 而拒绝切换/备份。
-  const canonical = records.find((record) => AUTH_FILE && path.resolve(record.file) === path.resolve(AUTH_FILE));
-  if (canonical) return { file: canonical.file, record: canonical, ambiguous: false };
+  // 官方固定登录位优先于历史存档；5.13+ 的 <dataRoot>/auth 副本优先于扩展目录旧固定文件。
+  const canonicalPaths = [];
+  if (AUTH_FILE) {
+    const mirror = authMirrorPath(AUTH_FILE);
+    if (mirror) canonicalPaths.push(mirror);
+    canonicalPaths.push(AUTH_FILE);
+  }
+  for (const canonicalPath of canonicalPaths) {
+    const canonical = records.find((record) => path.resolve(record.file) === path.resolve(canonicalPath));
+    if (canonical) return { file: canonical.file, record: canonical, ambiguous: false };
+  }
   const marked = records.filter((record) => record.lastLogin);
   if (records.length > 1 && marked.length === 1) return { file: marked[0].file, record: marked[0], ambiguous: false };
   return { file: null, record: null, ambiguous: records.length > 1, records };
@@ -485,15 +673,31 @@ function currentAuthFile() {
 }
 
 function resolveLogoutAuth() {
-  const resolution = resolveCurrentAuth();
-  if (resolution.file || resolution.ambiguous || !DYNAMIC_AUTH_DISCOVERY) return resolution;
-  // 假退出已删掉登录文件，扫码取消后可以再次打开登录页。仅在认证目录
-  // 可读且没有任何 info 文件时使用官方固定路径；未知/损坏文件仍拒绝猜测。
-  try {
-    if (!fs.readdirSync(authDir()).some(safeAuthFileName)) {
-      return { file: AUTH_FILE, record: null, ambiguous: false };
+  if (!DYNAMIC_AUTH_DISCOVERY || !AUTH_FILE) return resolveCurrentAuth();
+  if (clientAuthMode !== null) {
+    const primary = primaryAuthFile();
+    if (fs.existsSync(primary) && !isPrimaryAuthLoggedOut() && !parseAuthFile(primary)) {
+      return { file: null, record: null, ambiguous: true };
     }
-  } catch (_) { /* 不把权限或路径错误当成未登录 */ }
+    return { file: authMirrorPath(AUTH_FILE) || AUTH_FILE, record: null, ambiguous: false };
+  }
+  const primary = primaryAuthFile();
+  if (primary && fs.existsSync(`${primary}.logged-out`)) {
+    return { file: AUTH_FILE, record: null, ambiguous: false };
+  }
+  const mirror = authMirrorPath(AUTH_FILE);
+  if (mirror && parseAuthFile(mirror)) {
+    return { file: AUTH_FILE, record: null, ambiguous: false };
+  }
+  const resolution = resolveCurrentAuth();
+  if (resolution.file || resolution.ambiguous) return resolution;
+  // 仅在所有相关认证目录都可读且没有任何 .info 文件时回落固定路径；未知/损坏文件不猜测。
+  const dirs = [authDir()];
+  if (mirror) dirs.push(path.dirname(mirror));
+  const hasAuthNames = dirs.some((dir) => {
+    try { return fs.readdirSync(dir).some(safeAuthFileName); } catch (_) { return false; }
+  });
+  if (!hasAuthNames) return { file: AUTH_FILE, record: null, ambiguous: false };
   return resolution;
 }
 
@@ -1888,40 +2092,56 @@ function backupPath(dataDir, uid) {
   return path.join(accountsDir(dataDir), `${uid}.info`);
 }
 
-/** WorkBuddy ignores auth files while this marker exists; retire it after a switch. */
+/** WorkBuddy ignores auth files while .logged-out exists; retire markers in every known auth copy. */
 function retireLogoutMarker(log = () => {}, file = AUTH_FILE) {
-  const marker = file ? `${file}.logged-out` : LOGOUT_MARKER;
-  if (!marker || !fs.existsSync(marker)) return false;
-  try {
-    const retired = `${marker}.retired.${process.pid}.${Date.now()}`;
-    fs.renameSync(marker, retired);
+  const targets = authStoragePaths(file);
+  let retiredAny = false;
+  for (const target of targets) {
+    const marker = `${target}.logged-out`;
+    if (!fs.existsSync(marker)) continue;
     try {
-      fs.unlinkSync(retired);
-    } catch (_) {
-      // A leftover retired marker is harmless and keeps the operation recoverable.
+      const retired = `${marker}.retired.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString('hex')}`;
+      fs.renameSync(marker, retired);
+      try { fs.unlinkSync(retired); } catch (_) {}
+      retiredAny = true;
+    } catch (e) {
+      // 只有 macOS 能用 osascript 委托 GUI 会话清理；Windows / Linux 如实报错。
+      if (!IS_MAC) {
+        throw new Error(`清理登录退出标记失败(${e.code || ''}): ${(e.message || e).toString().slice(0, 200)}`);
+      }
+      try {
+        const { execFileSync } = require('child_process');
+        const markerQ = marker.replace(/"/g, '\\"');
+        execFileSync('osascript', ['-e', `do shell script "rm -f \\\"${markerQ}\\\""`], {
+          timeout: 15000,
+          stdio: 'pipe',
+        });
+      } catch (e2) {
+        throw new Error(`清理登录退出标记失败: ${(e2.message || e2).toString().slice(0, 200)}`);
+      }
     }
-    log('[switch] 已清理 WorkBuddy 登录退出标记');
+  }
+  if (retiredAny) log('[switch] 已清理 WorkBuddy 登录退出标记');
+  return retiredAny;
+}
+
+/** 写入 .logged-out 退出标记：5.13+ 官方客户端即使看到残留 .info 也会因标记忽略登录态。 */
+function writeLogoutMarker(file, timestamp = new Date().toISOString()) {
+  if (!file) return false;
+  const marker = `${file}.logged-out`;
+  try {
+    fs.mkdirSync(path.dirname(marker), { recursive: true, mode: 0o700 });
+    const tmp = `${marker}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
+    try {
+      fs.writeFileSync(tmp, timestamp, { encoding: 'utf8', mode: 0o600 });
+      fs.renameSync(tmp, marker);
+      try { fs.chmodSync(marker, 0o600); } catch (_) {}
+    } finally {
+      try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch (_) {}
+    }
     return true;
   } catch (e) {
-    // 只有 macOS 能用 osascript 委托 GUI 会话清理；Windows 目录本就可写，
-    // Linux 无 osascript，两者都如实报错而不是走注定失败的回退。
-    if (!IS_MAC) {
-      throw new Error(`清理登录退出标记失败(${e.code || ''}): ${(e.message || e).toString().slice(0, 200)}`);
-    }
-    // WorkBuddy may launch the daemon in a sandbox that cannot unlink auth files.
-    try {
-      const { execFileSync } = require('child_process');
-      const markerQ = marker.replace(/"/g, '\\"');
-      execFileSync('osascript', ['-e', `do shell script "rm -f \\\"${markerQ}\\\""`], {
-        timeout: 15000,
-        stdio: 'pipe',
-      });
-      if (fs.existsSync(LOGOUT_MARKER)) throw new Error('标记仍然存在');
-      log('[switch] 已通过系统授权清理 WorkBuddy 登录退出标记');
-      return true;
-    } catch (e2) {
-      throw new Error(`清理登录退出标记失败: ${(e2.message || e2).toString().slice(0, 200)}`);
-    }
+    throw new Error(`写入登录退出标记失败(${e.code || ''}): ${(e.message || e).toString().slice(0, 200)}`);
   }
 }
 
@@ -2029,12 +2249,13 @@ function backupAuthFile(dataDir, file, log = () => {}) {
   const dest = backupPath(dataDir, info.uid);
   const tmp = dest + '.tmp';
   // [wd-compat] 密文信封原样落盘；需要查询/刷新时才在内存中解密。
-  // 这样不会在 WorkDaddy 目录制造明文 token 副本，也能保留旧版明文 auth 文件。
+  // 保留本分支 copyFileSync 原字节拷贝契约（不解密落盘）；5.14.1 下用 preserveBinding 防绑定漂移。
   fs.copyFileSync(file, tmp);
   fs.chmodSync(tmp, 0o600);
   fs.renameSync(tmp, dest);
   fs.chmodSync(dest, 0o600);
-  updateMeta(dataDir, info, { preserveBinding: true });
+  // 5.14.1 模式下允许 meta 绑定跟随当前启动模式文件更新；普通动态扫描不漂移绑定。
+  updateMeta(dataDir, info, { preserveBinding: clientAuthMode === null });
   log(`[sync] 已备份账号 ${info.nickname || info.uid} (${info.uid}) -> ${dest}`);
   return info;
 }
@@ -2074,11 +2295,17 @@ function resolveAuthTarget(dataDir, uid, authJson) {
     return [candidate && candidate.authIssuer, candidate && candidate.authDomain]
       .some((origin) => origin && expected.has(origin));
   };
-  // 官方固定登录位（workbuddy-desktop.info / workbuddy-desktop-ai.info）是官方实际
-  // 读取的当前登录文件。它存在时，所有显式切换一律写这里——个性化历史存档（带时间戳
-  // 的 info）只是官方多账号机制的存档，写了官方也不读。切换后 updateMeta 会同步修正
-  // 「账号 -> 登录文件」绑定，历史上被备份扫描漂移到旧文件的记录在此自愈。
+  // 5.14.1 模式明确时只写当前模式的官方登录文件；绝不写到另一模式的登录位。
+  if (clientAuthMode !== null) return authMirrorPath(AUTH_FILE) || primaryAuthFile() || AUTH_FILE;
+  if (isInactiveAuthName(record.authFileName)) return primaryAuthFile() || AUTH_FILE;
+  // 官方 5.13+ <dataRoot>/auth 目录存在时，主目标直接写官方客户端实际读取的主文件，
+  // 避免为全新安装用户重建已废弃的 CodeBuddyExtension 旧目录（副本同步由 switchTo 负责）。
+  const primary = primaryAuthFile();
+  const mirror = authMirrorPath(AUTH_FILE);
+  if (primary && mirror && path.resolve(path.dirname(primary)) === path.resolve(path.dirname(mirror))) return primary;
+  // 官方固定登录位（workbuddy-desktop.info / workbuddy-desktop-ai.info）存在时一律写这里。
   if (AUTH_FILE && parseAuthFile(AUTH_FILE)) return AUTH_FILE;
+  if (mirror && parseAuthFile(mirror)) return mirror;
   const targetName = safeAuthFileName(record.authFileName) ? record.authFileName : '';
   if (targetName) {
     const target = path.join(authDir(), targetName);
@@ -2210,20 +2437,25 @@ function deleteAuthFilesForUid(uid, log = () => {}) {
     }
     return { removed: 0 };
   }
-  const dir = authDir();
-  let names;
-  try { names = fs.readdirSync(dir); } catch (_) { return { removed: 0 }; }
   let removed = 0;
-  for (const name of names) {
-    if (!safeAuthFileName(name)) continue;
-    const file = path.join(dir, name);
-    const record = parseAuthFile(file);
-    if (record && record.uid === uid && fs.existsSync(file)) {
-      try {
-        fs.unlinkSync(file);
-        removed += 1;
-      } catch (e) {
-        log(`[delete] 删除认证存档 ${name} 失败: ${e.message}`);
+  const dirs = [];
+  for (const d of [authDir(), ...authMirrorTargets(AUTH_FILE).map((m) => path.dirname(m))]) {
+    if (d && !dirs.some((x) => path.resolve(x) === path.resolve(d))) dirs.push(d);
+  }
+  for (const dir of dirs) {
+    let names;
+    try { names = fs.readdirSync(dir); } catch (_) { continue; }
+    for (const name of names) {
+      if (!safeAuthFileName(name) || isInactiveAuthName(name)) continue;
+      const file = path.join(dir, name);
+      const record = parseAuthFile(file);
+      if (record && record.uid === uid && fs.existsSync(file)) {
+        try {
+          fs.unlinkSync(file);
+          removed += 1;
+        } catch (e) {
+          log(`[delete] 删除认证存档 ${name} 失败: ${e.message}`);
+        }
       }
     }
   }
@@ -2241,6 +2473,9 @@ function deleteAccount(dataDir, uid, log = () => {}) {
     if (record && record.uid === uid) {
       throw new Error('不能删除当前登录的账号（请先退出登录或切换到其他账号）');
     }
+  }
+  if (isInactiveAuthAccount(uid)) {
+    throw new Error('该账号正在另一启动模式的客户端中使用，拒绝删除');
   }
   migrateLegacyDataDir(dataDir);
   // 关键：先清掉 auth 目录里该 uid 的全部登录文件（固定文件 + 历史存档），
@@ -2272,72 +2507,15 @@ function deleteAccount(dataDir, uid, log = () => {}) {
   return { deleted: deletedFile, uid, authFilesRemoved: authResult.removed };
 }
 
-/** 切换登录账号：把备份文件复制回登录信息文件（先校验 uid 匹配） */
-/**
- * 官方 WorkBuddy 5.13+ 把认证存储从 CodeBuddyExtension 旧目录迁移到
- * <WORKBUDDY_CONFIG_DIR>/auth/<authId>.info（迁移完成会留 .migrated 标记）。
- * 官方 daemon 只读新路径：插件若只写旧路径，面板会显示新账号，但官方客户端
- * 仍按旧账号运行——重启也没用。这里在切号成功后把**同一份原始字节**镜像过去：
- * 绝不解密落盘（保留上游 5.6 加密信封），未迁移的客户端也不凭空造文件。
- */
-function mirrorOfficialAuthStore(target, raw, log = () => {}) {
-  if (!ACTIVE_PROFILE.capabilities.accounts || !AUTH_FILE) return null;
-  const authName = path.basename(AUTH_FILE);
-  if (!safeAuthFileName(authName)) return null;
-  const configDir = String(process.env.WORKBUDDY_CONFIG_DIR || '').trim()
-    || (ACTIVE_PROFILE.dataRoot ? path.resolve(ACTIVE_PROFILE.dataRoot) : '');
-  if (!configDir) return null;
-  const officialDir = path.join(path.resolve(configDir), 'auth');
-  const official = path.join(officialDir, authName);
-  if (path.resolve(official) === path.resolve(target)) return null;
-  // 官方已迁移的判据：新路径已有文件或迁移标记；两者都无则不写。
-  let migrated = false;
-  try {
-    migrated = fs.existsSync(official) || fs.existsSync(official + '.migrated');
-  } catch (_) {}
-  if (!migrated) return null;
-  try {
-    fs.mkdirSync(officialDir, { recursive: true, mode: 0o700 });
-    const tmp = official + '.wbswitch.tmp';
-    fs.writeFileSync(tmp, raw, { mode: 0o600 });
-    fs.renameSync(tmp, official);
-    fs.chmodSync(official, 0o600);
-    retireLogoutMarker(log, official);
-    log('[switch] 已同步官方认证存储 ' + path.basename(officialDir) + '/' + authName);
-    return official;
-  } catch (e) {
-    // 沙箱 EPERM 与 target 写入同策略：macOS 委托 GUI 会话，其余平台如实报错。
-    if (!IS_MAC) throw new Error('同步官方认证文件失败(' + (e.code || '') + '): ' + String(e.message || e).slice(0, 200));
-    try {
-      const { execFileSync } = require('child_process');
-      const bridge = path.join(path.dirname(target), '.official-auth-bridge.tmp');
-      const officialQ = official.replace(/"/g, '\\"');
-      const tmpQ = (official + '.wbswitch.tmp').replace(/"/g, '\\"');
-      const bridgeQ = bridge.replace(/"/g, '\\"');
-      fs.writeFileSync(bridge, raw, { mode: 0o600 });
-      execFileSync('osascript', ['-e', 'do shell script "cp \\"' + bridgeQ + '\\" \\"' + tmpQ +
-        '\\" && mv \\"' + tmpQ + '\\" \\"' + officialQ +
-        '\\" && chmod 600 \\"' + officialQ + '\\" && rm -f \\"' + bridgeQ + '\\" && echo OK"'], {
-        timeout: 15000, stdio: 'pipe',
-      });
-      retireLogoutMarker(log, official);
-      log('[switch] 已通过系统授权同步官方认证存储');
-      return official;
-    } catch (e2) {
-      throw new Error('同步官方认证文件失败: ' + String(e2.message || e2).slice(0, 200));
-    }
-  }
-}
-
 /**
  * 官方 5.13.1+ 将认证真相源迁到 <WORKBUDDY_CONFIG_DIR>/auth/<basename>，官方 daemon
- * 会持续刷新该文件的 token（refresh token 轮换）；插件仍以 CodeBuddyExtension 旧路径
- * 为内部真相源，且 mirrorOfficialAuthStore 只在切号时单向写官方路径、从不反向。
- * 官方刷新后旧路径与 accounts/<uid>.info 备份的 token 过期 → 查积分 401 → 面板误报
- * 「登录身份过期」，而官方客户端读新路径一切正常。
+ * 会持续刷新该文件的 token（refresh token 轮换）。未迁移客户端仍以 CodeBuddyExtension
+ * 旧路径为内部真相源，官方刷新后旧路径与 accounts/<uid>.info 备份的 token 过期 →
+ * 查积分 401 → 面板误报「登录身份过期」，而官方客户端读新路径一切正常。
  *
- * 本函数把官方新路径的**原始字节**回写到插件侧文件（旧路径 + 备份），补齐反向同步；
- * 刻意保留旧路径为内部真相源，不动备份发现 / meta 绑定 / 切号那一大套。
+ * 本函数把官方新路径的**原始字节**回写到仍需同步的插件侧文件（旧路径 + 备份），
+ * 补齐反向同步；已迁移客户端的真相源就是官方新路径，同名路径自动跳过
+ * （same-path），备份对齐仍由 daemon 的 targets 列表负责。
  *
  * 守卫：
  *   - 仅当已迁移（官方文件存在或带 .migrated 标记）才动作；
@@ -2353,7 +2531,7 @@ function syncOfficialAuthFromSource(target, official, opts = {}, log = () => {})
   opts = opts || {};
   if (!target || !official) { result.reason = 'no-path'; return result; }
   if (path.resolve(target) === path.resolve(official)) { result.reason = 'same-path'; return result; }
-  // 迁移判据与 mirrorOfficialAuthStore 对称：官方文件存在或有 .migrated 标记。
+  // 迁移判据与 authMirrorPath / syncAuthMirrorCopies 对称：官方文件存在或有 .migrated 标记。
   let migrated = false;
   try { migrated = fs.existsSync(official) || fs.existsSync(official + '.migrated'); } catch (_) {}
   if (!migrated) { result.reason = 'not-migrated'; return result; }
@@ -2390,7 +2568,8 @@ function syncOfficialAuthFromSource(target, official, opts = {}, log = () => {})
   // 原子写入；不解密落盘，保留原始信封字节。
   try {
     fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
-    const tmp = official + '.wdalign.tmp';
+    // 临时文件必须与 target 同目录，避免官方目录与插件目录跨盘时 rename EXDEV。
+    const tmp = target + '.wdalign.tmp';
     fs.writeFileSync(tmp, officialRaw, { mode: 0o600 });
     fs.renameSync(tmp, target);
     fs.chmodSync(target, 0o600);
@@ -2405,7 +2584,7 @@ function syncOfficialAuthFromSource(target, official, opts = {}, log = () => {})
       const { execFileSync } = require('child_process');
       const bridge = path.join(path.dirname(target), '.official-auth-align.tmp');
       const officialQ = official.replace(/"/g, '\\"');
-      const tmpQ = (official + '.wdalign.tmp').replace(/"/g, '\\"');
+      const tmpQ = (target + '.wdalign.tmp').replace(/"/g, '\\"');
       const targetQ = target.replace(/"/g, '\\"');
       const bridgeQ = bridge.replace(/"/g, '\\"');
       fs.writeFileSync(bridge, officialRaw, { mode: 0o600 });
@@ -2454,19 +2633,80 @@ function authCredentialNewer(a, b) {
   return false;
 }
 
-/** 计算官方认证存储路径：<WORKBUDDY_CONFIG_DIR 或 dataRoot>/auth/<basename>。 */
+/** 计算官方认证存储路径：<WORKBUDDY_CONFIG_DIR 或 dataRoot>/auth/<basename>；与真相源同路径时返回 null。 */
 function officialAuthStorePath() {
   if (!ACTIVE_PROFILE.capabilities.accounts || !AUTH_FILE) return null;
-  const authName = path.basename(AUTH_FILE);
-  if (!safeAuthFileName(authName)) return null;
-  const configDir = String(process.env.WORKBUDDY_CONFIG_DIR || '').trim()
-    || (ACTIVE_PROFILE.dataRoot ? path.resolve(ACTIVE_PROFILE.dataRoot) : '');
-  if (!configDir) return null;
-  const official = path.join(path.resolve(configDir), 'auth', authName);
-  if (path.resolve(official) === path.resolve(AUTH_FILE)) return null;
-  return official;
+  return authMirrorPath(AUTH_FILE);
+}
+/** 把已写入的主登录文件同步到其它**目录已存在**的登录副本（绝不新建客户端没有的目录）。 */
+/**
+ * 客户端完全退出后、重新拉起前重放登录凭据（重启前登录态保护，适配本分支取舍）：
+ * - 读取 accounts/<uid>.info 原始字节校验 uid 后原子落盘，不解密凭据；
+ * - developmentMode=true 写 5.14.1 的 -dev.info，false/其余写普通登录文件，绝不跨模式污染；
+ * - 只同步**父目录已存在**的同模式副本，绝不重建新安装用户没有的旧扩展目录；
+ * - 只清理本次写入文件的 .logged-out 标记，不改 meta.json 绑定（避免双写 updateMeta 覆盖 authFileName）。
+ */
+function writeRelaunchAuthFromBackup(dataDir, uid, developmentMode, log = () => {}) {
+  if (!ACTIVE_PROFILE.capabilities.accounts) throw new Error(`${ACTIVE_PROFILE.name} 暂不支持账号切换`);
+  if (!uid || !/^[\w-]+$/.test(String(uid))) throw new Error('重放登录文件缺少有效 uid');
+  const src = backupPath(dataDir, uid);
+  if (!fs.existsSync(src)) throw new Error(`未找到账号 ${uid} 的备份文件`);
+  const raw = fs.readFileSync(src);
+  const json = wdCompatDecryptAuthJson(JSON.parse(raw.toString('utf8')));
+  const acct = json && (json.account || (Array.isArray(json.accounts) && json.accounts[0]));
+  if (!acct || String(acct.uid) !== String(uid)) throw new Error('重放备份校验失败：uid 不匹配，已中止');
+
+  let targets = [];
+  const pair = clientAuthFiles(developmentMode === true);
+  if (pair.length === 2) {
+    const [officialFile, legacyFile] = pair;
+    const officialDir = path.dirname(officialFile);
+    const legacyDir = path.dirname(legacyFile);
+    const useOfficial = fs.existsSync(officialDir) || !fs.existsSync(legacyDir);
+    const primary = useOfficial ? officialFile : legacyFile;
+    const secondary = useOfficial ? legacyFile : officialFile;
+    targets = [primary];
+    if (path.resolve(path.dirname(secondary)) !== path.resolve(path.dirname(primary)) && fs.existsSync(path.dirname(secondary))) {
+      targets.push(secondary);
+    }
+  } else {
+    const fallback = primaryAuthFile() || AUTH_FILE || DEFAULT_AUTH_FILE;
+    if (!fallback) throw new Error('无法确认重放登录文件目标路径');
+    targets = [fallback];
+  }
+
+  for (const target of targets) {
+    fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+    const tmp = target + '.wdrelaunch.tmp';
+    fs.writeFileSync(tmp, raw, { mode: 0o600 });
+    fs.renameSync(tmp, target);
+    fs.chmodSync(target, 0o600);
+    const marker = target + '.logged-out';
+    if (fs.existsSync(marker)) {
+      const retired = `${marker}.retired.${process.pid}.${Date.now()}`;
+      try { fs.renameSync(marker, retired); fs.unlinkSync(retired); } catch (_) {}
+    }
+  }
+  log(`[switch] 退出后已重写登录文件为 ${String(acct.nickname || uid)} (${uid}) -> ${targets.join(', ')}`);
+  return targets;
 }
 
+/** 把已写入的主登录文件同步到其它**目录已存在**的登录副本（绝不新建客户端没有的目录）。 */
+function syncAuthMirrorCopies(target, raw, log = () => {}) {
+  const authMirrors = authStoragePaths(target).filter((candidate) => !samePath(candidate, target));
+  for (const mirrorPath of authMirrors) {
+    try {
+      if (!fs.existsSync(path.dirname(mirrorPath))) continue;
+      const mirrorTmp = mirrorPath + '.wbswitch.tmp';
+      fs.writeFileSync(mirrorTmp, raw, { mode: 0o600 });
+      fs.renameSync(mirrorTmp, mirrorPath);
+      fs.chmodSync(mirrorPath, 0o600);
+    } catch (e) {
+      log(`[switch] 同步登录副本失败(${e.code || ''}): ${mirrorPath}`);
+    }
+  }
+  return authMirrors;
+}
 function switchTo(dataDir, uid, log = () => {}) {
   if (!ACTIVE_PROFILE.capabilities.accounts) throw new Error(`${ACTIVE_PROFILE.name} 暂不支持账号切换`);
   migrateLegacyDataDir(dataDir, log);
@@ -2487,6 +2727,8 @@ function switchTo(dataDir, uid, log = () => {}) {
   if (!target) throw new Error('未找到该账号已记录的登录文件名，拒绝猜测写入目标');
   const tmp = target + '.wbswitch.tmp';
   try {
+    // 兼容显式 WBSWITCH_AUTH_FILE 或目录被清理的场景：目标目录缺失时自动重建而非 ENOENT。
+    fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
     fs.writeFileSync(tmp, raw, { mode: 0o600 });
     fs.renameSync(tmp, target);
     fs.chmodSync(target, 0o600);
@@ -2520,7 +2762,16 @@ function switchTo(dataDir, uid, log = () => {}) {
   }
   // Legacy call shape retained for source-compatible launchers: retireLogoutMarker(log);
   retireLogoutMarker(log, target);
-  const officialAuthFile = mirrorOfficialAuthStore(target, raw, log);
+  // 触发文件监听（部分 Windows 文件系统 rename 只上报临时文件名）。
+  try {
+    const now = new Date();
+    fs.utimesSync(target, now, new Date(now.getTime() + 1000));
+  } catch (_) { /* touch 失败不影响写入结果 */ }
+  const authMirrors = syncAuthMirrorCopies(target, raw, log);
+  const officialDir = officialAuthDir();
+  const officialAuthFile = officialDir
+    ? ([target, ...authMirrors].find((p) => path.resolve(path.dirname(p)) === path.resolve(officialDir)) || null)
+    : null;
   updateMeta(dataDir, {
     uid: acct.uid,
     nickname: wdCompatText(acct.nickname),
@@ -2532,7 +2783,7 @@ function switchTo(dataDir, uid, log = () => {}) {
   });
   const switchName = wdCompatText(acct.nickname) || uid;
   log(`[switch] 已切换登录账号为 ${switchName} (${uid})`);
-  return { uid: acct.uid, nickname: wdCompatText(acct.nickname), uin: typeof acct.uin === 'string' || typeof acct.uin === 'number' ? acct.uin : '', authFile: target, officialAuthFile };
+  return { uid: acct.uid, nickname: wdCompatText(acct.nickname), uin: typeof acct.uin === 'string' || typeof acct.uin === 'number' ? acct.uin : '', authFile: target, officialAuthFile, authMirrors };
 }
 
 module.exports = {
@@ -2555,8 +2806,24 @@ module.exports = {
   buildModelsFileDoc,
   normalizeModelsFileFormat,
   writeModelBackup,
-  AUTH_FILE,
+  get AUTH_FILE() { return AUTH_FILE; },
+  DEFAULT_AUTH_FILE,
   authDir,
+  authMirrorPath,
+  authMirrorTargets,
+  authStoragePaths,
+  syncAuthMirrorCopies,
+  writeRelaunchAuthFromBackup,
+  primaryAuthFile,
+  isPrimaryAuthLoggedOut,
+  officialAuthDir,
+  setWorkBuddyAuthMode,
+  getWorkBuddyAuthMode,
+  clientAuthFiles,
+  activeAuthFileName,
+  isInactiveAuthName,
+  isInactiveAuthAccount,
+  prepareCliAuth,
   safeAuthFileName,
   normalizeAuthDomain,
   tokenIssuerOrigin,
@@ -2592,6 +2859,7 @@ module.exports = {
   backupPath,
   backupAuthFile,
   retireLogoutMarker,
+  writeLogoutMarker,
   ensureDirs,
   readAuthFile,
   updateMeta,

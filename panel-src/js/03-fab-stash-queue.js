@@ -1095,14 +1095,24 @@
         if (!el || !enabled) return;
         var en = /^en/i.test(document.documentElement.lang || '');
         var sp = lastCost && lastCost.speed;
+        // 半升级守卫：旧版 daemon 的 /api/session-cost 没有 speed 字段，不能静默显示 —。
+        var backendOutdated = !!lastCost && !sp;
         var wall = mode === 'e2e', count = mode === 'avg' ? 30 : 5;
         var sample = sp && (wall ? sp.e2e : count === 5 ? sp.recent : sp);
         var rate = sample && typeof sample.overallTokPerSec === 'number' ? sample.overallTokPerSec : sample && sample.tokPerSec;
         var valid = typeof rate === 'number' && isFinite(rate);
         var st = currentStream(), live = !!(st && st.streaming);
         var hit = sample && sample.replyHitRate;
-        var cache = typeof hit === 'number' && hit >= 0 && hit <= 1
-          ? (hit > 0 && hit < 1 ? (Math.floor(hit * 1000) / 10) : hit * 100) + '%' : '—';
+        var allHit = sample && sample.hitRate;
+        var hitValid = typeof hit === 'number' && isFinite(hit) && hit >= 0 && hit <= 1;
+        var allHitValid = typeof allHit === 'number' && isFinite(allHit) && allHit >= 0 && allHit <= 1;
+        var pct = function (v) { return (v > 0 && v < 1 ? (Math.floor(v * 1000) / 10) : v * 100) + '%'; };
+        // 口径不变：主读数仍是「仅正文回复轮」命中率；工具轮密集的窗口没有正文轮样本时，
+        // 不冒充正文轮数据，而是把同源的「全部调用」命中率显式标注后给出，避免一律显示 — 被当成坏掉。
+        var cache = !sample ? '—'
+          : hitValid ? pct(hit)
+          : allHitValid ? pct(allHit) + (en ? ' (incl. tools)' : '（含工具轮）')
+          : (en ? 'No samples' : '无正文轮样本');
         var tag = wall ? '120s' : (en ? 'Last ' : '近') + count;
         // 结算后的真实数据：悬停随时可查，生成结束后主位展示；生成期间不冒充实时 tok/s。
         var tip = wall
@@ -1124,8 +1134,15 @@
         if (sp && sp.model) tip += ' ' + sp.model + (en ? '.' : '。');
         tip += en ? ' Cache: reply calls (message) only, reported reads / input in this window; tool-call rounds are excluded. Click to switch.'
           : ' 缓存：仅统计正文回复轮已上报的命中 token ÷ 输入 token，不含工具调用轮。点击切换统计范围。';
-        if (sample && sample.hitRate !== null && sample.hitRate !== undefined && hit !== sample.hitRate) {
-          tip += (en ? ' All-call cache (incl. tools): ' : ' 含工具调用的全部调用缓存：') + (sample.hitRate * 100).toFixed(1) + '%.';
+        if (hitValid && allHitValid && hit !== allHit) {
+          tip += (en ? ' All-call cache (incl. tools): ' : ' 含工具调用的全部调用缓存：') + (allHit * 100).toFixed(1) + '%.';
+        }
+        if (sample && !hitValid) {
+          tip += allHitValid
+            ? (en ? ' No reply-round sample in this window; the displayed cache is all-call (incl. tools) and is labeled separately. '
+                  : ' 本窗口没有正文回复轮样本，显示的是含工具调用轮的全部调用命中率（已单独标注，不与正文轮口径混用）。 ')
+            : (en ? ' No cache samples in this window; cache rate is not guessed. '
+                  : ' 本窗口没有任何缓存命中样本，缓存率不猜测。 ');
         }
         var text;
         if (live) {
@@ -1137,6 +1154,11 @@
           tip = (en ? 'Live visible-text tok/s, refreshed every second: streamed characters x a token/character ratio calibrated from pure-text server usage. Tool-call payloads are not streamed as text and are excluded; cache hit rate is withheld until settlement because ACP usage cannot separate reply rounds from tool rounds.'
                     : '实时可见文本流 tok/s（每秒刷新）：可见文本字符数 × 纯文本轮服务端 usage 校准的 token/字符系数；工具调用输出不推文本帧，不纳入实时统计。实时阶段不显示缓存率，因 ACP usage 无法区分正文回复轮与工具调用轮，结算后仅按正文回复轮统计。')
             + (en ? ' Settled stats: ' : ' 已结算真实统计：') + tip;
+        } else if (backendOutdated) {
+          text = tag + '  — · ' + (en ? 'Backend outdated' : '后端待更新');
+          tip = (en
+            ? 'The WorkDaddy backend did not return settled speed statistics (session-cost is missing the speed field). Update or restart WorkDaddy to enable last-5 / last-30 / 120s stats. '
+            : '当前 WorkDaddy 后端未提供结算速率统计（session-cost 缺少 speed 字段），近5/近30/120s 无法显示。请更新或重启 WorkDaddy 后再查看。 ') + tip;
         } else {
           text = tag + '  ' + (valid ? rate.toFixed(1) + ' tok/s' : '—') + ' · ' + (en ? 'Cache ' : '缓存 ') + cache;
         }

@@ -49,8 +49,14 @@ async function main(){
   check('原生按钮位于底栏而非工具栏',bar.tag==='button' && bar.type==='button' && bar.parentNode===h.footer);
   check('单一 1 秒计时器，不重复挂载',h.timers.length===1 && h.timers[0].ms===1000 && h.calls[0]==='/api/session-cost?sessionId=a&rounds=10');
   check('默认显示近 5 次整体吞吐，缓存和速度来自同一窗口',bar.textContent==='近5  62.3 tok/s · 缓存 94%' && bar.title.includes('623 tok / 10.00 s') && bar.title.includes('不含工具调用轮') && bar.title.includes('含工具调用的全部调用缓存：98.0%'));
-  bar.click();check('切换近 30 次',bar.textContent==='近30  42.1 tok/s · 缓存 —');
+  bar.click();check('切换近 30 次：无正文轮样本时显式标注含工具轮命中率',
+    bar.textContent==='近30  42.1 tok/s · 缓存 73%（含工具轮）' && bar.title.includes('本窗口没有正文回复轮样本'));
   bar.click();check('120s 明确含空闲时间',bar.textContent==='120s  4.0 tok/s · 缓存 40%' && bar.title.includes('含等待时间'));
+  const noSample={speed:Object.assign({},cost.speed,{recent:Object.assign({},cost.speed.recent,{replyHitRate:null,hitRate:null})})};
+  const h0=harness({read:()=>Promise.resolve({ok:true,data:noSample})});
+  h0.stats.setEnabled(true);await wait();
+  const bar0=h0.footer.children[0];
+  check('完全无缓存样本时给原因、不猜测数值',bar0.textContent==='近5  62.3 tok/s · 缓存 无正文轮样本' && bar0.title.includes('没有任何缓存命中样本'));
   bar.click();check('三档循环并持久化',h.storage['workdaddy.session.composerStatsMode']==='stream' && h.calls.length===1);
   h.st.streaming=true;for(let i=0;i<100;i++)h.stats.sync();
   check('高频布局事件不改变读数或触发请求',!bar.classList.live && h.footer.children.length===1 && h.calls.length===1);
@@ -72,7 +78,7 @@ async function main(){
   check('接口失败显示缺值',bad.footer.children[0].textContent==='近5  — · 缓存 —');
   let resolve;const switcher={read:()=>new Promise(r=>resolve=r)},race=harness(switcher);race.stats.setEnabled(true);
   const old=resolve; switcher.id='b';race.tick();resolve({ok:true,data:{sessionId:'b',speed:{recent:{tokPerSec:11,hitRate:0,calls:1,output:11,genMs:1000}}}});await wait();old({ok:true,data:cost});await wait();
-  check('跨会话迟到响应被丢弃，零命中保留',race.footer.children[0].textContent==='近5  11.0 tok/s · 缓存 —');
+  check('跨会话迟到响应被丢弃，零命中保留并标注含工具轮',race.footer.children[0].textContent==='近5  11.0 tok/s · 缓存 0%（含工具轮）');
   const now=Date.now(),call=(age,output,durationMs,model='a',input=0,cached=null,ttftMs=0)=>({ts:now-age,output,durationMs,model,input,cached,ttftMs,kind:'message',decodeMs:ttftMs<durationMs?durationMs-ttftMs:durationMs});
   const speed=a=>sc.speedFromCalls(a,now);
   const a=[call(30000,100,1000,'a',100,0),call(0,200,19000,'a',300,300)];
@@ -87,6 +93,10 @@ async function main(){
   const ttft=[call(0,200,1000,'a',0,null,800),call(0,300,1000,'a',0,null,800)];
   check('首字等待不混入纯生成速度，单独给出占比',speed(ttft).overallTokPerSec===250 && speed(ttft).tokPerSec===1250 && speed(ttft).ttftMs===1600);
   check('无效样本不参加计算',speed([call(0,0,500),call(0,30,0),call(0,Infinity,20)]).tokPerSec===null);
+  const legacy=harness({read:()=>Promise.resolve({ok:true,data:{state:'ok'}})});
+  legacy.stats.setEnabled(true); await wait();
+  const legacyBar=legacy.footer.children[0];
+  check('后端缺少 speed 时给出明确诊断而非静默破折号', legacyBar.textContent==='近5  — · 后端待更新' && legacyBar.title.includes('session-cost 缺少 speed 字段'));
   const path=require('node:path'),os=require('node:os');const root=fs.mkdtempSync(path.join(os.tmpdir(),'wd-rate-fixture-'));
   const dir=path.join(root,'projects','test'),file=path.join(dir,'abc.jsonl');fs.mkdirSync(dir,{recursive:true});
   try {

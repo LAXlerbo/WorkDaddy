@@ -3,7 +3,7 @@
  * 「非主账号闲置超时 → 自动切回主账号」的配置、活动探测与决策。
  *
  * 用户诉求（2026-09-14）：当前用的是非主账号时，如果上一轮会话任务结束后**连续闲置**超过阈值
- * （默认 30 分钟，可自行调节），自动切回主账号。
+ * （默认关闭，避免异常退出/自动切号死循环；手动开启后默认 30 分钟，可自行调节），自动切回主账号。
  *
  * 语义（改之前先读）：
  *   · 「活动」= 四件事任一发生：有新消息 / 回复正在生成 / 输入框里有草稿 / 定时任务在跑。
@@ -20,7 +20,7 @@
 const fsDefault = require('node:fs');
 const path = require('node:path');
 
-const DEFAULTS = { enabled: true, minutes: 30, collapsed: true };
+const DEFAULTS = { enabled: false, minutes: 30, collapsed: true };
 const MIN_MINUTES = 5;
 const MAX_MINUTES = 24 * 60;
 const CONFIG_FILE = 'idle-switchback.json';

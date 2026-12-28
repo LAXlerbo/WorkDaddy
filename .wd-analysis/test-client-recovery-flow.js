@@ -18,6 +18,7 @@ function fixture(opts={}) {
     safeClientRunning:()=>calls.length===0, waitForWorkBuddyExit:async()=>true,
     runCommand:async(cmd)=>{calls.push(cmd);return {code:0};},
     relaunchWorkBuddy:async()=>calls.push('start'),resetClientDebugState:()=>calls.push('reset'),
+    pendingRelaunchAuth:null, plannedRelaunchDevMode:()=>null, writeRelaunchAuthFromBackup:()=>{}, setWorkBuddyAuthMode:()=>{}, DATA_DIR:'/tmp/wd-test',
     log:()=>{},json:(_,code)=>code,...opts
   };
   const route=part("if (req.method === 'POST' && p === '/api/client/relaunch')",'// The existing local API authorization gate');

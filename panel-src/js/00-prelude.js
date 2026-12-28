@@ -322,6 +322,7 @@ function normalizeAutoContinueError(error) {
     requestModelId: requestModelId,
     resetAt: resetAt,
     rateLimited: rateLimited,
+    modelLimit: AUTO_CONTINUE_QUOTA_CODES[code] === true,
     quotaExhausted: quotaExhausted,
     authFailure: authFailure,
     nonRetryable: rateLimited || quotaExhausted || authFailure || AUTO_CONTINUE_QUOTA_CODES[code] === true,

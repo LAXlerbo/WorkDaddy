@@ -36,20 +36,20 @@ async function main() {
 
 section('[I] 闲置切回：配置与决策（纯函数）');
 
-ok(idle.DEFAULTS.minutes === 30 && idle.DEFAULTS.enabled === true, 'I1a 默认 30 分钟、默认开启', idle.DEFAULTS);
+ok(idle.DEFAULTS.minutes === 30 && idle.DEFAULTS.enabled === false, 'I1a 默认关闭（避免异常退出死循环）、阈值 30 分钟', idle.DEFAULTS);
 ok(idle.normalizeConfig({}).minutes === 30, 'I1b 空配置 → 默认 30');
 ok(idle.normalizeConfig({ minutes: 1 }).minutes === 5, 'I1c 低于下限夹到 5', idle.normalizeConfig({ minutes: 1 }));
 ok(idle.normalizeConfig({ minutes: 99999 }).minutes === 1440, 'I1d 高于上限夹到 1440', idle.normalizeConfig({ minutes: 99999 }));
 ok(idle.normalizeConfig({ minutes: 45.6 }).minutes === 46, 'I1e 取整');
 ok(idle.normalizeConfig({ minutes: 'abc' }).minutes === 30, 'I1f 非法值回落默认');
 ok(idle.normalizeConfig({ enabled: 0 }).enabled === false, 'I1g enabled 归一为布尔');
-ok(idle.normalizeConfig(null).enabled === true, 'I1h null → 默认开启');
+ok(idle.normalizeConfig(null).enabled === false, 'I1h null → 默认关闭');
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-idle-'));
 const store = idle.createIdleSwitchbackStore(tmpDir, fs);
 ok(store.get().minutes === 30, 'I2a 首次读取（文件不存在）给默认值');
 store.set({ minutes: 20 });
-ok(store.get().minutes === 20 && store.get().enabled === true, 'I2b 落盘后可读回', store.get());
+ok(store.get().minutes === 20 && store.get().enabled === false, 'I2b 落盘后可读回（保留默认关闭）', store.get());
 store.set({ enabled: false });
 ok(store.get().minutes === 20 && store.get().enabled === false, 'I2c 只改一个字段不覆盖另一个', store.get());
 const rawCfg = JSON.parse(fs.readFileSync(store.file, 'utf8'));
@@ -449,7 +449,7 @@ ok(inject.indexOf(JSON.stringify(builtinJson.description)) >= 0,
   'K6g 内置描述进了 inject.js 的默认文案表');
 ok(inject.indexOf("'" + builtinJson.description + "':") >= 0,
   'K6h 内置描述在 WBS_I18N_EN 里有对应英文');
-ok(builtinJson.enabled === true && builtinJson.schedule && builtinJson.schedule.minutes === 1, 'K6c 内置定义保留原触发方式（1 分钟兜底定时）');
+ok(builtinJson.enabled === false && builtinJson.schedule && builtinJson.schedule.minutes === 1, 'K6c 内置限流换号默认关闭（需手动开启），保留 1 分钟兜底定时');
 ok(JSON.stringify(builtinJson.steps).indexOf('account.failoverContinue') >= 0, 'K6d 内置定义里仍是 failoverContinue 那套步骤');
 ok(builtinJson.description.length <= 500, 'K6e 描述不超过 500 字（超了会被 normalizeTask 截断、哈希对不上）', builtinJson.description.length);
 const builtinName = path.join(ROOT, 'scripts', 'builtin', 'automations', 'rate-limit-auto-switch.json');

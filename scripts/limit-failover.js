@@ -35,6 +35,36 @@ const LIMIT_BANNER_SELECTORS = [
 // 而页面别处（会话标题、正文、粘贴的日志）到处是 429，收进来只会造成误切号。
 const LIMIT_TEXT_PATTERN = /(6004|14012|14014|14018|14019|使用量已超出频率限制|已超出频率限制|超出频率限制|已达今日上限|达到今日上限|使用量已达今日上限|超过当前模型的频率限制|请求过于频繁|使用频率过高|rate limit|usage limit|\bquota\b|消耗积分)/i;
 
+// Windows 5.13.2+ 官方把「使用量已超出频率限制」渲染成消息流里的 assistant 消息
+// （.cr-agent__content[data-assistant-content] > .cr-markdown[data-markdown-content]），
+// 不在 composer 横幅里。这里只提供**独立探针**供限流徽标落库，不改动横幅探针/自动续跑判据。
+const LIMIT_MESSAGE_SELECTORS = [
+  '[data-assistant-content] [data-markdown-content]',
+  '.cr-agent__content [data-markdown-content]',
+  '.cr-agent__content',
+];
+
+function limitMessageProbeExpression() {
+  return '(function(){try{' +
+    'function vis(e){if(!e)return false;' +
+      'if(e.closest&&e.closest(".wbs-root"))return false;' +
+      'if(e.closest&&e.closest(".wbs-toast"))return false;' +
+      'var r=e.getBoundingClientRect();return r.width>0&&r.height>0}' +
+    'var sels=' + JSON.stringify(LIMIT_MESSAGE_SELECTORS) + ';' +
+    'var pat=' + String(LIMIT_TEXT_PATTERN) + ';' +
+    'var hits=[];var seen=null;' +
+    'for(var i=0;i<sels.length;i++){var list;try{list=document.querySelectorAll(sels[i])}catch(e){continue}' +
+      'for(var j=0;j<list.length;j++){var el=list[j];' +
+        'if(seen&&seen.indexOf(el)>=0)continue;' +
+        'if(!vis(el))continue;' +
+        'var txt=String(el.innerText||el.textContent||"").replace(/[\\s\\u00A0]+/g," ").trim();' +
+        'if(!txt||txt.length>4000||!pat.test(txt))continue;' +
+        'if(!seen)seen=[];seen.push(el);' +
+        'hits.push({sel:sels[i],text:txt.slice(0,400)})' +
+      '}}' +
+    'return {ok:true,hit:hits.length>0,count:hits.length,hits:hits.slice(0,4)}' +
+  '}catch(e){return {ok:false,hit:false,error:String(e&&e.message||e)}}})()';
+}
 function limitBannerProbeExpression() {
   return '(function(){try{' +
     'function vis(e){if(!e)return false;' +
@@ -414,10 +444,12 @@ function nearestCreditSegment(account, now) {
 module.exports = {
   LIMIT_FAILOVER_WINDOW_MS,
   LIMIT_BANNER_SELECTORS,
+  LIMIT_MESSAGE_SELECTORS,
   LIMIT_TEXT_PATTERN,
   DEFAULT_CONTINUE_TEXT,
   SNAPSHOT_TAIL,
   limitBannerProbeExpression,
+  limitMessageProbeExpression,
   limitReplyIdleExpression,
   liveModelExpression,
   lastUserTaskTextExpression,

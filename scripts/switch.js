@@ -5,7 +5,7 @@
  * 切换后需重启 WorkBuddy 生效。
  */
 'use strict';
-const { defaultDataDir, switchTo } = require('./lib.js');
+const { prepareCliAuth, currentAuthFile, backupCurrent, defaultDataDir, switchTo } = require('./lib.js');
 
 const uid = (process.argv[2] || '').trim();
 if (!uid) {
@@ -14,8 +14,11 @@ if (!uid) {
   process.exit(2);
 }
 
-try {
-  const acct = switchTo(defaultDataDir(), uid);
+prepareCliAuth().then(() => {
+  const dataDir = defaultDataDir();
+  // 先备份当前登录态（切走后旧账号的备份不会过期），再写入目标账号。
+  if (currentAuthFile()) backupCurrent(dataDir);
+  const acct = switchTo(dataDir, uid);
   console.log(
     JSON.stringify({
       ok: true,
@@ -25,7 +28,7 @@ try {
     })
   );
   process.exit(0);
-} catch (e) {
+}).catch((e) => {
   console.error('切换失败: ' + e.message);
   process.exit(1);
-}
+});

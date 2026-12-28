@@ -1,147 +1,132 @@
 'use strict';
 /**
- * test-official-auth-mirror.js —— 2026-12-16
- * 真机根因：官方 WorkBuddy 5.13.1 把认证存储迁到 <WORKBUDDY_CONFIG_DIR>/auth/，
- * 插件切号只写 CodeBuddyExtension 旧路径 ⇒ 面板新账号、官方旧账号，重启无效。
- * 本套件切片 mirrorOfficialAuthStore 真跑（临时目录，不碰真机凭据）：
- *   A 已迁移 → 新路径同名文件与旧路径字节一致、0600、清 logged-out
- *   B 未迁移 → 不凭空创建文件
- *   C 已经是同一路径 → 跳过
- *   D 失败路径如实抛错（非 macOS）
- *   E 静态接线：switchTo 写旧路径后调用镜像、返回值带 officialAuthFile
+ * test-official-auth-mirror.js —— 认证镜像副本同步回归（2026-12-29 适配 Ghost 模型）
+ *
+ * 原套件测试 mirrorOfficialAuthStore 单向镜像；根因修复后统一为 Ghost 的
+ * authMirrorPath / authStoragePaths + switchTo/syncAuthMirrorCopies 多副本同步模型：
+ *   A 官方 <dataRoot>/auth 目录存在时，切号主写官方文件并同步已存在的扩展副本
+ *   B 旧扩展目录不存在时，切号只写官方文件，绝不重建扩展目录
+ *   C 未迁移客户端（<dataRoot>/auth 目录不存在）只写扩展文件，不凭空造官方目录
+ *   D 显式 WBSWITCH_AUTH_FILE 时不做镜像路径映射
+ *   E CRLF 纪律
  */
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const assert = require('node:assert/strict');
+const { execFileSync } = require('child_process');
 
-const ROOT = path.join(__dirname, '..');
-const LIB_SRC = fs.readFileSync(path.join(ROOT, 'scripts', 'lib.js'), 'utf8').replace(/\r\n/g, '\n');
-const a = LIB_SRC.indexOf('function mirrorOfficialAuthStore(');
-const b = LIB_SRC.indexOf('function switchTo(', a);
-assert(a >= 0 && b > a, 'mirrorOfficialAuthStore 切片锚点缺失');
-const FN = LIB_SRC.slice(a, b);
+const ROOT = path.resolve(__dirname, '..');
+const LIB = path.join(ROOT, 'scripts', 'lib.js');
 
 let pass = 0;
 const failures = [];
-function ok(cond, label, extra) {
+function ok(cond, label) {
   if (cond) { pass++; console.log('  ok   ' + label); }
-  else {
-    failures.push(label.split(' ')[0]);
-    console.log('  FAIL ' + label + (extra === undefined ? '' : ' :: ' + JSON.stringify(extra)));
-    process.exitCode = 1;
-  }
+  else { failures.push(label); console.log('  FAIL ' + label); process.exitCode = 1; }
 }
 
-function makeMirror(opts) {
-  const fakeProcess = { env: opts.env || {}, pid: process.pid };
-  const retired = [];
-  const logs = [];
-  const fn = new Function(
-    'fs', 'path', 'process', 'AUTH_FILE', 'ACTIVE_PROFILE', 'safeAuthFileName', 'IS_MAC', 'retireLogoutMarker',
-    FN + '\nreturn mirrorOfficialAuthStore;'
-  )(
-    opts.fs || fs, path, fakeProcess, opts.authFile, opts.profile,
-    (name) => !!name && name.length <= 255 && path.basename(name) === name && /\.info$/i.test(name),
-    !!opts.isMac,
-    (log, file) => { retired.push(file); log('retire ' + file); return true; }
-  );
-  return { fn, retired, logs: (m) => logs.push(m), logList: logs };
+function writeAuth(file, uid) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({
+    account: { uid, nickname: '测试' + uid },
+    auth: { domain: 'www.workbuddy.cn', accessToken: 'tok-' + uid, refreshToken: 'ref-' + uid, lastRefreshTime: 1000 },
+  }), 'utf8');
+}
+
+function runIsolated(tmp, extraEnv, code) {
+  const env = Object.assign({}, process.env, {
+    WBSWITCH_PROFILE: 'workbuddy-cn',
+    WBSWITCH_DATA_DIR: path.join(tmp, 'data'),
+    APPDATA: path.join(tmp, 'appdata'),
+    LOCALAPPDATA: path.join(tmp, 'localappdata'),
+    WORKBUDDY_CONFIG_DIR: path.join(tmp, 'config'),
+    CODEBUDDY_CONFIG_DIR: path.join(tmp, 'config'),
+    HOME: path.join(tmp, 'home'),
+    USERPROFILE: path.join(tmp, 'home'),
+  }, extraEnv);
+  if (!Object.prototype.hasOwnProperty.call(extraEnv || {}, 'CODEBUDDY_AUTH_FILE_PATH')) delete env.CODEBUDDY_AUTH_FILE_PATH;
+  const out = execFileSync(process.execPath, ['-e', code, LIB], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return JSON.parse(out.trim().split('\n').pop());
 }
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-auth-mirror-'));
-const ENCRYPTED = JSON.stringify({
-  auth: { accessToken: '$wbEncrypted', refreshToken: '$wbEncrypted' },
-  account: { uid: 'target-uid', nickname: { $wbEncrypted: 1, envelope: 'ciphertext' } },
-});
 try {
-  const cnProfile = { capabilities: { accounts: true }, dataRoot: path.join(tmp, 'cn-root') };
+  // A
+  const tmpA = path.join(tmp, 'caseA');
+  const officialA = path.join(tmpA, 'home', '.workbuddy', 'auth', 'workbuddy-desktop.info');
+  writeAuth(officialA, 'u-initial');
+  const legacyA = path.join(tmpA, 'localappdata', 'CodeBuddyExtension', 'Data', 'Public', 'auth', 'workbuddy-desktop.info');
+  writeAuth(legacyA, 'u-old');
+  writeAuth(path.join(tmpA, 'data', 'accounts', 'u-target.info'), 'u-target');
+  const a = runIsolated(tmpA, {}, `
+    const lib = require(process.argv[1]);
+    const r = lib.switchTo(lib.defaultDataDir(), 'u-target');
+    const fs = require('fs');
+    process.stdout.write(JSON.stringify({
+      target: r.authFile,
+      mirrors: r.authMirrors,
+      officialUid: JSON.parse(fs.readFileSync(${JSON.stringify(officialA)}, 'utf8')).account.uid,
+      legacyUid: JSON.parse(fs.readFileSync(${JSON.stringify(legacyA)}, 'utf8')).account.uid,
+    }));
+  `);
+  ok(a.target === officialA, 'A1 主目标写入官方 <dataRoot>/auth 文件');
+  ok(a.officialUid === 'u-target', 'A2 官方文件已是目标账号');
+  ok(a.legacyUid === 'u-target', 'A3 已存在的扩展目录副本被同步为同一份内容');
+  ok(a.mirrors.length === 1 && path.resolve(a.mirrors[0]) === path.resolve(legacyA), 'A4 authMirrors 返回已存在的扩展副本');
 
-  // A 已迁移：新文件存在 + .migrated 标记 → 镜像
-  const dirA = path.join(tmp, 'a');
-  const officialDirA = path.join(dirA, 'auth');
-  fs.mkdirSync(officialDirA, { recursive: true });
-  const oldFileA = path.join(dirA, 'old', 'workbuddy-desktop.info');
-  fs.mkdirSync(path.dirname(oldFileA), { recursive: true });
-  const officialA = path.join(officialDirA, 'workbuddy-desktop.info');
-  fs.writeFileSync(officialA, 'OLD-ACCOUNT', { mode: 0o600 });
-  fs.writeFileSync(officialA + '.migrated', '{"result":"copied"}');
-  fs.writeFileSync(officialA + '.logged-out', 'x');
-  // 透传真实文件操作，只记录权限请求；Windows 的 stat.mode 不能反映 NTFS ACL。
-  let createMode, finalMode;
-  const observedFs = Object.create(fs);
-  observedFs.writeFileSync = (file, data, options) => {
-    if (file === officialA + '.wbswitch.tmp') createMode = options?.mode;
-    return fs.writeFileSync(file, data, options);
-  };
-  observedFs.chmodSync = (file, mode) => {
-    if (file === officialA) finalMode = mode;
-    return fs.chmodSync(file, mode);
-  };
-  const m = makeMirror({
-    fs: observedFs,
-    env: { WORKBUDDY_CONFIG_DIR: dirA },
-    authFile: oldFileA, profile: cnProfile,
-  });
-  const resultA = m.fn(oldFileA, ENCRYPTED, m.logs);
-  ok(resultA === officialA, 'A1 已迁移时返回官方路径');
-  ok(fs.readFileSync(officialA, 'utf8') === ENCRYPTED, 'A2 ⭐ 新路径字节与旧路径原始字节完全一致（不解密落盘）');
-  const actualMode = fs.statSync(officialA).mode & 0o777;
-  const win = process.platform === 'win32';
-  const modeOk = win ? (actualMode & 0o600) === 0o600 : actualMode === 0o600;
-  ok(createMode === 0o600 && finalMode === 0o600 && modeOk,
-    win ? 'A3 创建和 chmod 均请求 0600，Windows 文件可读写' : 'A3 创建、chmod 和落盘权限均为 0600',
-    { platform: process.platform, createMode, finalMode, actualMode: actualMode.toString(8) });
-  ok(m.retired.includes(officialA), 'A4 同步时清理官方路径的 logged-out 标记');
-  ok(!fs.existsSync(officialA + '.wbswitch.tmp'), 'A5 临时文件已 rename 清理');
+  // B
+  const tmpB = path.join(tmp, 'caseB');
+  const officialB = path.join(tmpB, 'home', '.workbuddy', 'auth', 'workbuddy-desktop.info');
+  writeAuth(officialB, 'u-b');
+  const legacyDirB = path.join(tmpB, 'localappdata', 'CodeBuddyExtension', 'Data', 'Public', 'auth');
+  writeAuth(path.join(tmpB, 'data', 'accounts', 'u-b.info'), 'u-b');
+  const b = runIsolated(tmpB, {}, `
+    const lib = require(process.argv[1]);
+    const fs = require('fs');
+    const r = lib.switchTo(lib.defaultDataDir(), 'u-b');
+    process.stdout.write(JSON.stringify({ target: r.authFile, legacyDirExists: fs.existsSync(${JSON.stringify(legacyDirB)}) }));
+  `);
+  ok(b.target === officialB, 'B1 官方目录存在时 target 落在官方路径');
+  ok(!b.legacyDirExists, 'B2 ⭐ 切号后仍未创建扩展目录（不重建废弃目录）');
 
-  // 原始字节里含 $wbEncrypted 字面量（不是明文 token）
-  ok(fs.readFileSync(officialA, 'utf8').includes('$wbEncrypted')
-    && !fs.readFileSync(officialA, 'utf8').includes('"accessToken":"plain"'),
-    'A6 加密信封原样保留，未写入明文 token');
+  // C
+  const tmpC = path.join(tmp, 'caseC');
+  const legacyC = path.join(tmpC, 'localappdata', 'CodeBuddyExtension', 'Data', 'Public', 'auth', 'workbuddy-desktop.info');
+  writeAuth(legacyC, 'u-c');
+  writeAuth(path.join(tmpC, 'data', 'accounts', 'u-c.info'), 'u-c');
+  const c = runIsolated(tmpC, {}, `
+    const lib = require(process.argv[1]);
+    const fs = require('fs');
+    const r = lib.switchTo(lib.defaultDataDir(), 'u-c');
+    process.stdout.write(JSON.stringify({
+      target: r.authFile,
+      officialDirExists: fs.existsSync(${JSON.stringify(path.join(tmpC, 'home', '.workbuddy', 'auth'))}),
+      mirrorPath: lib.authMirrorPath(),
+      mirrorTargets: lib.authMirrorTargets(),
+    }));
+  `);
+  ok(c.target === legacyC, 'C1 未迁移客户端写扩展目录文件');
+  ok(!c.officialDirExists, 'C2 未迁移时不凭空创建官方 auth 目录');
+  ok(!!c.mirrorPath && c.mirrorTargets.length === 0, 'C3 authMirrorTargets 只返回已存在目录');
 
-  // B 未迁移：没有新文件也没有 .migrated → 不创建
-  const dirB = path.join(tmp, 'b');
-  fs.mkdirSync(path.join(dirB, 'auth'), { recursive: true });
-  const oldFileB = path.join(dirB, 'old', 'workbuddy-desktop.info');
-  fs.mkdirSync(path.dirname(oldFileB), { recursive: true });
-  const mb = makeMirror({ env: { WORKBUDDY_CONFIG_DIR: dirB }, authFile: oldFileB, profile: cnProfile });
-  const resultB = mb.fn(oldFileB, ENCRYPTED, mb.logs);
-  ok(resultB === null, 'B1 未迁移时返回 null（不镜像）');
-  ok(!fs.existsSync(path.join(dirB, 'auth', 'workbuddy-desktop.info')), 'B2 ⭐ 未迁移客户端不会被凭空创建登录文件');
+  // D
+  const tmpD = path.join(tmp, 'caseD');
+  const explicitD = path.join(tmpD, 'custom', 'workbuddy-desktop.info');
+  writeAuth(explicitD, 'u-d');
+  const d = runIsolated(tmpD, { WBSWITCH_AUTH_FILE: explicitD }, `
+    const lib = require(process.argv[1]);
+    process.stdout.write(JSON.stringify({
+      authFile: lib.AUTH_FILE,
+      mirrorPath: lib.authMirrorPath(),
+      target: lib.resolveAuthTarget(lib.defaultDataDir(), 'u-d', JSON.parse(require('fs').readFileSync(lib.AUTH_FILE, 'utf8'))),
+    }));
+  `);
+  ok(d.authFile === explicitD && d.mirrorPath === null && d.target === explicitD, 'D1 显式覆盖路径不受镜像映射干扰');
 
-  // C 同路径：插件 authFile 已经指向官方新路径 → 跳过自写
-  const dirC = path.join(tmp, 'c');
-  const sameFile = path.join(dirC, 'auth', 'workbuddy-desktop.info');
-  fs.mkdirSync(path.dirname(sameFile), { recursive: true });
-  fs.writeFileSync(sameFile, 'ORIGINAL');
-  const mc = makeMirror({ env: { WORKBUDDY_CONFIG_DIR: dirC }, authFile: sameFile, profile: cnProfile });
-  ok(mc.fn(sameFile, ENCRYPTED, mc.logs) === null, 'C1 目标已是官方路径时跳过');
-  ok(fs.readFileSync(sameFile, 'utf8') === 'ORIGINAL', 'C2 同路径跳过不覆写');
-
-  // D 失败路径：官方路径是目录 → rename 必然失败；非 macOS 无 osascript 兜底 → 抛错
-  const dirD = path.join(tmp, 'd');
-  const officialD = path.join(dirD, 'auth', 'workbuddy-desktop.info');
-  fs.mkdirSync(officialD, { recursive: true }); // 目录占位，writeFileSync(tmp) 之后 rename 会失败
-  const md = makeMirror({
-    env: { WORKBUDDY_CONFIG_DIR: dirD },
-    authFile: path.join(dirD, 'old', 'workbuddy-desktop.info'),
-    profile: cnProfile, isMac: false,
-  });
-  let threw = false;
-  try { md.fn(path.join(dirD, 'old', 'workbuddy-desktop.info'), ENCRYPTED, md.logs); } catch (e) { threw = /同步官方认证文件失败/.test(e.message); }
-  ok(threw, 'D1 ⭐ 同步失败时抛错（不产生"面板切换成功、官方仍旧账号"的假绿）');
-
-  // E 静态接线
-  const switchBody = LIB_SRC.slice(LIB_SRC.indexOf('function switchTo('), LIB_SRC.indexOf('function switchTo(') + 7000);
-  ok(switchBody.includes('mirrorOfficialAuthStore(target, raw, log)'),
-    'E1 ⭐ switchTo 在写旧路径后调用镜像');
-  ok(switchBody.indexOf('retireLogoutMarker(log, target)') < switchBody.indexOf('mirrorOfficialAuthStore(target, raw, log)'),
-    'E2 镜像发生在旧路径写入与登出标记清理之后');
-  ok(switchBody.includes('officialAuthFile'), 'E3 返回值带 officialAuthFile 便于上游核查');
+  // E
   const libBytes = fs.readFileSync(path.join(ROOT, 'scripts', 'lib.js'));
   const bareLf = libBytes.toString('binary').replace(/\r\n/g, '').split('\n').length - 1;
-  ok(bareLf === 0, 'E4 lib.js 仍为 CRLF 行尾（裸 LF = 0）', bareLf);
+  ok(bareLf === 0, 'E1 lib.js 仍为 CRLF 行尾（裸 LF = 0）');
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

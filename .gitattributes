@@ -1,2 +1,7 @@
 *.cmd -text whitespace=cr-at-eol
 *.sh text eol=lf
+scripts/session-sync.js text eol=lf
+scripts/builtin/nebula/theme.json text eol=lf
+scripts/assets/macos-shell/Contents/MacOS/launcher text eol=lf
+.wd-analysis/fixtures/session-sync.upstream-1.2.8.js text eol=lf
+.wd-analysis/CODE-INDEX.md text eol=lf

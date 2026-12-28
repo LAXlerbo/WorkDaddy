@@ -65,7 +65,7 @@ const SUITES = [
   ['test-context-audit.js', 59],  // 省 token 吸纳：上下文体检（记忆/skill 体积 + 会话成本形状）—— frontmatter 块标量 / 阈值分级 / 目录树行数真数 / 副本行去重 / sessionRoot 默认值回归（第一版传 home 导致会话维度静默全零）+ daemon 路由只读性静态守卫
   ['test-context-fix.js', 60],  // 省 token 吸纳（执行侧）：context-fix 只移动不删除 + 认 installed_plugins.json 保留激活版本（不靠目录名猜）+ dryRun 不碰盘 + 幂等 + 未知 fixId 拒绝 + daemon fix 路由只收 fixId 不收路径 + 面板折叠化与体检按钮接线 + AI 交接预览及确认生成接线
   ['test-work-handoff.js', 72],
-  ['test-composer-stats.js', 36],
+  ['test-composer-stats.js', 38],
   ['test-stream-rate.js', 23],
   ['test-memory-account-isolation.js', 20],
   ['test-memory-inheritance.js', 28],
@@ -81,8 +81,12 @@ const SUITES = [
   ['test-api-gateway.js', 137],  // 2026-09-30 反代网关集成（sidecar）：checksums 解析 + 凭证桥（毫秒→秒/realm 推断/缺字段拒绝/uid 清洗防穿越）+ config 三条安全默认（listen 锁回环 / api_key 非空强制 / 定时任务全关）+ 纯 JS zip 自解压（stored+deflate / zip slip 拒绝 / 非法压缩法拒绝 / 真实官方包 sha256 与 checksums 一致且解出 PE 头）+ 状态不落 api_key + 目录布局 + 模型闭环（id/name 加前缀让同名共存 / 重复注册幂等 / 裸 id 撞车由 occupied 保护 / 撤销后用户条目逐字节恢复 / 接线 bili 后剥包裹前缀再判同源（否则 5 条已注册全判 absent、应用时多造一份副本））
   ['test-switch-presync.js', 73],
   ['test-switch-hang-recovery.js', 46],  // 2026-12-15 切号卡死→闸门永久占用：CDP 协议层超时/断连 reject + 闸门 token 陈旧自愈 + 取消即释放 + runner 泄漏
-  ['test-official-auth-mirror.js', 15],  // 2026-12-16 官方 5.13.1 认证迁移到 ~/.workbuddy/auth：切号镜像原始字节 + 未迁移不误写 + 失败不假绿
+  ['test-official-auth-mirror.js', 11],  // 2026-12-16 官方 5.13.1 认证迁移到 ~/.workbuddy/auth：切号镜像原始字节 + 未迁移不误写 + 失败不假绿
   ['test-official-auth-reverse.js', 28],  // 2026-12-20 根治面板误报「登录身份过期」：官方新路径→插件旧路径/备份反向对齐，字节一致/0600/清 logged-out + 未迁移/uid 守卫/新鲜度/幂等 + daemon 五处接线
+  ['test-official-auth-migration.js', 24],
+  ['test-relaunch-auth-guard.js', 15],
+  ['test-release-script-consistency.js', 11],
+  ['test-model-limit-reporting.js', 23],  // 2026-12-29 模型限流徽标上报：码表单一真源 + 6000/140xx 上报 + 横幅兜底落记录
   ['test-account-activate.js', 20],  // 2026-12-15 连续登录自动补活跃：account.activate op 真跑 + 路由/端口共用实现 + 内置任务安装与 i18n
   ['test-skill-refs.js', 11],
   ['test-audit-fixes.js', 21],
@@ -200,7 +204,7 @@ const SUITES = [
   ['test-pages-surface-dom.js', 2],
   ['test-panel-quick-dom.js', 1],
   ['test-panel-visual-refactor.js', 343],
-  ['test-side-gateway-ui.js', 1],
+  ['test-side-gateway-ui.js', 19],
   ['test-theme-restart-persistence.js', 8],
   ['test-theme-switch-isolation.js', 14],
   ['test-token-relay-thinking.js', 15],

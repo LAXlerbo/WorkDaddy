@@ -1193,7 +1193,8 @@
     }
 
     function acRecordModelRateLimit(snapshot) {
-      if (!snapshot || !snapshot.rateLimited) return;
+      // 6000/140xx 是额度/用量限制：不改 rateLimited 的自动续跑语义，但要按同一份码表落限流徽标记录。
+      if (!snapshot || !(snapshot.rateLimited || snapshot.modelLimit)) return;
       var modelId = String(snapshot.errorRequestModelId || 'unknown-model').slice(0, 160);
       var code = Number(snapshot.errorCode);
       var signature = [snapshot.conversationId, snapshot.assistantId, modelId, code, snapshot.errorResetAt || ''].join('|');
@@ -1210,7 +1211,7 @@
             modelId: modelId,
             modelName: snapshot.errorModelName || modelId,
             resetAt: snapshot.errorResetAt || null,
-            reasonCode: Number.isSafeInteger(code) ? code : 6004,
+            reasonCode: AUTO_CONTINUE_QUOTA_CODES[code] === true ? code : (snapshot.rateLimited ? 6004 : null),
             source: 'renderer-error',
           }),
         }).then(function () {
@@ -1261,6 +1262,7 @@
           errorResetAt: normalizedError && normalizedError.resetAt,
           quotaExhausted: !!(normalizedError && normalizedError.quotaExhausted),
           rateLimited: !!(normalizedError && normalizedError.rateLimited),
+          modelLimit: !!(normalizedError && normalizedError.modelLimit),
           authFailure: !!(normalizedError && normalizedError.authFailure),
           nonRetryableError: !!(normalizedError && normalizedError.nonRetryable),
           serviceErrorFallback: !!(extra && extra.isServiceErrorFallback),

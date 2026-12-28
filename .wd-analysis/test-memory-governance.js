@@ -103,7 +103,7 @@ const account = { uid: '1d80c722', identitySource: 'local' };
 const report = gov.auditMemoryGovernance({ home: HOME, workspace: WS, account });
 const keys = report.findings.map((f) => f.key);
 const has = (key) => keys.indexOf(key) >= 0;
-const find = (key) => report.findings.filter((f) => f.key === key)[0] || null;
+const find = (key) => { const want = String(key).replace(/\\/g, '/'); return report.findings.filter((f) => String(f.key).replace(/\\/g, '/') === want)[0] || null; };
 
 // ================================================================ [A] levelOf
 sect('[A] levelOf 阈值分级');

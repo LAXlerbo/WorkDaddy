@@ -96,7 +96,6 @@ try { wsLib = require('ws'); } catch (_) {
 // Node 22 提供全局 WebSocket，但 macOS 用户常见的 Node 18/20 没有；app 内置 ws 作为统一兜底。
 const WebSocketCtor = globalThis.WebSocket || (wsLib && (wsLib.WebSocket || wsLib));
 const {
-  AUTH_FILE,
   authDir,
   listAuthRecords,
   currentAuthFile,
@@ -177,7 +176,19 @@ const {
   wdCompatAuthToken, // [wd-compat] 仅返回可直接发送的明文 token
   normalizeAccountImportJson, // [wd-compat] 明文/信封账号导入归一化
   setAccountNote,
+  setWorkBuddyAuthMode,
+  getWorkBuddyAuthMode,
+  clientAuthFiles,
+  activeAuthFileName,
+  isInactiveAuthName,
+  isInactiveAuthAccount,
+  primaryAuthFile,
+  writeRelaunchAuthFromBackup,
+  authMirrorPath,
+  authStoragePaths,
+  writeLogoutMarker,
 } = require('./lib.js');
+const libExports = require('./lib.js');
 const { createThirdPartyImport } = require('./third-party-models.js');
 const { fetchRelayModels, applyRelayModels } = require('./token-relay.js');
 const {
@@ -230,6 +241,7 @@ const { createUsageReporter } = require('./usage-report.js');
 const { getProfile, profileDataDir, listInstalledModelSources } = require('./profiles.js');
 const {
   getWorkBuddyLaunchEnv,
+  workBuddyAuthMode,
   windowsProcessNames, resolveVersionedOfficialMain,
   readUpdatePolicy,
   writeUpdateMute,
@@ -2767,8 +2779,26 @@ function releaseDaemonLock() {
  * 最新凭证字节回写旧路径（内部真相源）+ 备份（/api/credits 实际读取），再清缓存、
  * 解除 needs_reauth、对齐网关账号池。刻意不动备份发现/meta/切号那一大套。
  */
+function selectWorkBuddyAuthMode(port, binary) {
+  if (!IS_WIN || PROFILE.kind !== 'workbuddy' || PROFILE.customTarget) return;
+  try {
+    const rawTarget = binary || resolveWorkBuddyBinary() || PROFILE.appPath;
+    if (!rawTarget) return;
+    const target = resolveVersionedOfficialMain(PROFILE, rawTarget) || rawTarget;
+    const next = workBuddyAuthMode(PROFILE, target, port);
+    const prev = getWorkBuddyAuthMode();
+    setWorkBuddyAuthMode(next);
+    if (prev !== next) {
+      log(`[auth] WorkBuddy 登录模式更新: ${String(prev)} -> ${String(next)} (${path.basename(libExports.AUTH_FILE || '')})`);
+      refreshOfficialAuthWatch();
+      scheduleBackup('auth-mode-change');
+    }
+  } catch (e) {
+    log(`[auth] 启动模式探测失败，保持当前登录文件模式: ${String(e && e.message || e).slice(0, 160)}`);
+  }
+}
 function alignOfficialAuthStore(reason) {
-  if (!PROFILE.capabilities.accounts || !AUTH_FILE) return null;
+  if (!PROFILE.capabilities.accounts || !libExports.AUTH_FILE) return null;
   const official = officialAuthStorePath();
   if (!official) return null;
   let expectedUid = '';
@@ -2777,7 +2807,8 @@ function alignOfficialAuthStore(reason) {
     if (resolution && resolution.record && resolution.record.uid) expectedUid = String(resolution.record.uid);
   } catch (_) {}
   if (!expectedUid) return null;
-  const targets = [AUTH_FILE];
+  const targets = [];
+  if (fs.existsSync(libExports.AUTH_FILE)) targets.push(libExports.AUTH_FILE);
   try {
     const backup = accountBackupFile(expectedUid);
     if (fs.existsSync(backup) && targets.indexOf(backup) < 0) targets.push(backup);
@@ -2834,42 +2865,65 @@ function scheduleBackup(reason) {
   }, BACKUP_DEBOUNCE);
 }
 
-// 兜底：登录文件本身变化（每次打开/刷新 WorkBuddy 都会重写该文件）
-if (AUTH_FILE) {
-  const dir = authDir();
-  if (dir) {
-    try {
-      fs.watch(dir, (event, filename) => {
-        if (filename && !/\.info$/i.test(String(filename))) return;
-        scheduleBackup('auth-directory-change');
-      });
-    } catch (e) {
-      log(`[sync] 无法监听认证目录: ${e.message}`);
-    }
-  }
-  // 固定路径轮询保留给显式 WBSWITCH_AUTH_FILE 和不支持目录事件的文件系统。
-  fs.watchFile(AUTH_FILE, { interval: WATCH_INTERVAL }, (cur, prev) => {
-    if (!fs.existsSync(AUTH_FILE)) return;
-    if (cur.mtimeMs !== prev.mtimeMs) scheduleBackup('file-change');
-  });
-}
-// 官方 5.13.1+ 把认证真相源迁到 ~/.workbuddy/auth/，官方 daemon 刷新 token 只写该路径。
-// 插件旧路径/备份不会被更新 → 面板查积分拿旧 token 401 → 误报「登录身份过期」。
-// 监听官方路径，变化即反向对齐（备份调度里也会再做一次幂等校验）。
-try {
-  const officialAuthFile = officialAuthStorePath();
-  if (officialAuthFile) {
-    fs.watchFile(officialAuthFile, { interval: WATCH_INTERVAL }, (cur, prev) => {
-      if (cur.mtimeMs !== prev.mtimeMs) {
-        try { alignOfficialAuthStore('官方认证路径变化'); }
-        catch (e) { log(`[auth-align] 官方路径变化对齐失败: ${e.message}`); }
-      }
-    });
-  }
-} catch (e) {
-  log(`[auth-align] 无法监听官方认证路径: ${e.message}`);
+// 兜底：登录文件本身变化（每次打开/刷新 WorkBuddy 都会重写该文件）。
+function authWatchDirs() {
+  const dirs = [];
+  const add = (dir) => {
+    if (!dir) return;
+    const resolved = path.resolve(dir);
+    if (!dirs.some((d) => path.resolve(d) === resolved)) dirs.push(dir);
+  };
+  add(authDir());
+  add(authDir(primaryAuthFile()));
+  return dirs.filter((dir) => { try { return fs.statSync(dir).isDirectory(); } catch (_) { return false; } });
 }
 
+function handleAuthFsEvent(event, filename) {
+  if (filename) {
+    const name = String(filename).replace(/\.logged-out$/i, '');
+    if (!/\.info$/i.test(name) || isInactiveAuthName(name)) return;
+  }
+  scheduleBackup('auth-directory-change');
+}
+
+if (libExports.AUTH_FILE) {
+  for (const dir of authWatchDirs()) {
+    try { fs.watch(dir, handleAuthFsEvent); }
+    catch (e) { log(`[sync] 无法监听认证目录: ${e.message}`); }
+  }
+  const polled = new Set([libExports.AUTH_FILE, primaryAuthFile(), ...clientAuthFiles(true), ...clientAuthFiles(false)]);
+  for (const file of polled) {
+    for (const targetFile of [file, file + '.logged-out'].filter(Boolean)) {
+      fs.watchFile(targetFile, { interval: WATCH_INTERVAL }, (cur, prev) => {
+        if (isInactiveAuthName(path.basename(file))) return;
+        if (cur.mtimeMs !== prev.mtimeMs) scheduleBackup('file-change');
+      });
+    }
+  }
+}
+let watchedOfficialAuthFile = null;
+function refreshOfficialAuthWatch() {
+  try {
+    const next = officialAuthStorePath();
+    if (watchedOfficialAuthFile && watchedOfficialAuthFile !== next) {
+      try { fs.unwatchFile(watchedOfficialAuthFile); } catch (_) {}
+      watchedOfficialAuthFile = null;
+    }
+    if (next && !watchedOfficialAuthFile) {
+      watchedOfficialAuthFile = next;
+      fs.watchFile(next, { interval: WATCH_INTERVAL }, (cur, prev) => {
+        if (cur.mtimeMs !== prev.mtimeMs) {
+          try { alignOfficialAuthStore('官方认证路径变化'); }
+          catch (e) { log(`[auth-align] 官方路径变化对齐失败: ${e.message}`); }
+        }
+      });
+    }
+  } catch (e) { log(`[auth-align] 无法监听官方认证路径: ${e.message}`); }
+}
+refreshOfficialAuthWatch();
+setTimeout(() => {
+  try { selectWorkBuddyAuthMode(cdp.port || CDP_PORT_HINT); } catch (e) { log(`[auth] 初始模式探测失败: ${e.message}`); }
+}, 300);
 
 /* ================= CDP 客户端（Node 22 内置 WebSocket，零依赖） ================= */
 
@@ -3220,6 +3274,7 @@ async function connectCdp() {
     ws.onopen = () => {
       cdp.ws = ws;
       cdp.connected = true;
+      try { selectWorkBuddyAuthMode(cdp.port); } catch (_) {}
       cdp.error = null;
       cdp.targetUrl = target.url || '';
       cdp.targetTitle = target.title || '';
@@ -3469,6 +3524,89 @@ function updateClientDebugState({ cdpConnected, clientRunning }) {
 }
 // __wbsClientDebugStateBlockEnd
 
+const MODEL_LIMIT_REPORT_CODES = CREDIT_USAGE_STORE.MODEL_LIMIT_CODES;
+
+// 从当前会话最新 jsonl 尾部读最后一次成功调用的模型 id（用于消息流限流兜底，绝不编造 unknown-model）。
+function readRecentSessionModelId() {
+  const projects = path.join(String(PROFILE.dataRoot || ''), 'projects');
+  let newest = null, newestMs = 0;
+  try {
+    for (const entry of fs.readdirSync(projects, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const dir = path.join(projects, entry.name);
+      for (const file of fs.readdirSync(dir)) {
+        if (!file.endsWith('.jsonl')) continue;
+        const full = path.join(dir, file);
+        const ms = fs.statSync(full).mtimeMs;
+        if (ms > newestMs) { newestMs = ms; newest = full; }
+      }
+    }
+  } catch (_) { return ''; }
+  if (!newest) return '';
+  try {
+    const fd = fs.openSync(newest, 'r');
+    const size = fs.fstatSync(fd).size;
+    const len = Math.min(size, 131072);
+    const buf = Buffer.alloc(len);
+    fs.readSync(fd, buf, 0, len, size - len);
+    fs.closeSync(fd);
+    const lines = buf.toString('utf8').split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i];
+      if (!line || line.charCodeAt(0) !== 123) continue;
+      let rec; try { rec = JSON.parse(line); } catch (_) { continue; }
+      const pd = rec.providerData || {};
+      const raw = pd.rawUsage || {};
+      const calls = Array.isArray(raw.model_calls) ? raw.model_calls : [];
+      const hit = calls.find((c) => c && c.result === 'success' && c.model);
+      const model = String(hit && hit.model || pd.requestModelId || '').trim();
+      if (model && /^[^\x00-\x1F\x7F]{1,160}$/.test(model)) return model;
+    }
+  } catch (_) {}
+  return '';
+}
+
+function readLimitMessage() {
+  return runCdpExpression(limitFailover.limitMessageProbeExpression(), { awaitPromise: false });
+}
+
+let lastLimitMessageSig = '';
+async function recordModelRateLimitFromMessage(probe) {
+  if (!probe || probe.hit !== true) return null;
+  const hits = (Array.isArray(probe.hits) && probe.hits) || [];
+  const observation = structuredError.observationFrom(null, { hits });
+  const text = String(observation.text || '');
+  const live = await readLiveModel().catch(() => null);
+  const modelId = String(
+    (live && live.ok && live.model) || observation.modelId || readRecentSessionModelId() || ''
+  ).trim();
+  const uid = String((currentAccount() || {}).uid || '').trim();
+  const sig = [uid, modelId, text].join('|');
+  if (sig === lastLimitMessageSig) return null;
+  if (!uid || !modelId || !/^[^\x00-\x1F\x7F]{1,160}$/.test(modelId) ||
+      !listAccounts(DATA_DIR).some((a) => String(a.uid || '') === uid)) {
+    log(`[model-rate-limit] 消息流命中但跳过落库 uid=${uid.slice(0, 8)} model=${modelId || '-'} hits=${hits.length}`);
+    return null;
+  }
+  const reasonCode = MODEL_LIMIT_REPORT_CODES.find((c) =>
+    new RegExp('(?<![0-9])' + c + '(?![0-9])').test(text)) ?? null;
+  const resetAt = Number.isSafeInteger(observation.resetAt) && observation.resetAt > Date.now()
+    ? observation.resetAt : null;
+  await CREDIT_USAGE_STORE.saveModelRateLimit({
+    uid, modelId, modelName: modelId, resetAt,
+    observedAt: Date.now(), source: 'limit-message', reasonCode,
+  });
+  lastLimitMessageSig = sig;
+  log(`[model-rate-limit] 消息流限流已记录 uid=${uid.slice(0, 8)} model=${modelId} code=${reasonCode ?? 'unknown'} resetAt=${resetAt || 'unknown'}`);
+  // 账号页若已打开，立即刷新限流徽标（与 renderer 上报路径同一事件）。
+  runCdpExpression('window.dispatchEvent(new Event("workdaddy:accounts-updated")); true', { awaitPromise: false }).catch(() => {});
+  // 账号页若已打开，立即刷新限流徽标（与 renderer 上报路径同一事件）。
+  runCdpExpression('window.dispatchEvent(new Event("workdaddy:accounts-updated")); true', { awaitPromise: false }).catch(() => {});
+  // 账号页若已打开，立即刷新限流徽标（与 renderer 上报路径同一事件）。
+  runCdpExpression('window.dispatchEvent(new Event("workdaddy:accounts-updated")); true', { awaitPromise: false }).catch(() => {});
+  return { uid, modelId, reasonCode, resetAt };
+}
+
 function safeClientRunning() {
   try {
     // workBuddyRunning() deliberately treats a failed non-Windows probe as
@@ -3617,13 +3755,29 @@ async function cdpLoop() {
     // 不静默杀进程；恢复由用户在状态页一键触发（POST /api/client/relaunch）。
     try {
       // clientRunning 已由后台一次性子进程刷新，避免 cdpLoop 周期性阻塞事件循环。
+      const lostDebugPort = clientDebugState.needsDebugRelaunch;
       updateClientDebugState({ cdpConnected: cdp.connected, clientRunning: clientRunningState.value });
+      if (!lostDebugPort && clientDebugState.needsDebugRelaunch && IS_WIN && PROFILE.kind === 'workbuddy' && !PROFILE.customTarget) {
+        try {
+          const processes = verifiedWindowsWorkBuddyProcesses(resolveWorkBuddyBinary());
+          const main = processes.find((p) => Array.isArray(p.Arguments) && !p.Arguments.some((arg) => String(arg).startsWith('--type=')));
+          if (main && Array.isArray(main.Arguments) && !main.Arguments.some((arg) => String(arg).startsWith('--remote-debugging-port'))) {
+            selectWorkBuddyAuthMode(null, main.ExecutablePath);
+          }
+        } catch (_) {}
+      }
     } catch (e) {
       log(`[cdp] 客户端状态探测异常: ${e.message}`);
     }
     // IDE 主窗口（workbench.html）不走主连接：这里每轮独立扫一遍并注入（详见上面的管理器）。
     const standby = clientStandby();
     if (!standby) ideSyncScan().catch((e) => log(`[cdp-ide] IDE 扫描异常: ${e.message}`));
+    // 消息流限流文本兜底：Windows 5.13.2+ 官方把限流提示渲染成 assistant 消息而非 composer 横幅；
+    // 独立探针，只落限流徽标记录，不改变 /api/limit-failover/trigger 的自动续跑判据。
+    if (cdp.connected && !standby && PROFILE.kind === 'workbuddy') {
+      readLimitMessage().then((probe) => recordModelRateLimitFromMessage(probe))
+        .catch((e) => log(`[model-rate-limit] 消息流探针异常: ${String(e && e.message || e).slice(0, 120)}`));
+    }
     // 空闲时仅保留低频重连，仍能发现新启动的客户端，不依赖进程缓存刷新。
     await new Promise((r) => setTimeout(r, standby ? 15000 : CDP_RECONNECT_MS));
   }
@@ -3815,21 +3969,51 @@ function reloadIdeWorkbenchWindows(reason) {
 // 固化了 accountSnapshot / wbSeedToken，Page.reload 只会沿用旧账号首屏快照。
 // 先确认旧进程退出、再经 launcher 拉起；等待 CDP 恢复，避免切号流程返回时
 // 官方页面仍停留在旧账号。
+// 计算「即将以调试端口拉起」的客户端登录模式：5.14.1+ 版本化主程序必为 dev（true），其余为 false/null。
+function plannedRelaunchDevMode() {
+  if (!IS_WIN || PROFILE.kind !== 'workbuddy' || PROFILE.customTarget) return null;
+  try {
+    const rawTarget = resolveWorkBuddyBinary() || PROFILE.appPath;
+    if (!rawTarget) return null;
+    const binary = resolveVersionedOfficialMain(PROFILE, rawTarget) || rawTarget;
+    const port = cdp.port || readCdpPortFile() || CDP_PORT_HINT || 9333;
+    return workBuddyAuthMode(PROFILE, binary, port);
+  } catch (_) { return null; }
+}
+
+// 已写登录文件但尚未重启生效的目标账号（覆盖 reload=false 后续手动重启场景）；logout/完成重启时清空。
+let pendingRelaunchAuth = null;
+
 async function restartWorkBuddyForAccountSwitch(targetUid) {
-  // 主进程会用缓存的 account-snapshot.json 给新窗口注入旧账号；留着它
-  // 即使重启也会先按旧账号 hydrate，因此切号时删除这份派生缓存。
+  // launcher 检测到 CDP 在线时只做幂等注入，不会重启；必须先显式退出。
+  // 登录文件与首屏快照都放在**确认旧进程退出之后**再写：优雅退出时客户端会用内存中的旧身份
+  // 回写 <dataRoot>/auth 副本和 account-snapshot.json，退出前写会被覆盖（#6 同源问题）。
+  await quitWorkBuddy();
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline && safeClientRunning()) {
+    await sleep(500);
+  }
+  if (safeClientRunning()) {
+    throw new Error('旧 WorkBuddy 进程未在 30 秒内退出，已停止重启以避免重复实例');
+  }
+  const nextDevMode = plannedRelaunchDevMode();
+  try {
+    writeRelaunchAuthFromBackup(DATA_DIR, targetUid, nextDevMode === true, log);
+    if (nextDevMode === true || nextDevMode === false) setWorkBuddyAuthMode(nextDevMode);
+  } catch (error) {
+    // 可用性优先：重写失败不阻断拉起客户端，避免用户停留在「应用被退出但未启动」状态。
+    log(`[switch] 退出后重写登录文件失败（继续拉起客户端）: ${String(error && error.message || error).slice(0, 160)}`);
+  }
+  pendingRelaunchAuth = null;
+  // 主进程会用缓存的 account-snapshot.json 给新窗口注入旧账号：退出后再清除并写入目标账号快照。
   const userDataDir = String(process.env.WORKBUDDY_CONFIG_DIR || '').trim()
     || path.join(os.homedir(), String(process.env.WORKBUDDY_DATA_FOLDER_NAME || '.workbuddy').trim());
   const snapshotFile = path.join(userDataDir, 'storage', 'skeleton', 'account-snapshot.json');
   try {
-    if (fs.existsSync(snapshotFile)) {
-      fs.unlinkSync(snapshotFile);
-      log('[switch] 已清除 WorkBuddy 旧账号快照缓存，重启后从登录文件读取账号');
-    }
+    if (fs.existsSync(snapshotFile)) fs.unlinkSync(snapshotFile);
   } catch (error) {
     log(`[switch] 清除账号快照缓存失败: ${error.message}`);
   }
-  // 让新进程首屏快照指向目标账号；内容只取本地已解密账号元数据，不写凭据。
   try {
     const authPath = currentAuthFile();
     const parsed = authPath ? wdCompatDecryptAuthJson(JSON.parse(fs.readFileSync(authPath, 'utf8'))) : null;
@@ -3857,15 +4041,6 @@ async function restartWorkBuddyForAccountSwitch(targetUid) {
     }
   } catch (error) {
     log(`[switch] 改写账号快照缓存失败: ${error.message}`);
-  }
-  // launcher 检测到 CDP 在线时只做幂等注入，不会重启；必须先显式退出。
-  await quitWorkBuddy();
-  const deadline = Date.now() + 30000;
-  while (Date.now() < deadline && safeClientRunning()) {
-    await sleep(500);
-  }
-  if (safeClientRunning()) {
-    throw new Error('旧 WorkBuddy 进程未在 30 秒内退出，已停止重启以避免重复实例');
   }
   await relaunchWorkBuddy();
   log('[switch] 已请求 WorkDaddy launcher 重启 WorkBuddy');
@@ -5255,9 +5430,12 @@ async function runCdpExpression(expression, options = {}) {
   return response && response.result ? response.result.value : null;
 }
 
+
 function readLimitBanner() {
   return runCdpExpression(limitFailover.limitBannerProbeExpression(), { awaitPromise: false });
 }
+
+
 
 /**
  * F2 第二期：读渲染层的**结构化错误**信号（并顺手幂等安装监听）。
@@ -6618,7 +6796,7 @@ function startIdleSwitchbackTicker() {
     if (idleSwitchbackTimer.unref) idleSwitchbackTimer.unref();
   }, IDLE_SWITCHBACK_BOOT_DELAY_MS);
   if (boot.unref) boot.unref();
-  log('[idle-switchback] 已启动：闲置超阈值自动切回主账号（默认 ' + idleSwitchback.DEFAULTS.minutes + ' 分钟，可在「账号」页调整）');
+  log('[idle-switchback] 已启动：闲置超阈值自动切回主账号（默认关闭，可在「账号」页开启并调整阈值 ' + idleSwitchback.DEFAULTS.minutes + ' 分钟）');
   return boot;
 }
 
@@ -7271,6 +7449,9 @@ async function refreshAccountBackupToken(uid, options = {}) {
 }
 
 async function refreshAccountBackupTokenExecute(uid, options = {}) {
+  if (isInactiveAuthAccount(uid) && String((currentAccount() || {}).uid || '') !== String(uid)) {
+    return { root: null, skipped: true, reason: 'inactive-client-session' };
+  }
   const file = accountBackupFile(uid);
   let root;
   let stored;
@@ -7424,7 +7605,7 @@ async function prepareLiveAuthBeforeSwitch(targetUid) {
     log(`[switch] 切号前官方凭证对齐失败: ${String(e && e.message || e).slice(0, 160)}`);
   }
   try {
-    if (AUTH_FILE && fs.existsSync(AUTH_FILE)) backupCurrent(DATA_DIR, log);
+    if (currentAuthFile()) backupCurrent(DATA_DIR, log);
   } catch (e) {
     log(`[switch] 切号前实时登录态备份失败: ${String(e && e.message || e).slice(0, 160)}`);
   }
@@ -13168,8 +13349,16 @@ async function memoryAuditAccount() {
   return { uid: account.uid, identitySource: account.identitySource };
 }
 
+async function memoryAuditAccount() {
+  if (accountSwitchInProgress) return null;
+  const account = await currentAccountWithPageCheck();
+  if (accountSwitchInProgress || !account || account.pendingSwitch ||
+      !['local', 'page'].includes(account.identitySource)) return null;
+  return { uid: account.uid, identitySource: account.identitySource };
+}
+
 function currentAccount() {
-  if (!PROFILE.capabilities.accounts || !AUTH_FILE) return null;
+  if (!PROFILE.capabilities.accounts || !libExports.AUTH_FILE) return null;
   try {
     const resolution = resolveCurrentAuth();
     if (!resolution.file || resolution.ambiguous) return null;
@@ -17004,6 +17193,32 @@ function handleApiRoute(req, res) {
   // ── 模型限流自动切号续跑 ───────────────────────────────────────────────
   // 快路入口：renderer 侧的 MutationObserver 侦测到限流横幅后调这里。
   // 默认会再复核一次页面（防止误报），带 force:true 可跳过复核（用于手动/自测）。
+// 限流徽标的兜底落库：不依赖 renderer 的 React fiber 控制器（Windows 生产构建常拿不到）。
+// 只在 /api/limit-failover/trigger 已用横幅文案精确复核过之后调用，模型与解封时间宁缺勿猜。
+async function recordModelRateLimitFromBanner(banner) {
+  // 只在横幅探针精确判定命中时落库：force 手动测试没有横幅证据，绝不能造出徽标记录。
+  if (!banner || banner.hit !== true) return null;
+  const uid = String((currentAccount() || {}).uid || '').trim();
+  if (!uid || !listAccounts(DATA_DIR).some((a) => String(a.uid || '') === uid)) return null;
+  const hits = (banner && Array.isArray(banner.hits) && banner.hits) || [];
+  const observation = structuredError.observationFrom(null, { hits });
+  const text = String(observation.text || '');
+  const live = await readLiveModel().catch(() => null);
+  const modelId = String((live && live.ok && live.model) || observation.modelId || '').trim();
+  // 读不到模型就不编造 unknown-model：徽标要求真实模型维度，宁可跳过本次兜底。
+  if (!modelId || !/^[^\x00-\x1F\x7F]{1,160}$/.test(modelId)) return null;
+  const reasonCode = MODEL_LIMIT_REPORT_CODES.find((c) =>
+    new RegExp('(?<![0-9])' + c + '(?![0-9])').test(text)) ?? null;
+  const resetAt = Number.isSafeInteger(observation.resetAt) && observation.resetAt > Date.now()
+    ? observation.resetAt : null;
+  await CREDIT_USAGE_STORE.saveModelRateLimit({
+    uid, modelId, modelName: modelId, resetAt,
+    observedAt: Date.now(), source: 'limit-banner', reasonCode,
+  });
+  log(`[model-rate-limit] 横幅复核通过，已兜底记录 uid=${uid.slice(0, 8)} model=${modelId} code=${reasonCode ?? 'unknown'}`);
+  return { uid, modelId, reasonCode, resetAt };
+}
+
   if (req.method === 'POST' && p === '/api/limit-failover/trigger') {
     return readBody(req).then(async (body) => {
       try {
@@ -17024,6 +17239,9 @@ function handleApiRoute(req, res) {
             return json(res, 200, { ok: true, skipped: true, reason: '当前页面没有限流横幅', banner });
           }
         }
+        // 横幅已精确复核 ⇒ 兜底落一条限流徽标记录（异步、失败不影响触发续跑任务）。
+        recordModelRateLimitFromBanner(banner).catch((error) =>
+          log('[model-rate-limit] 横幅兜底记录失败: ' + String(error && error.message || error).slice(0, 160)));
         const run = startAutomationRun(task, { type: 'limit', source });
         log('[limit-failover] 侦测到限流横幅，已触发任务 ' + task.id + ' (source=' + source + (force ? ', force' : '') + ')');
         return json(res, 202, { ok: true, run: automationPublicRun(run), banner });
@@ -17141,6 +17359,43 @@ function handleApiRoute(req, res) {
   }
 
   // 跨账号记忆继承授权：默认不继承；仅显式授权的列明源会话进入目标账号检索范围。
+  if (p === '/api/memory-inheritance') {
+    return (async () => {
+      const account = await memoryAuditAccount();
+      if (!account || !account.uid) return json(res, 409, { ok: false, error: '账号未确认，请稍后重试。' });
+      const uid = account.uid;
+      if (req.method === 'GET') return json(res, 200, { ok: true, currentUid: uid, global: memoryInheritance.globalInfo(DATA_DIR), grants: memoryInheritance.list(DATA_DIR, uid) });
+      if (req.method !== 'POST') return json(res, 405, { ok: false, error: '不支持的请求方法。' });
+      const body = await readBody(req, 4096);
+      if (body && body.action === 'revoke') {
+        const r = memoryInheritance.revoke(DATA_DIR, body.id, uid);
+        return json(res, r.ok ? 200 : 400, r);
+      }
+      if (body && body.action === 'global') {
+        try {
+          const r = memoryInheritance.setGlobal(DATA_DIR, { enabled: body.enabled === true, ttlMs: body.ttlMs, note: '全局互通' });
+          return json(res, 200, r);
+        } catch (e) { return json(res, 400, { ok: false, error: String(e.message || e) }); }
+      }
+      const sourceUid = String((body && body.sourceUid) || '').trim();
+      if (!listAccounts(DATA_DIR).some(a => String(a.uid || '') === sourceUid)) return json(res, 400, { ok: false, error: '源账号不存在。' });
+      const owned = (await sqliteQuery(
+        'SELECT id FROM sessions WHERE user_id=? AND deleted_at IS NULL AND COALESCE(is_background_automation,0)=0',
+        [sourceUid]
+      )).map(r => String(r.id || '')).filter(s => /^[A-Za-z0-9_-]{1,128}$/.test(s));
+      const ownedSet = new Set(owned);
+      const sids = Array.isArray(body && body.sourceSids)
+        ? body.sourceSids.map(s => String(s || '')).filter(s => ownedSet.has(s))
+        : owned;
+      if (!sids.length) return json(res, 400, { ok: false, error: '没有可继承的源会话。' });
+      const result = memoryInheritance.grant(DATA_DIR, {
+        targetUid: uid, sourceUid, sourceSids: sids,
+        ttlMs: body.ttlMs, lineageId: body.lineageId, note: '面板授权继承',
+      });
+      return json(res, 200, result);
+    })();
+  }
+
   if (p === '/api/memory-inheritance') {
     return (async () => {
       const account = await memoryAuditAccount();
@@ -18106,20 +18361,25 @@ function handleApiRoute(req, res) {
         return json(res, 409, { ok: false, quit, relaunched, error: '当前登录文件无法唯一确认，已拒绝退出登录' });
       }
       const targetAuthFile = resolution.file;
+      const authFiles = authStoragePaths(targetAuthFile);
       try {
-        // 必须先停宿主：优雅退出可能把内存中的旧身份重新写回登录文件。
         await quitWorkBuddy();
         quit = true;
-        // Dynamic profiles use targetAuthFile; legacy fixed-path source remains documented as fs.unlinkSync(AUTH_FILE).
-        if (fs.existsSync(targetAuthFile)) {
-          fs.unlinkSync(targetAuthFile); // token 仍保留在 accounts/ 备份里
-          log('[logout] WorkBuddy 已退出，已删除登录文件（假退出，token 未过期，备份保留）');
-        } else {
-          log('[logout] WorkBuddy 已退出，当前无登录文件');
+        pendingRelaunchAuth = null;
+        try { if (currentAuthFile()) backupCurrent(DATA_DIR, log); } catch (_) {}
+        const markerTime = new Date().toISOString();
+        let removed = 0;
+        for (const authFile of authFiles) {
+          if (fs.existsSync(authFile)) {
+            fs.unlinkSync(authFile);
+            removed += 1;
+          }
         }
-        if (fs.existsSync(targetAuthFile)) {
+        for (const authFile of authFiles) writeLogoutMarker(authFile, markerTime);
+        if (authFiles.some((authFile) => fs.existsSync(authFile))) {
           throw new Error('删除登录文件后仍然存在');
         }
+        log(`[logout] WorkBuddy 已退出，删除登录文件 ${removed} 处并写入退出标记（假退出，备份保留）`);
         await relaunchWorkBuddy();
         relaunched = true;
         return json(res, 200, { ok: true, quit, relaunched });
@@ -18317,12 +18577,34 @@ function handleApiRoute(req, res) {
     });
   }
 
+// 半升级自检：inject.js 由构建产物整体覆盖，daemon 侧脚本可能来自旧版本。
+// 启动时核对关键能力标记并暴露到 /api/status，让「页面新、后端旧」不再表现为静默无数据。
+let runtimeCompatCache = null;
+function runtimeScriptCompat() {
+  if (runtimeCompatCache) return runtimeCompatCache;
+  const read = (f) => { try { return fs.readFileSync(path.join(__dirname, f), 'utf8'); } catch (_) { return ''; } };
+  const sessionCost = read('session-cost.js');
+  const self = read('daemon.js');
+  runtimeCompatCache = {
+    sessionCostSpeed: sessionCost.includes('function speedFromCalls('),
+    handoffGenerate: self.includes("p === '/api/handoff/generate'"),
+    memoryInheritance: self.includes("p === '/api/memory-inheritance'"),
+    modelLimitBanner: self.includes('function recordModelRateLimitFromBanner('),
+    modelLimitCodes: self.includes('MODEL_LIMIT_REPORT_CODES'),
+    limitMessage: self.includes('async function recordModelRateLimitFromMessage('),
+  };
+  const missing = Object.keys(runtimeCompatCache).filter((k) => !runtimeCompatCache[k]);
+  if (missing.length) log('[compat] 检测到安装目录脚本能力不齐（疑似半升级）: ' + missing.join(','));
+  return runtimeCompatCache;
+}
+runtimeScriptCompat();
   if (req.method === 'GET' && p === '/api/status') {
     const authenticated = hasApiToken(req);
     const status = {
       ok: true,
       version: DAEMON_VERSION,
       buildId: DAEMON_BUILD_ID,
+      runtimeCompat: runtimeScriptCompat(),
       pid: process.pid,
       privilege: DAEMON_PRIVILEGE,
       profile: { id: PROFILE.id, name: PROFILE.name, kind: PROFILE.kind, mode: PROFILE.mode, capabilities: PROFILE.capabilities },
@@ -18335,6 +18617,7 @@ function handleApiRoute(req, res) {
         // 客户端进程是否在跑 / 调试端口是否可达 / 是否命中「更新后丢失调试端口」状态
         // running 由后台定时刷新（refreshClientRunning），请求线程直读缓存，不再同步探测
         running: clientRunningState.value,
+        developmentAuth: getWorkBuddyAuthMode(),
         cdpReachable: cdp.connected,
         needsDebugRelaunch: clientDebugState.needsDebugRelaunch,
         debugStateUpdatedAt: clientDebugState.updatedAt || null,
@@ -18388,6 +18671,18 @@ function handleApiRoute(req, res) {
       else await quitWorkBuddy();
       if (cdp.connected || ideChannelMounted() || accountSwitchInProgress || batchState.running) {
         return json(res, 409, { ok: false, error: '客户端状态已变化，停止恢复' });
+      }
+      // 若此前有「已写文件但未重启生效」的切号（含 reload=false），客户端刚退出可能用旧内存身份覆盖登录文件，这里重放。
+      const pendingRelaunch = pendingRelaunchAuth;
+      if (pendingRelaunch && pendingRelaunch.uid) {
+        try {
+          const nextDevMode = plannedRelaunchDevMode();
+          writeRelaunchAuthFromBackup(DATA_DIR, pendingRelaunch.uid, nextDevMode === true, log);
+          if (nextDevMode === true || nextDevMode === false) setWorkBuddyAuthMode(nextDevMode);
+          pendingRelaunchAuth = null;
+        } catch (error) {
+          log(`[switch] 一键恢复重写登录文件失败（继续拉起客户端）: ${String(error && error.message || error).slice(0, 160)}`);
+        }
       }
       await relaunchWorkBuddy();
       resetClientDebugState();
@@ -20369,7 +20664,7 @@ function handleApiRoute(req, res) {
   if (req.method === 'POST' && p === '/api/sessions/fork') {
     return readBody(req).then(async (body) => {
       const id = body && body.id;
-      const uid = String((currentAccount() || {}).uid || '').trim();
+  const uid = String((currentAccount() || {}).uid || '').trim();
       if (PROFILE.kind !== 'workbuddy' || !uid || !isValidSessionId(id)) {
         return json(res, 400, { ok: false, error: '无法分支当前会话' });
       }
@@ -21319,6 +21614,7 @@ function handleApiRoute(req, res) {
         releaseRendererReload = body.reload ? beginRendererReloadPriority() : null;
         await prepareLiveAuthBeforeSwitch(uid);
         const acct = switchTo(DATA_DIR, uid, log);
+        pendingRelaunchAuth = { uid: String(acct.uid), savedAt: Date.now() };
         // [2026-10-02 吸纳上游 1.2.11] 文案修正：原来说「重启 WorkBuddy」，但实际**只需刷新窗口**
         // （daemon 已经在下面调 reloadWorkBuddyPage 做 CDP 刷新）。说「重启」会让用户多做一个多余动作。
         // ⚠️ 上游还区分了 codebuddy 的「原生登录态已切换，无需重启客户端」（nativeSwitched），
@@ -22014,7 +22310,7 @@ process.on('SIGTERM', () => {
   releaseDaemonLock();
   try { stopCaffeinate(); } catch (_) {}
   try {
-    if (AUTH_FILE) fs.unwatchFile(AUTH_FILE);
+    for (const f of [libExports.AUTH_FILE, ...clientAuthFiles(true), ...clientAuthFiles(false)].filter(Boolean)) fs.unwatchFile(f);
   } catch (_) {}
   process.exit(0);
 });
