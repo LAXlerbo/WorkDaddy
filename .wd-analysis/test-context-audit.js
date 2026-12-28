@@ -257,7 +257,7 @@ const route = sliceRoute(DAEMON, "if (req.method === 'GET' && p === '/api/contex
 t('G3 路由切片成功（非空且只切了一段）', route.length > 300 && route.length < 4000, route.length);
 t('G4 路由调 auditContext', route.includes('contextAudit.auditContext('));
 t('G5 路由把会话根指向数据根（不是 home）', /sessionRoot:\s*home/.test(route), route.match(/sessionRoot:[^\n]*/));
-t('G6 路由覆盖了记忆与 skill 根', route.includes("path.join(home, 'MEMORY.md')") && route.includes("'plugins', 'cache'"));
+t('G6 路由覆盖了记忆与 skill 根', route.includes('dataRoot: home') && route.includes('account: await memoryAuditAccount()') && route.includes("'plugins', 'cache'"));
 t('G7 路由是只读的（切片里没有写盘/切号调用）',
   !/writeFileSync|writeLimitFailoverState|automationSwitchAccount|fs\.renameSync/.test(route), route.slice(0, 200));
 t('G8 days 参数被夹在 1..90', /Math\.max\(1,\s*Math\.min\(90/.test(route));

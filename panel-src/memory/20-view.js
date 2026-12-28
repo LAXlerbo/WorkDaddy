@@ -21,6 +21,14 @@
     const showInj = button(t('上次带入','Last recall'),()=>{ S.injOpen = !S.injOpen; render(); });
     const injBox = el('div','ckm-inj-box'); injBox.dataset.injectBox='1';
     const injMeta = note(''); injMeta.dataset.injectMeta='1';
+    const inherit = button(t('记忆继承授权','Memory inheritance'),()=>{ if (window.__wbsOpenMemoryInheritance) window.__wbsOpenMemoryInheritance(); });
+    inherit.dataset.memInherit='1';
+    const handoff = button(t('生成交接摘要','Generate handoff'),()=>{ if (window.__wbsOpenHandoff) window.__wbsOpenHandoff(); },'pri');
+    handoff.dataset.memHandoff='1';
+    const handoffBox = el('section','ckm-handoff'); handoffBox.setAttribute('data-handoff-box','1');
+    handoffBox.append(el('div','ckm-handoff-t',t('交接导出','Handoff export')),
+      note(t('一次性导出工作上下文，不写入记忆、不自动关联；生成后需手动复制到新会话。','One-time export of working context. Not stored in memory and not linked automatically; copy manually into a new conversation.')),
+      row(el('span','ckm-grow'),handoff));
     const fact = setting('factExtract',t('自动提炼事实','Auto-extract facts'),'fact');
     const toFacts = button(t('查看事实','View facts'),()=>{S.adv=false; change('facts');});
     const maintenance = setting('consolidate',t('自动整理事实','Auto-organize facts'),'consolidate');
@@ -32,7 +40,7 @@
     const rebuildAll = button(t('重建全库','Rebuild library'),()=>maintain(true));
     const clear = button(t('清空全部索引','Clear all indexes'),()=>maintain(true,true),'danger');
     advBox.append(note(t('自动索引只控制新对话的收录。以下开关独立生效。','Auto-index controls new messages only. The following settings are independent.')),
-      row(inj,showInj),injMeta,injBox,row(fact,toFacts),note(t('提炼会将对话片段发送给模型，可能消耗额度。','Extraction sends excerpts to the model and may use credits.')),
+      row(inj,showInj),injMeta,injBox,row(inherit),row(fact,toFacts),note(t('提炼会将对话片段发送给模型，可能消耗额度。','Extraction sends excerpts to the model and may use credits.')),
       row(maintenance),note(t('按已有规则定期整理全库事实，可在“整理”中查看历史。','Runs library maintenance using your existing rules. See Organize for history.')),
       row(temp,run),tsMeta,row(index,rebuild,rebuildAll,clear));
     const pick = button('',togglePop,'ckm-trig ckm-pick'); pick.setAttribute('aria-haspopup','dialog'); pick.setAttribute('aria-expanded','false');
@@ -64,8 +72,8 @@
     const msg = el('div','ckm-msg'); msg.setAttribute('role','status');
     const error = el('div','ckm-err'); error.setAttribute('role','alert');
     list = el('div','ckm-list');
-    scroll.append(stat,advBox,sessionBar,nav,factTools,searchTools,msg,error,list);
-    ui={scroll,stat,big,detail,detBox,advBox,advBtn,refreshBtn,enabled,inj,injMeta,showInj,injBox,fact,maintenance,temp,tsMeta,run,index,rebuild,rebuildAll,clear,pick,sessionBar,trackBtn,drop,nav,fq,filter,factTools,extract,input,deep,searchTools,msg,error};
+    scroll.append(stat,advBox,handoffBox,sessionBar,nav,factTools,searchTools,msg,error,list);
+    ui={scroll,stat,big,detail,detBox,advBox,handoffBox,advBtn,refreshBtn,enabled,inj,injMeta,showInj,injBox,fact,maintenance,temp,tsMeta,run,index,rebuild,rebuildAll,clear,pick,sessionBar,trackBtn,drop,nav,fq,filter,factTools,extract,input,deep,searchTools,msg,error};
     render();
   }
   function setting(key,label,attr) {

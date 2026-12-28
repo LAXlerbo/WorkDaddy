@@ -163,6 +163,7 @@
     var MESSAGE_NAV_ENABLED_KEY = 'workdaddy.session.messageNavigationEnabled';
     var SELECTION_QUOTE_ENABLED_KEY = 'workdaddy.session.selectionQuoteEnabled';
     var FORK_ENABLED_KEY = 'workdaddy.session.forkEnabled';
+    var COMPOSER_STATS_ENABLED_KEY = 'workdaddy.session.composerStatsEnabled';
     var FORK_OPEN_KEY = 'workdaddy.session.pendingForkOpen.' + PROFILE_ID;
     function readMessageNavigationEnabled() {
       try { return localStorage.getItem(MESSAGE_NAV_ENABLED_KEY) !== '0'; } catch (_) { return true; }
@@ -182,11 +183,18 @@
     function writeForkEnabled(enabled) {
       try { localStorage.setItem(FORK_ENABLED_KEY, enabled ? '1' : '0'); } catch (_) {}
     }
+    function readComposerStatsEnabled() {
+      try { return localStorage.getItem(COMPOSER_STATS_ENABLED_KEY) !== '0'; } catch (_) { return true; }
+    }
+    function writeComposerStatsEnabled(enabled) {
+      try { localStorage.setItem(COMPOSER_STATS_ENABLED_KEY, enabled ? '1' : '0'); } catch (_) {}
+    }
     var sessState = {
       stash: true,
       messageNav: readMessageNavigationEnabled(),
       selectionQuote: readSelectionQuoteEnabled(),
       fork: readForkEnabled(),
+      composerStats: readComposerStatsEnabled(),
       phrase: true,
       themeTakeover: CAPS.themeTakeover !== false,
       phrases: [],
@@ -222,12 +230,15 @@
       var swN = pane0 && pane0.querySelector('#wbs-sess-message-nav');
       var swQ = pane0 && pane0.querySelector('#wbs-sess-selection-quote');
       var swF = pane0 && pane0.querySelector('#wbs-sess-fork');
+      var swC = pane0 && pane0.querySelector('#wbs-sess-composer-stats');
       var swP = pane0 && pane0.querySelector('#wbs-sess-phrase');
       var area = pane0 && pane0.querySelector('#wbs-qp-area');
       if (swS) swS.checked = !!sessState.stash;
       if (swN) swN.checked = !!sessState.messageNav;
       if (swQ) swQ.checked = !!sessState.selectionQuote;
       if (swF) swF.checked = !!sessState.fork;
+      if (swC) swC.checked = !!sessState.composerStats;
+      composerStats.setEnabled(!!sessState.composerStats);
       if (swP) swP.checked = !!sessState.phrase;
       var themeSwitch = themePane && themePane.querySelector('#wbs-theme-takeover');
       if (themeSwitch) themeSwitch.checked = sessState.themeTakeover;
@@ -1063,6 +1074,153 @@
       var ed = findComposer();
       return composerHasContent(ed);
     }
+    var composerStats = (function () {
+      var el = null, timer = null, enabled = false, sid = '', epoch = 0, busy = false;
+      var lastCost = null, lastRead = 0, observed = 0, due = 0;
+      var MODE_KEY = 'workdaddy.session.composerStatsMode', mode = 'stream';
+      try {
+        var saved = localStorage.getItem(MODE_KEY);
+        if (saved === 'avg' || saved === 'e2e') mode = saved;
+      } catch (_) {}
+      function sessionId() {
+        var id = (window.__wbsAdapter && window.__wbsAdapter.currentActiveSessionId) || getConversationId();
+        return id && id !== 'unknown' && !/^title:/.test(id) ? id : '';
+      }
+      function currentStream() {
+        if (typeof streamRate === 'undefined' || !streamRate) return null;
+        var st = streamRate.status();
+        return st.available && st.convId === sid ? st : null;
+      }
+      function draw() {
+        if (!el || !enabled) return;
+        var en = /^en/i.test(document.documentElement.lang || '');
+        var sp = lastCost && lastCost.speed;
+        var wall = mode === 'e2e', count = mode === 'avg' ? 30 : 5;
+        var sample = sp && (wall ? sp.e2e : count === 5 ? sp.recent : sp);
+        var rate = sample && typeof sample.overallTokPerSec === 'number' ? sample.overallTokPerSec : sample && sample.tokPerSec;
+        var valid = typeof rate === 'number' && isFinite(rate);
+        var st = currentStream(), live = !!(st && st.streaming);
+        var hit = sample && sample.replyHitRate;
+        var cache = typeof hit === 'number' && hit >= 0 && hit <= 1
+          ? (hit > 0 && hit < 1 ? (Math.floor(hit * 1000) / 10) : hit * 100) + '%' : '—';
+        var tag = wall ? '120s' : (en ? 'Last ' : '近') + count;
+        // 结算后的真实数据：悬停随时可查，生成结束后主位展示；生成期间不冒充实时 tok/s。
+        var tip = wall
+          ? (en ? 'Completed output tokens in the last 120 seconds / 120 s (throughput including waiting).' : '近 120 秒完成的调用输出 ÷ 120 秒（产出吞吐，含等待时间）。')
+          : (en ? 'Last ' + count + ' successful calls: output tokens / total call time including first-token wait, reasoning and tool arguments, excluding external tools.'
+                : '最近 ' + count + ' 次成功调用：总输出 token ÷ 调用总耗时（含首字等待、推理与工具参数，不含外部工具执行）。');
+        if (sample && sample.calls) {
+          tip += valid ? (en ? ' Samples: ' : ' 样本：') + sample.calls + ' · ' + sample.output + ' tok / ' + (sample.genMs / 1000).toFixed(2) + ' s.'
+            : (en ? ' No eligible samples.' : ' 暂无有效样本。');
+          if (sample.tokPerSec !== null && sample.tokPerSec !== rate) {
+            tip += (en ? ' Post-first-token generation ' : ' 首字后纯生成 ') + sample.tokPerSec.toFixed(1) + ' tok/s.';
+          }
+          if (sample.genMs && sample.genMs > sample.decodeMs) {
+            tip += (en ? ' Avg first-token wait ' : ' 首字等待平均 ') + (sample.ttftMs / sample.calls / 1000).toFixed(2) + ' s'
+              + (en ? ', share ' : '，占 ') + Math.round((sample.genMs - sample.decodeMs) / sample.genMs * 100) + '%'
+              + (en ? '; overall throughput incl. wait ' : '；含等待整体吞吐 ') + (sample.overallTokPerSec ?? '—') + ' tok/s.';
+          }
+        }
+        if (sp && sp.model) tip += ' ' + sp.model + (en ? '.' : '。');
+        tip += en ? ' Cache: reply calls (message) only, reported reads / input in this window; tool-call rounds are excluded. Click to switch.'
+          : ' 缓存：仅统计正文回复轮已上报的命中 token ÷ 输入 token，不含工具调用轮。点击切换统计范围。';
+        if (sample && sample.hitRate !== null && sample.hitRate !== undefined && hit !== sample.hitRate) {
+          tip += (en ? ' All-call cache (incl. tools): ' : ' 含工具调用的全部调用缓存：') + (sample.hitRate * 100).toFixed(1) + '%.';
+        }
+        var text;
+        if (live) {
+          var flow = st.phase === 'text' && st.tokPerSec !== null
+            ? (en ? '≈ ' : '≈ ') + st.tokPerSec.toFixed(1) + ' tok/s'
+            : (en ? (st.phase === 'tool' ? 'Running tool' : 'Waiting for first token') : (st.phase === 'tool' ? '工具执行中' : '首字等待中'));
+          // 实时阶段不显示缓存率：ACP usage 只给局部命中字段且无法区分工具调用与正文轮。
+          text = (en ? 'Live ' : '实时 ') + flow;
+          tip = (en ? 'Live visible-text tok/s, refreshed every second: streamed characters x a token/character ratio calibrated from pure-text server usage. Tool-call payloads are not streamed as text and are excluded; cache hit rate is withheld until settlement because ACP usage cannot separate reply rounds from tool rounds.'
+                    : '实时可见文本流 tok/s（每秒刷新）：可见文本字符数 × 纯文本轮服务端 usage 校准的 token/字符系数；工具调用输出不推文本帧，不纳入实时统计。实时阶段不显示缓存率，因 ACP usage 无法区分正文回复轮与工具调用轮，结算后仅按正文回复轮统计。')
+            + (en ? ' Settled stats: ' : ' 已结算真实统计：') + tip;
+        } else {
+          text = tag + '  ' + (valid ? rate.toFixed(1) + ' tok/s' : '—') + ' · ' + (en ? 'Cache ' : '缓存 ') + cache;
+        }
+        if (el.textContent !== text || el.title !== tip) {
+          if (el.textContent !== text) el.textContent = text;
+          el.title = tip;
+          el.setAttribute('aria-label', text + '。' + tip);
+        }
+        el.classList.toggle('live', live);
+      }
+      function toggle() {
+        mode = mode === 'stream' ? 'avg' : (mode === 'avg' ? 'e2e' : 'stream');
+        try { localStorage.setItem(MODE_KEY, mode); } catch (_) {}
+        draw();
+      }
+      function reset(id) {
+        sid = id; epoch++; busy = false; lastCost = null; observed = 0; lastRead = 0; due = 0;
+      }
+      function place() {
+        if (!enabled) return false;
+        var match = WBS_COMPAT.findComposerToolbar(document), anchor = match && match.element;
+        var area = anchor && anchor.closest('.conversation-input-area');
+        var footer = area && area.querySelector(':scope > .conversation-input-area__disclaimer');
+        // 找不到同一输入区的页脚时不回插工具栏，也不悬浮到别的会话上。
+        if (!footer || !isComposerAnchorVisible(anchor) || !footer.querySelector('.wb-homepage-disclaimer')) {
+          if (el && el.isConnected) el.remove();
+          if (sid) reset('');
+          return false;
+        }
+        var id = sessionId(), changed = id !== sid;
+        if (changed) reset(id);
+        if (!el) {
+          var stale = document.querySelectorAll('#wbs-composer-stats');
+          for (var i = 0; i < stale.length; i++) stale[i].remove();
+          el = document.createElement('button');
+          el.type = 'button'; el.id = 'wbs-composer-stats'; el.className = 'wbs-composer-stats';
+          el.setAttribute('data-wbs-i18n-skip', '1');
+          el.addEventListener('click', toggle);
+        }
+        if (el.parentNode !== footer) { footer.appendChild(el); changed = true; }
+        if (changed) draw();
+        return !!sid;
+      }
+      function readCost() {
+        if (busy || !sid) return Promise.resolve();
+        var request = epoch, id = sid;
+        busy = true; lastRead = Date.now(); due = 0;
+        return api('/api/session-cost?sessionId=' + encodeURIComponent(id) + '&rounds=10')
+          .catch(function () { return null; }).then(function (r) {
+            if (request !== epoch) return;
+            busy = false;
+            if (!enabled || id !== sessionId()) return;
+            lastCost = r && r.ok && r.data && (!r.data.sessionId || r.data.sessionId === id) ? r.data : null;
+            draw();
+          });
+      }
+      function refresh() { return !document.hidden && place() ? readCost() : Promise.resolve(); }
+      function tick() {
+        if (document.hidden || !place()) return;
+        var st = currentStream(), now = Date.now();
+        // 每秒只检查状态；结算后合并刷新，避开服务端 5 秒缓存，不逐帧扫描日志。
+        if (st && st.turns !== observed) {
+          observed = st.turns;
+          if (!due) due = Math.max(lastRead + 5500, now + 500);
+        }
+        if (!lastRead || now - lastRead >= 30000 || (due && now >= due)) readCost();
+        draw();
+      }
+      function setEnabled(v) {
+        var next = !!v;
+        if (next === enabled) return;
+        enabled = next;
+        if (timer) { clearInterval(timer); timer = null; }
+        if (!enabled) {
+          if (el) { el.remove(); el = null; }
+          reset(''); return;
+        }
+        refresh(); timer = setInterval(tick, 1000);
+      }
+      return { setEnabled: setEnabled, sync: place, refresh: refresh, toggle: toggle };
+    })();
+    try { window.__wbsComposerStats = composerStats; } catch (_) {}
+    composerStats.setEnabled(!!sessState.composerStats);
+    registerDisposer(function () { composerStats.setEnabled(false); });
     var stashSyncThrottle;
     function syncStash() {
       if (!alive) return;
@@ -1076,6 +1234,7 @@
       clearTimeout(stashSyncThrottle);
       // 节流 30ms：比 120ms 响应更快（接近原生 React 按钮的体感），仍能合并快速连续触发
       stashSyncThrottle = setBuildTimeout(function () {
+        composerStats.sync();
         // 登录、设置等页面没有会话锚点时隐藏两个按钮；不保留上个页面的固定坐标。
         if (isWelcomePage() || !insertStash()) {
           stashBtn.style.display = 'none';

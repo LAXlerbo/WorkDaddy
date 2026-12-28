@@ -156,8 +156,19 @@ console.log('==== [2] 归属、窗口与缓存 ====');
   const beta = stats.models.find((r) => r.model === 'beta');
   eq(alpha.thinkingSec, 2, 'J14 alpha 思考秒数精确');
   eq(beta.thinkingSec, 3, 'J15 beta 思考秒数精确');
-  near(alpha.tokPerSec, 1000, 'J16 alpha tok/s 精确');
-  near(beta.tokPerSec, 1000, 'J17 beta tok/s 精确');
+  eq(alpha.tokPerSec, null, 'J16 无同源逐调用耗时时 tok/s 留空，不再用 traces 秒数除全量输出');
+  const timed = thinking.buildThinkingStats({
+    root, days: 7, now: NOW, callPoints: [],
+    models: [{ model: 'alpha', output: 2000, calls: 2 }, { model: 'beta', output: 3000, calls: 3 }],
+    creditByModel: { alpha: { credit: 2, count: 2 }, beta: { credit: 3, count: 3 } },
+    callTiming: {
+      alpha: { key: 'alpha', output: 2000, durationMs: 4000, ttftMs: 1000, calls: 2, replyCached: 0, replyInput: 0, allCached: 0, allInput: 0, replyCalls: 0 },
+      beta: { key: 'beta', output: 3000, durationMs: 6000, ttftMs: 1500, calls: 3, replyCached: 0, replyInput: 0, allCached: 0, allInput: 0, replyCalls: 0 },
+    },
+  });
+  near(timed.models.find((r) => r.model === 'alpha').tokPerSec, 500, 'J17 alpha 同源 tok/s = 输出 ÷ 调用总耗时');
+  near(timed.models.find((r) => r.model === 'beta').tokPerSec, 500, 'J17b beta 同源 tok/s');
+  near(timed.totals.tokPerSec, 500, 'J17c 总量同源 tok/s');
   eq(stats.coverage.attributedRatio, 1, 'J18 归属率 100%');
   const second = thinking.buildThinkingStats({ root, days: 7, now: NOW, callPoints: [] });
   eq(second.files.reused, 2, 'J19 第二次按 (mtime,size) 命中缓存');

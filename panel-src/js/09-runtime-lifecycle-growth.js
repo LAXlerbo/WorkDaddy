@@ -856,6 +856,15 @@
         if (!sessState.selectionQuote) hideSelectionQuoteButton();
         else scheduleSelectionQuoteButton();
       });
+      var swC = pane2.querySelector('#wbs-sess-composer-stats');
+      if (swC) {
+        swC.checked = !!sessState.composerStats;
+        swC.addEventListener('change', function () {
+          sessState.composerStats = !!this.checked;
+          writeComposerStatsEnabled(sessState.composerStats);
+          if (composerStats) composerStats.setEnabled(sessState.composerStats);
+        });
+      }
       var swF = pane2.querySelector('#wbs-sess-fork');
       if (swF) {
         swF.checked = sessState.fork;

@@ -51,12 +51,13 @@ function handle() {
     // ⚠️ daemon 的 configure 在别的进程里，这里必须自己配一次，
     //   否则 baseDir() 会退回到默认 %APPDATA%\WorkDaddy，与真实数据目录不一致时读不到库。
     const os = require('os');
-    const dataDir = process.env.APPDATA
-      ? path.join(process.env.APPDATA, 'WorkDaddy')
-      : path.join(os.homedir(), 'AppData', 'Roaming', 'WorkDaddy');
-    ck.configure({
-      dataRoot: path.join(os.homedir(), '.workbuddy'),
-      dataDir: dataDir,
+    const lib = require(path.join(__dirname, 'lib.js'));
+    if (process.argv.some(a => a.startsWith('--profile=') || a.startsWith('--data-dir='))) ck.configureFromArgs(process.argv);
+    else ck.configure({
+      dataRoot: profiles.getProfile().dataRoot,
+      dataDir: typeof lib.defaultDataDir === 'function' ? lib.defaultDataDir() :
+        (process.env.APPDATA ? path.join(process.env.APPDATA, 'WorkDaddy')
+          : path.join(os.homedir(), 'AppData', 'Roaming', 'WorkDaddy')),
       log: () => {},   // hook 进程不写日志文件：生命周期太短，写日志纯属浪费
     });
     const r = ck.promptInjection(payload);

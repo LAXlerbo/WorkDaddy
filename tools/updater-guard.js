@@ -114,33 +114,32 @@ check('C1', 'UPDATE_REPO 指向自己的仓库且形如 owner/repo', () => {
   must(m[1] !== 'babygoton/WorkDaddy', 'UPDATE_REPO 被改回上游，等于放弃自建发行');
   return m[1];
 });
-check('C2', 'UPSTREAM_REPO 指向原作者仓库', () => {
-  const m = pick(daemon, /const UPSTREAM_REPO = process\.env\.WBSWITCH_UPSTREAM_REPO \|\| '([^']+)'/, 'UPSTREAM_REPO');
-  must(/^[\w.-]+\/[\w.-]+$/.test(m[1]), `UPSTREAM_REPO=${m[1]} 不是 owner/repo`);
-  return m[1];
+check('C2', '已完全移除上游版本参照逻辑', () => {
+  for (const key of ['UPSTREAM_REPO', 'UPSTREAM_API', 'UPSTREAM_VERSION', 'checkUpstreamUpdate',
+    'checkUpdateBoth', 'UPDATE_UPSTREAM_CACHE', 'upstreamUpdateState']) {
+    must(!daemon.includes(key), `daemon 仍包含 ${key}`);
+  }
+  return '无上游版本对照常量、缓存与检查函数';
 });
 
 // ---------- D. 双版本语义 ----------
-check('D1', 'DAEMON_VERSION / UPSTREAM_VERSION 均为 3 段且 上游 <= 修改版', () => {
+check('D1', 'DAEMON_VERSION 为 3 段', () => {
   const self = pick(daemon, /const DAEMON_VERSION = '([^']+)'/, 'DAEMON_VERSION')[1];
-  const up = pick(daemon, /const UPSTREAM_VERSION = '([^']+)'/, 'UPSTREAM_VERSION')[1];
   must(is3Seg(self), `DAEMON_VERSION=${self} 不是 3 段`);
-  must(is3Seg(up), `UPSTREAM_VERSION=${up} 不是 3 段`);
-  must(cmp3(self, up) >= 0, `修改版 ${self} 低于上游基线 ${up}，更新比较会错乱`);
-  return `修改版 ${self} / 上游基线 ${up}`;
+  return `当前版本 ${self}`;
 });
-check('D2', '/api/about 返回双版本字段', () => {
-  for (const key of ['selfVersion', 'upstreamVersion', 'upstreamRepo']) {
-    must(new RegExp(key + ':').test(daemon), `/api/about 缺少 ${key}`);
-  }
-  return 'selfVersion / upstreamVersion / upstreamRepo 齐全';
+check('D2', '/api/about 返回本修改版版本字段', () => {
+  must(/selfVersion:/.test(daemon), '/api/about 缺少 selfVersion');
+  must(!/upstreamVersion:/.test(daemon) && !/upstreamRepo:/.test(daemon), '/api/about 仍返回上游版本参照字段');
+  return 'selfVersion 就位且无上游版本参照字段';
 });
-check('D3', '/api/update-check 返回双源结果与可安装判定', () => {
-  for (const key of ['anyUpdate', 'checkedVia', 'installable', 'selfReleaseMissing']) {
+check('D3', '/api/update-check 返回单源结果与可安装判定', () => {
+  for (const key of ['checkedVia', 'installable', 'selfReleaseMissing']) {
     must(new RegExp(key + ':').test(daemon), `versionCheckPayload 缺少 ${key}`);
   }
-  must(/checkUpdateBoth\(/.test(daemon), '缺少 checkUpdateBoth（双源检查入口）');
-  return 'anyUpdate / checkedVia / installable / selfReleaseMissing 齐全';
+  must(/checkUpdate\(force\)/.test(daemon), '缺少 checkUpdate（单源检查入口）');
+  must(!/anyUpdate:/.test(daemon), 'versionCheckPayload 仍输出 anyUpdate');
+  return 'checkedVia / installable / selfReleaseMissing 齐全';
 });
 check('D4', '「关于」页有检查更新按钮与当前版本元素，不再展示上游基线', () => {
   for (const id of ['wbs-check-update', 'wbs-self-ver', 'wbs-ver-status', 'wbs-upstream-tip']) {

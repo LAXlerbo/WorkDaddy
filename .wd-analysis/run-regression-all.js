@@ -29,7 +29,7 @@ const SUITES = [
   ['test-login-tip-i18n.js', 19],  // 2026-09-21 冲突文案：+1 源码取真身的分叉标题断言
   ['test-space-sort.js', 65],
   ['test-token-stats-attribution.js', 7],
-  ['test-stats-t20-discipline.js', 139],  // 2026-09-23 T23（统计工程纪律五条）+ T20（思考效率与模型性价比）：宁缺勿猜（时间戳不留空回落/派生指标 null 不是 0/undated 台账）+ 只读打开（含写模式反向守卫）+ 只读头尾（单行 JSON 头部探测回归）+ 参数组合报错 + 命中率分母守卫 + 模型归属两路径（歧义/无候选/多模型一律不摊派）+ 三源合成派生口径精确 + credit 只来自权威表（含反向守卫）+ 缓存增量与版本号重建 + daemon/inject/i18n 接线静态守卫
+  ['test-stats-t20-discipline.js', 145],  // 2026-09-23 T23（统计工程纪律五条）+ T20（思考效率与模型性价比）：宁缺勿猜（时间戳不留空回落/派生指标 null 不是 0/undated 台账）+ 只读打开（含写模式反向守卫）+ 只读头尾（单行 JSON 头部探测回归）+ 参数组合报错 + 命中率分母守卫 + 模型归属两路径（歧义/无候选/多模型一律不摊派）+ 三源合成派生口径精确 + credit 只来自权威表（含反向守卫）+ 缓存增量与版本号重建 + daemon/inject/i18n 接线静态守卫
   ['test-scheduled-send.js', 184],
   ['test-schedule-verify.js', 254],
   ['test-archive-isolation.js', 79],  // v1.3.8 归档仅主账号（63）；v1.7.1 补来源②：主账号 archived lineage 在其他账号上的【活行】（不限 status）也纳入清理，修「先取消归档→切号复制→再归档」留下的 completed 副本清不掉（+16）
@@ -63,7 +63,14 @@ const SUITES = [
   ['test-account-health.js', 139],  // v1.4.5 F2：13 层分类顺序（含两条反向对照）+ 三条迁移纪律（不加深 / 取更远者 / 硬不降级）+ A5 分级排除 + A8 双状态位与幂等 + daemon 端点与切片反向守卫 + 面板徽标/i18n/CSS + mac 白名单；2026-09-23 补 E25 传递闭包白名单守卫 +1
   ['test-failover-manual.js', 62],  // F5：手动「换号并续跑」入口 —— markBlocked 三态（缺省零变化 / false 不写限流窗口）+ ports 装配与 core 分居两处（含模块级名字打错的静态守卫）+ 手动路由两个前置刻意不要求且立即 202 + status 透出不带正文 + 面板整句词条与 data-wbs-i18n-skip（数据不被当文案翻）
   ['test-context-audit.js', 59],  // 省 token 吸纳：上下文体检（记忆/skill 体积 + 会话成本形状）—— frontmatter 块标量 / 阈值分级 / 目录树行数真数 / 副本行去重 / sessionRoot 默认值回归（第一版传 home 导致会话维度静默全零）+ daemon 路由只读性静态守卫
-  ['test-context-fix.js', 60],  // 省 token 吸纳（执行侧）：context-fix 只移动不删除 + 认 installed_plugins.json 保留激活版本（不靠目录名猜）+ dryRun 不碰盘 + 幂等 + 未知 fixId 拒绝 + daemon fix 路由只收 fixId 不收路径 + 面板折叠化与体检按钮接线 + B1 交接摘要（buildHandoff 纯函数 + GET /api/handoff 只读）
+  ['test-context-fix.js', 60],  // 省 token 吸纳（执行侧）：context-fix 只移动不删除 + 认 installed_plugins.json 保留激活版本（不靠目录名猜）+ dryRun 不碰盘 + 幂等 + 未知 fixId 拒绝 + daemon fix 路由只收 fixId 不收路径 + 面板折叠化与体检按钮接线 + AI 交接预览及确认生成接线
+  ['test-work-handoff.js', 72],
+  ['test-composer-stats.js', 36],
+  ['test-stream-rate.js', 23],
+  ['test-memory-account-isolation.js', 20],
+  ['test-memory-inheritance.js', 28],
+  ['test-memory-cross-channel.js', 13],  // AI 工作交接：来源隔离、确认快照、模型请求、异常及面板编辑复制
+  ['test-memory-paths.js', 27],  // 两处体检的账号目录、档案范围及旧版兼容
   ['test-memory-governance.js', 106],  // B2 记忆治理巡检：三层分层判据（云端/用户级/工作区/日档）+ 四类错层假阳性必须被排掉（中缀路径 / HTTP 路由 / 通配 / `..`）+ 死指针只认反引号路径且排占位符 + **只提醒不自动改写**（fix.kind 恒为 paste、counts.autoFixable 恒为 0、无 /api/memory-audit/fix 路由）+ mac 白名单两处 + CRLF 纪律
   ['test-structured-error.js', 102],  // F2 第二期（渲染层结构化错误）+ A3（模型级冷却）：形状无关扫描（多字段容错/不误报/循环与深度安全）+ 合成观测「无信号时与 F2 之前逐字相同」+ CDP 表达式自包含且伪页面真跑（幂等/抗 adapter 重建/sink 不外抛/环上限）+ isUsableForFailover 第 4 参 modelId（不传零变化）+ pickFailoverTarget 透传 + 切片反向守卫 + mac 白名单
   ['test-usage-unified-credit.js', 52],  // 2026-09-23 统一用量看板积分口径：同 id 只计一次（含旧实现 3× 对照）+ 权威源 credit_usage_records 三维聚合 + 兜底去重 + 窗口过滤 + 看板模板占位符/转义/内联脚本可解析 + daemon queryCredit 接线与「分子分母同区间」守卫；同日补 F 组（会话排行标题装配）：来源标注不留空白 + 第三方已给标题**也要脱敏**（官方自动标题＝首条提问截断）+ 血缘接回原始 id（缺 sessionIndex 就接不回）+ 查不到留空计 unresolved 不编造 + 快照只收非空真标题
@@ -200,7 +207,7 @@ const SUITES = [
   ['test-wallpaper-performance.js', 3],
   ['test-windows-client-compat.js', 61],
   ['test-relaunch-ports.js', 12],  // #4 窗口恢复、辅助进程与 #5 端口回退
-  ['test-thinking-jsonl-compat.js', 32],
+  ['test-thinking-jsonl-compat.js', 34],
   ['test-memory-extract-fallback.js', 21],
   ['test-wb-versioned-key-candidates.js', 13],
   ['test-update-download-mirror.js', 60],

@@ -30,6 +30,7 @@ const crypto = require('crypto');
 let CFG = {
   dataRoot: '',   // 会话数据根，= PROFILE.dataRoot（WorkBuddy 的 ~/.workbuddy）
   dataDir: '',    // 本插件数据目录，= daemon 的 DATA_DIR
+  profile: '',    // 渠道标识，= PROFILE.id（workbuddy-cn / workbuddy-ai …）
   log: () => {},
 };
 
@@ -37,6 +38,7 @@ function configure(opts) {
   const o = opts || {};
   if (o.dataRoot) CFG.dataRoot = String(o.dataRoot);
   if (o.dataDir) CFG.dataDir = String(o.dataDir);
+  if (o.profile) CFG.profile = String(o.profile);
   if (typeof o.log === 'function') CFG.log = o.log;
   // dataDir 变了 ⇒ 配置文件位置也变了，必须以新路径重读一次
   loadConf();
@@ -1358,6 +1360,66 @@ function officialSessions(opts) {
   }
   _offCache = { at: now, map: out };
   return out;
+}
+
+/* ===== 账号归属隔离（P0-2） =====
+ * ck.db 是 profile 级共享库，seg / fact / ent 只按 sid 索引、不带 user_id。
+ * 跨会话检索一律按官方 workbuddy.db 的 sid → user_id 限定在同账号内；
+ * 归属无法确认时返回空集合（fail closed），不跨账号带入。
+ */
+let _ownerCache = { at: 0, bySid: new Map(), byUid: new Map() };
+const OWNER_TTL = 10000;
+function accountOwners(opts) {
+  const o = opts || {};
+  const now = Date.now();
+  if (!o.fresh && _ownerCache.bySid.size && now - _ownerCache.at < OWNER_TTL) return _ownerCache;
+  const bySid = new Map(), byUid = new Map();
+  try {
+    const { DatabaseSync } = require('node:sqlite');
+    const f = officialDbFile();
+    if (fs.existsSync(f)) {
+      const db = new DatabaseSync(f, { readOnly: true });
+      try {
+        db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=600;');
+        const rows = db.prepare(
+          "SELECT id, user_id FROM sessions WHERE user_id IS NOT NULL AND user_id <> '' " +
+          'AND deleted_at IS NULL AND COALESCE(is_background_automation,0)=0'
+        ).all();
+        for (const r of rows) {
+          const sid = String(r.id || ''), uid = String(r.user_id || '');
+          if (!sid || !uid) continue;
+          bySid.set(sid, uid);
+          if (!byUid.has(uid)) byUid.set(uid, new Set());
+          byUid.get(uid).add(sid);
+        }
+      } finally { db.close(); }
+    }
+  } catch (_) {}
+  _ownerCache = { at: now, bySid, byUid };
+  return _ownerCache;
+}
+
+function accountScope(sid, opts) {
+  const o = opts || {};
+  const map = accountOwners(o);
+  const key = String(sid || '').trim();
+  let uid = key && key !== '%' ? map.bySid.get(key) : '';
+  if (!uid && (!key || key === '%')) {
+    const bind = bindInfo();
+    const active = (bind && bind.sid) || ((findActiveSession({ fresh: true }) || {}).sid || '');
+    uid = active ? map.bySid.get(String(active)) : '';
+  }
+  if (!uid && o.uid) uid = String(o.uid);
+  const sids = uid ? new Set(map.byUid.get(uid) || []) : new Set();
+  // 授权继承：仅把用户显式授权且仍在官方库有效的源会话加入范围，默认不继承。
+  const inherited = uid ? require('./memory-inheritance').inheritedSids(CFG.dataDir, uid, undefined, [...map.bySid.keys()]) : new Set();
+  for (const s of inherited) if (map.bySid.has(s)) sids.add(s);
+  return { uid, sids, inherited, known: !!uid && sids.size > 0 };
+}
+
+function sqlIn(list) {
+  const arr = [...list];
+  return arr.length ? '(' + arr.map(() => '?').join(',') + ')' : '(NULL)';
 }
 
 /**
@@ -2834,7 +2896,7 @@ async function callFactModel(ep, prompt, opts) {
   const t0 = Date.now();
   const body = {
     model: ep.model,
-    messages: [{ role: 'user', content: prompt }],
+    messages: [...(o.system ? [{role: "system", content: o.system}] : []), { role: 'user', content: prompt }],
     // 4096 实测够用（正文 500~1400 token），且比 8192 少等一半时间
     max_tokens: o.maxTokens || 4096,
     temperature: 0.1,
@@ -2849,6 +2911,7 @@ async function callFactModel(ep, prompt, opts) {
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + ep.key },
       body: JSON.stringify(body),
       signal: ctrl.signal,
+      ...(o.system ? {redirect: "error"} : {}),
     });
     const txt = await res.text();
     try { json = JSON.parse(txt); }
@@ -3100,8 +3163,14 @@ function searchFacts(sid, q, limit, opts) {
 
   // 只要当前有效的（valid_to IS NULL）。要找「已经失效的旧事实」时传 includeExpired。
   const exp = o.includeExpired ? '' : ' AND f.valid_to IS NULL';
-  const scope = o.crossSid ? '' : ' AND f.sid = ?';
-  const args = o.crossSid ? [] : [sid];
+  let scope = ' AND f.sid = ?', args = [sid];
+  if (o.crossSid) {
+    const acct = accountScope(sid, o);
+    if (!acct.known) return { items: [] };
+    const sids = [...acct.sids];
+    scope = ' AND f.sid IN ' + sqlIn(acct.sids);
+    args = sids;
+  }
 
   const FCOLS = 'f.id, f.sid, f.src_seg_id, f.text, f.kind, f.ents, f.valid_from, f.valid_to,'
     + ' f.conf, f.hits, f.last_hit_ts';
@@ -3200,7 +3269,7 @@ function searchFacts(sid, q, limit, opts) {
   // ③ LIKE 兜底（只在①②都空时）
   if (!rows.length && !exact.length) {
     try {
-      const likescope = o.crossSid ? '' : ' AND f.sid = ?';
+      const likescope = scope;
       const stl = db.prepare(
         `SELECT ${FCOLS}, 0 AS score FROM fact f WHERE 1=1${likescope}${exp}
            AND f.text LIKE ? ORDER BY COALESCE(f.valid_from, f.created_at) DESC LIMIT 50`
@@ -3217,7 +3286,7 @@ function searchFacts(sid, q, limit, opts) {
     pool = exact.map((r) => ({ r: r, cov: 1, exact: true }));
     via = 'ENT';
   } else {
-    const total = Math.max(1, Number(db.prepare('SELECT COUNT(*) c FROM fact').get().c) || 1);
+    const total = Math.max(1, Number(db.prepare('SELECT COUNT(*) c FROM fact f WHERE 1=1' + scope).get(...args).c) || 1);
     const w = new Map(parts.map((p) => [p, Math.max(0.05, Math.log(1 + total / 4))]));
     const wSum = parts.reduce((s, p) => s + w.get(p), 0) || 1;
     pool = rows.map((r) => {
@@ -3287,8 +3356,13 @@ function entityList(sid, opts) {
   // 默认只数**有效**事实：已失效的旧结论对应的实体单独算，混在一起会让
   // 「这个单号有多少条事实」这个数字失真（历史累积 vs 现在成立）。
   const live = o.liveOnly === false ? '' : ' AND f.valid_to IS NULL';
-  const scope = o.crossSid ? '' : ' AND e.sid = ?';
-  const args = o.crossSid ? [] : [String(sid || '')];
+  let scope = ' AND e.sid = ?', args = [String(sid || '')];
+  if (o.crossSid) {
+    const acct = accountScope(sid, o);
+    if (!acct.known) return { items: [] };
+    scope = ' AND e.sid IN ' + sqlIn(acct.sids);
+    args = [...acct.sids];
+  }
   try {
     const rows = db.prepare(
       `SELECT e.norm, MIN(e.ent) AS ent, COUNT(DISTINCT e.fact_id) AS n
@@ -3321,8 +3395,13 @@ function factsByEnt(sid, ent, opts) {
   if (!norm) return { items: [] };
   const lim = Math.min(Math.max(Number(o.limit) || 30, 1), 100);
   const exp = o.includeExpired ? '' : ' AND f.valid_to IS NULL';
-  const scope = o.crossSid ? '' : ' AND f.sid = ?';
-  const args = o.crossSid ? [] : [String(sid || '')];
+  let scope = ' AND f.sid = ?', args = [String(sid || '')];
+  if (o.crossSid) {
+    const acct = accountScope(sid, o);
+    if (!acct.known) return { items: [] };
+    scope = ' AND f.sid IN ' + sqlIn(acct.sids);
+    args = [...acct.sids];
+  }
   try {
     const rows = db.prepare(
       `SELECT f.id, f.sid, f.src_seg_id, f.text, f.kind, f.valid_from, f.valid_to,
@@ -3523,6 +3602,13 @@ function searchForPrompt(prompt, opts) {
   const minCover = Number.isFinite(Number(o.minCover)) ? Math.max(0, Math.min(1, Number(o.minCover))) : 0;
   const skipRecent = Math.max(0, Number(o.skipRecent) || 0);
   const sid = String(o.sid || '').trim();
+  // 账号归属隔离：只允许同账号的会话参与跨会话检索，归属不明时 fail closed。
+  const scope = accountScope(sid, o);
+  if (!scope.known) { out.reason = 'account-unknown'; return out; }
+  const SCOPE_SIDS = [...scope.sids];
+  const IN = sqlIn(scope.sids);
+  const scopedTotal = () => Number(db.prepare('SELECT COUNT(*) c FROM seg WHERE sid IN ' + IN).get(...SCOPE_SIDS).c) || 0;
+  const scopedDf = (term) => Number(db.prepare('SELECT COUNT(*) c FROM seg WHERE sid IN ' + IN + ' AND text LIKE ?').get(...SCOPE_SIDS, '%' + term + '%').c) || 0;
   // 只从别的会话取（见下方「最重要的一个纠偏」）。显式传 false 才放开。
   const crossOnly = o.crossOnly === undefined ? true : !!o.crossOnly;
 
@@ -3569,11 +3655,10 @@ function searchForPrompt(prompt, opts) {
    */
   const IDF_MAX_HITS_FLOOR = 60;
   const IDF_MAX_HITS_RATIO = 0.004;
-  const idStat = db.prepare('SELECT COUNT(*) c FROM seg WHERE text LIKE ?');
-  const idSess = db.prepare('SELECT COUNT(*) c FROM (SELECT sid FROM seg WHERE text LIKE ? GROUP BY sid)');
-  // 会话总数只取一次（第二道闸的基数）
-  let _sessCount = 0;
-  try { _sessCount = Number(db.prepare('SELECT COUNT(*) c FROM sessions').get().c) || 0; } catch (_) { _sessCount = 0; }
+  const idStat = db.prepare('SELECT COUNT(*) c FROM seg WHERE sid IN ' + IN + ' AND text LIKE ?');
+  const idSess = db.prepare('SELECT COUNT(*) c FROM (SELECT sid FROM seg WHERE sid IN ' + IN + ' AND text LIKE ? GROUP BY sid)');
+  // 会话总数只取同账号的有效会话（第二道闸的基数）
+  const _sessCount = SCOPE_SIDS.length;
   const IDF_MAX_SESSIONS = _sessCount ? Math.max(2, Math.ceil(_sessCount * 0.9)) : 2;
   const idUseful = [];
   const idDropped = [];
@@ -3581,14 +3666,15 @@ function searchForPrompt(prompt, opts) {
     let n = 0;
     let s = 0;
     try {
-      n = Number(idStat.get('%' + id + '%').c) || 0;
-      s = Number(idSess.get('%' + id + '%').c) || 0;
+      n = Number(idStat.get(...SCOPE_SIDS, '%' + id + '%').c) || 0;
+      s = Number(idSess.get(...SCOPE_SIDS, '%' + id + '%').c) || 0;
     } catch (_) { n = 0; s = 0; }
     // df=0：库里根本没有 ⇒ 保留（后面的查询会落空，走 id-miss，属于「确实没有」）
     if (n === 0) { idUseful.push(id); continue; }
     // 判据①（主）：df 占比。上限 = max(60, 总行数 × 0.4%)，见上方长注释的实测依据。
-    const idfCap = Math.max(IDF_MAX_HITS_FLOOR, (_segTotal(db) || 0) * IDF_MAX_HITS_RATIO);
-    if (n > idfCap) { idDropped.push(id + '(' + n + '行/' + s + '会话, 占比' + (n / (_segTotal(db) || 1) * 100).toFixed(2) + '%)'); continue; }
+    const scopedSegTotal = scopedTotal();
+    const idfCap = Math.max(IDF_MAX_HITS_FLOOR, scopedSegTotal * IDF_MAX_HITS_RATIO);
+    if (n > idfCap) { idDropped.push(id + '(' + n + '行/' + s + '会话, 占比' + (n / (scopedSegTotal || 1) * 100).toFixed(2) + '%)'); continue; }
     // 判据②（兜底）：几乎每条会话都出现 ⇒ 一定是通用词（占比判据在小库上可能不灵）
     if (s > IDF_MAX_SESSIONS) { idDropped.push(id + '(' + n + '行/' + s + '会话, 覆盖' + _sessCount + '会话的90%+)'); continue; }
     idUseful.push(id);
@@ -3600,7 +3686,7 @@ function searchForPrompt(prompt, opts) {
     const like = db.prepare(
       `SELECT id, sid, seq, ts, role, kind, text, h, 1 AS dup, 0 AS score
          FROM seg
-        WHERE text LIKE ? AND kind IN ('user','assistant')
+        WHERE sid IN ${IN} AND text LIKE ? AND kind IN ('user','assistant')
           AND COALESCE(noise,0) = 0 AND COALESCE(pri,0) >= 1
         ORDER BY ts DESC LIMIT 40`
     );
@@ -3608,7 +3694,7 @@ function searchForPrompt(prompt, opts) {
     const rowsById = new Map();
     for (const id of idUseful) {
       let rows = [];
-      try { rows = like.all('%' + id + '%'); } catch (_) { rows = []; }
+      try { rows = like.all(...SCOPE_SIDS, '%' + id + '%'); } catch (_) { rows = []; }
       for (const r of rows) {
         hitIds.set(r.id, (hitIds.get(r.id) || 0) + 1);
         if (!rowsById.has(r.id)) rowsById.set(r.id, r);
@@ -3649,13 +3735,13 @@ function searchForPrompt(prompt, opts) {
   if (!picked.length && !idUseful.length && gapOn) {
     const parts = [...new Set(bigram(raw).split(/\s+/).filter(Boolean))];
     ensureVocab(db);
-    const total = _segTotal(db);
-    const live = parts.filter((p) => termDf(db, p) > 0);
+    const total = scopedTotal();
+    const live = parts.filter((p) => scopedDf(p) > 0);
     // 至少要有一个「有区分度」的词：出现在 >8% 记忆里的词定位不了任何事情。
     // ⚠️ 这个 8% 门槛在小库上会失效（库只有几百行时，8% 只有几十条，
     //    连「尾款」这种正常词都会被判成过泛）⇒ 加一个绝对下限，
     //    要么 df<=8% 总行数、要么 df<=30 条，满足其一即可。
-    const useful = live.filter((p) => termDf(db, p) <= Math.max(30, total * 0.08));
+    const useful = live.filter((p) => scopedDf(p) <= Math.max(30, total * 0.08));
     if (useful.length) {
       try {
         /**
@@ -3680,11 +3766,12 @@ function searchForPrompt(prompt, opts) {
              FROM (SELECT rowid AS rid, bm25(seg_fts) AS score FROM seg_fts
                     WHERE seg_fts MATCH ? ORDER BY bm25(seg_fts) LIMIT -1) t
              JOIN seg s ON s.id = t.rid
-            WHERE s.kind IN ('user','assistant') AND COALESCE(s.noise,0) = 0
+            WHERE s.sid IN ${IN}
+              AND s.kind IN ('user','assistant') AND COALESCE(s.noise,0) = 0
               AND COALESCE(s.pri,0) >= 1
               AND (? = 0 OR s.sid <> ?)
             ORDER BY t.score LIMIT 400`
-        ).all(useful.map(esc).join(' OR '), crossOnly ? 1 : 0, sid);
+        ).all(...[useful.map(esc).join(' OR ')].concat(SCOPE_SIDS, [crossOnly ? 1 : 0, sid]));
         /**
          * ⚠️⚠️⚠️ 只从**别的会话**里取，这是本轮最重要的一个纠偏。
          *   实测（本机会话内 24 条真实历史提问做留一法）：
@@ -3697,7 +3784,7 @@ function searchForPrompt(prompt, opts) {
          *   ⇒ 默认 crossOnly=true（别的会话）。同会话的记忆由我主动 memory_search 兜。
          */
 
-        const w = new Map(useful.map((p) => [p, idfOf(termDf(db, p), total)]));
+        const w = new Map(useful.map((p) => [p, idfOf(scopedDf(p), total)]));
         const wSum = useful.reduce((s, p) => s + w.get(p), 0) || 1;
         const scored = rows
           .map((r) => {
@@ -3949,10 +4036,47 @@ function saveLastInject(rec) {
  *   · 文件损坏时中止并记日志，绝不覆盖用户配置；
  *   · 写完回读校验，失败则还原。
  */
+function crossChannelArgs() {
+  let profile = String(CFG.profile || '').trim();
+  if (!profile) {
+    try {
+      const P = require('./profiles.js').PROFILES;
+      for (const id of Object.keys(P)) {
+        if (P[id].dataRoot && String(CFG.dataRoot || '').toLowerCase() === String(P[id].dataRoot).toLowerCase()) {
+          profile = id; break;
+        }
+      }
+    } catch (_) {}
+  }
+  if (!profile) { try { profile = require('./profiles.js').getProfile().id; } catch (_) {} }
+  const dataDir = String(CFG.dataDir || '').trim();
+  return { profile, dataDir };
+}
+
+/** 独立进程（hook / MCP）按注册时固化的 --profile / --data-dir 配置数据根。 */
+function configureFromArgs(argv) {
+  const list = Array.isArray(argv) ? argv : [];
+  const flag = (name) => {
+    const prefix = '--' + name + '=';
+    for (const a of list) if (a.startsWith(prefix)) return a.slice(prefix.length);
+    return '';
+  };
+  const profileId = flag('profile');
+  const dataDirArg = flag('data-dir');
+  if (!profileId && !dataDirArg) return null;
+  const lib = require('./lib.js');
+  const prof = require('./profiles.js').getProfile(profileId || undefined);
+  const dataDir = dataDirArg || (typeof lib.defaultDataDir === 'function' ? lib.defaultDataDir() : '');
+  configure({ dataRoot: prof.dataRoot, dataDir, profile: profileId || prof.id, log: () => {} });
+  return { dataRoot: prof.dataRoot, dataDir, profile: profileId || prof.id };
+}
+
 function ensureHookConfig() {
   const nodeExe = process.execPath;
   const hookJs = path.join(__dirname, 'ck-hook-prompt.js').replace(/\\/g, '/');
-  const cmd = '"' + nodeExe + '" "' + hookJs + '"';
+  const { profile, dataDir } = crossChannelArgs();
+  const cmd = '"' + nodeExe + '" "' + hookJs + '" --profile=' + profile +
+    (dataDir ? ' --data-dir="' + dataDir + '"' : '');
   const file = path.join(CFG.dataRoot || '', 'settings.json');
   if (!CFG.dataRoot) return { ok: false, reason: 'no-data-root' };
 
@@ -5242,13 +5366,18 @@ function ensureMcpConfig() {
     if (!j.mcpServers || typeof j.mcpServers !== 'object') j.mcpServers = {};
 
     const cur = j.mcpServers['ck-memory'];
-    const curScript = cur && Array.isArray(cur.args) ? String(cur.args[cur.args.length - 1] || '') : '';
-    const stillValid = !!(curScript && fs.existsSync(curScript) && cur.command && fs.existsSync(cur.command));
+    const curArgs = cur && Array.isArray(cur.args) ? cur.args.map(String) : [];
+    const curScript = curArgs.find(a => a.includes('ck-mcp.js')) || '';
+    const { profile, dataDir } = crossChannelArgs();
+    const args = ['--no-warnings', script, '--profile=' + profile];
+    if (dataDir) args.push('--data-dir=' + dataDir);
+    const stillValid = !!(curScript && fs.existsSync(curScript) && cur.command && fs.existsSync(cur.command) &&
+      curArgs.includes('--profile=' + profile) && (!dataDir || curArgs.includes('--data-dir=' + dataDir)));
     if (stillValid) return { ok: true, changed: false };
 
     try { fs.writeFileSync(file + '.bak-ckm', raw, 'utf8'); } catch (_) { /* 备份失败不阻断 */ }
 
-    j.mcpServers['ck-memory'] = { command: process.execPath, args: ['--no-warnings', script] };
+    j.mcpServers['ck-memory'] = { command: process.execPath, args };
     fs.writeFileSync(file, JSON.stringify(j, null, 2) + '\n', 'utf8');
     CFG.log(`[ck-memory] 已更新 mcp.json 的 ck-memory 条目 → ${script}（客户端首次需点一次「信任」）`);
     return { ok: true, changed: true, script: script };
@@ -5934,6 +6063,12 @@ function handleApi(req, res, pathname) {
         const where = ['1=1'];
         const args = [];
         if (sid) { where.push('sid = ?'); args.push(sid); }
+        else {
+          const acct = accountScope('');
+          if (!acct.known) return send(res, 200, { ok: true, sid: '', items: [] });
+          where.push('sid IN ' + sqlIn(acct.sids));
+          args.push(...acct.sids);
+        }
         if (!incExp) where.push('valid_to IS NULL');
         const stq = db.prepare(
           'SELECT id, sid, src_seg_id, text, kind, valid_from, valid_to, conf, hits, last_hit_ts, created_at, model ' +
@@ -6339,6 +6474,7 @@ module.exports = {
   stopAll,
   restartTimer,
   handleApi,
+  configureFromArgs,
   uiSource,
   // 临时文件清理：给面板的「立即清理」与离线测试用
   tempSweep,
@@ -6394,6 +6530,7 @@ module.exports = {
   },
   findActiveSession,
   findSessionFile,
+  parseEvent,
   ensureMcpConfig,
   // 阶段 2：发消息前自动注入
   promptInjection,
@@ -6465,10 +6602,14 @@ module.exports = {
     if (!parts.length) return { count: 0, sids: [] };
     const esc = (p) => '"' + String(p).replace(/"/g, '""') + '"';
     try {
+      const acct = accountScope(cur);
+      if (!acct.known) return { count: 0, sids: [] };
+      const scopeSids = [...acct.sids];
       const rows = db.prepare(
         'SELECT f.sid, COUNT(*) c FROM (SELECT rowid AS rid FROM fact_fts WHERE fact_fts MATCH ? LIMIT -1) t ' +
-        'JOIN fact f ON f.id = t.rid WHERE f.sid <> ? AND f.valid_to IS NULL GROUP BY f.sid ORDER BY c DESC LIMIT 5'
-      ).all(parts.map(esc).join(' OR '), cur);
+        'JOIN fact f ON f.id = t.rid WHERE f.sid IN ' + sqlIn(acct.sids) +
+        ' AND f.sid <> ? AND f.valid_to IS NULL GROUP BY f.sid ORDER BY c DESC LIMIT 5'
+      ).all(...[parts.map(esc).join(' OR ')].concat(scopeSids, [cur]));
       let total = 0;
       const sids = rows.map((r) => {
         total += Number(r.c) || 0;
@@ -6484,6 +6625,7 @@ module.exports = {
   //   limit 变成了查询词，结果返回一堆无关行而**不报任何错**。这类错位必须靠导出面区分开。
   _internal: {
     open, dbFile, baseDir, ingestSession, sessionList, dropSession, nextBackfill, saveConf, state,
+    accountOwners, accountScope, sqlIn,
     // 2026-11-05 新增：回填策略改成「按需 + 闲时批量」后，单测要能直接驱动
     //   backfillBatch 来验证「几轮之后 pending 归零」，否则只能等 30 秒 × N 轮。
     //   scanSessions 也导出：backfillWorthy 的过滤规则（<1MB、subagents）要单独测。

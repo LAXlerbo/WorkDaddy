@@ -406,6 +406,7 @@ function bucketFor(map, model) {
  * @param {number} [options.days]    窗口天数（1–90），默认 7
  * @param {number} [options.now]     基准时刻（测试注入）
  * @param {Array}  [options.models]  token-stats 的 models[]（token 维度）
+ * @param {object} [options.callTiming] 按模型聚合的同源逐调用耗时（token-stats）
  * @param {object} [options.creditByModel] 权威积分表按模型的 credit：{ [model]: { credit, count } }
  * @param {string} [options.cacheFile]     磁盘缓存路径覆盖
  */
@@ -642,7 +643,8 @@ function buildThinkingStats(options = {}) {
     version: CACHE_VERSION, generatedAt: now, root, files: nextCache,
   });
 
-  const keys = new Set([...tokenByKey.keys(), ...creditByKey.keys(), ...byModel.keys()].map((k) => k.toLowerCase()));
+  const timing = options.callTiming && typeof options.callTiming === 'object' ? options.callTiming : {};
+  const keys = new Set([...tokenByKey.keys(), ...creditByKey.keys(), ...byModel.keys(), ...Object.keys(timing)].map((k) => String(k).toLowerCase()));
   const rows = [];
   for (const key of keys) {
     const trace = byModel.get(key) || null;
@@ -653,6 +655,11 @@ function buildThinkingStats(options = {}) {
     const thinkingSec = genMs > 0 ? genMs / 1000 : null;
     const output = token ? token.output : null;
     const creditValue = credit ? credit.credit : null;
+    const t = timing[key.toLowerCase()] || null;
+    const pureMs = t ? Math.max(0, t.durationMs - t.ttftMs) : 0;
+    const overallTokPerSec = t && t.durationMs > 0 ? t.output * 1000 / t.durationMs : null;
+    const decodeTokPerSec = t && pureMs > 0 ? t.output * 1000 / pureMs : null;
+    const replyHitRate = t && t.replyInput > 0 ? t.replyCached / t.replyInput : null;
     rows.push({
       model,
       // 时间维度（traces）
@@ -671,7 +678,12 @@ function buildThinkingStats(options = {}) {
       credit: creditValue,
       creditCalls: credit ? credit.count : null,
       // 派生指标：拿不到 ⇒ null，**不是 0**（纪律 1）
-      tokPerSec: (thinkingSec && output) ? output / thinkingSec : null,
+      // 同源逐调用吞吐优先；traces 覆盖极不均衡（多数模型 0 个 trace），不能当 tok/s 分母。
+      tokPerSec: overallTokPerSec,
+      decodeTokPerSec,
+      ttftShare: t && t.durationMs > 0 ? t.ttftMs / t.durationMs : null,
+      callTimingCalls: t ? t.calls : 0,
+      replyHitRate,
       thinkingShare: (output && token && token.thinking) ? token.thinking / output : null,
       creditPer1kTokens: (output && creditValue !== null && output > 0) ? creditValue / (output / 1000) : null,
       creditPerTrace: (trace && trace.runs && creditValue !== null) ? creditValue / trace.runs : null,
@@ -694,7 +706,18 @@ function buildThinkingStats(options = {}) {
     acc.credit += row.credit || 0;
     return acc;
   }, { traces: 0, generationSpans: 0, thinkingMs: 0, output: 0, thinking: 0, calls: 0, credit: 0 });
-  totals.tokPerSec = totals.thinkingMs > 0 && totals.output ? totals.output / (totals.thinkingMs / 1000) : null;
+  const allTiming = Object.values(timing);
+  const timingOutput = allTiming.reduce((n, t) => n + t.output, 0);
+  const timingMs = allTiming.reduce((n, t) => n + t.durationMs, 0);
+  const timingPureMs = allTiming.reduce((n, t) => n + Math.max(0, t.durationMs - t.ttftMs), 0);
+  const timingTtftMs = allTiming.reduce((n, t) => n + t.ttftMs, 0);
+  const timingReplyCached = allTiming.reduce((n, t) => n + t.replyCached, 0);
+  const timingReplyInput = allTiming.reduce((n, t) => n + t.replyInput, 0);
+  totals.tokPerSec = timingMs > 0 ? timingOutput * 1000 / timingMs : null;
+  totals.decodeTokPerSec = timingPureMs > 0 ? timingOutput * 1000 / timingPureMs : null;
+  totals.ttftShare = timingMs > 0 ? timingTtftMs / timingMs : null;
+  totals.replyHitRate = timingReplyInput > 0 ? timingReplyCached / timingReplyInput : null;
+  totals.callTimingCalls = allTiming.reduce((n, t) => n + t.calls, 0);
   // 纪律 1：一行 credit 都没有时总量也必须留 null，0 会被读成「效率极高」
   const creditPresent = rows.some((row) => row.credit !== null);
   totals.creditPer1kTokens = creditPresent && totals.output > 0 ? totals.credit / (totals.output / 1000) : null;

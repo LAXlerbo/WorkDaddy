@@ -75,12 +75,81 @@ function round2(value) {
   return Math.round(num(value) * 100) / 100;
 }
 
+/** 取同一次成功调用的输出和耗时。主读数 = 输出 ÷ 首字后的生成耗时
+ * （首字等待单独统计，不混进 token 生成速度）；无有效首字字段时回落到调用总耗时。
+ * 输出含推理、工具参数，不含外部工具执行；模型切换前的样本不混用。 */
+function speedFromCalls(calls, now = Date.now()) {
+  const all = (Array.isArray(calls) ? calls : []).filter(c => c && c.ts > 0 && c.ts <= now &&
+    Number.isFinite(c.output) && c.output > 0).sort((a, b) => a.ts - b.ts);
+  const last = all[all.length - 1];
+  let start = all.length;
+  while (start && all[start - 1].model === last.model) start--;
+  const same = all.slice(start);
+  const timed = same.filter(c => Number.isFinite(c.durationMs) && c.durationMs > 0);
+  function rate(list, wallMs) {
+    const output = list.reduce((n, c) => n + c.output, 0);
+    const genMs = wallMs || list.reduce((n, c) => n + c.durationMs, 0);
+    const decodeMs = list.reduce((n, c) => n + (Number.isFinite(c.decodeMs) ? c.decodeMs : c.durationMs), 0);
+    const ttftMs = list.reduce((n, c) => n + (Number.isFinite(c.ttftMs) ? c.ttftMs : 0), 0);
+    let cached = 0, input = 0, decoded = 0, replyCached = 0, replyInput = 0;
+    for (const c of list) {
+      if (Number.isFinite(c.decodeMs)) decoded++;
+      if (c.input > 0 && Number.isFinite(c.cached) && c.cached >= 0 && c.cached <= c.input) {
+        cached += c.cached; input += c.input;
+        if (c.kind === 'message') { replyCached += c.cached; replyInput += c.input; }
+      }
+    }
+    const baseMs = decoded ? decodeMs : genMs;
+    return { tokPerSec: list.length && baseMs > 0 ? round2(output * 1000 / baseMs) : null,
+      overallTokPerSec: list.length && genMs > 0 ? round2(output * 1000 / genMs) : null,
+      output, genMs, decodeMs, ttftMs, decodedCalls: decoded, calls: list.length,
+      hitRate: input ? cached / input : null, replyHitRate: replyInput ? replyCached / replyInput : null,
+      replyCalls: list.filter(c => c.kind === 'message').length };
+  }
+  const windowMs = 120000;
+  const windowCalls = same.filter(c => c.ts > now - windowMs);
+  return { ...rate(timed.slice(-30)), basis: timed.length ? 'model_calls' : 'insufficient',
+    model: last?.model || '', lastTs: timed.at(-1)?.ts || 0, recent: rate(timed.slice(-5)),
+    e2e: { ...rate(windowCalls, windowMs), basis: 'completed120s', windowMs, idle: !windowCalls.length } };
+}
+
+function collectCalls(sink, record, usage, rid, seen) {
+  const pd = record.providerData || {}, raw = pd.rawUsage || {};
+  const ts = discipline.firstTimestamp([record.timestamp, record.created_at, record.createdAt]);
+  const id = pd.messageId || record.id;
+  if (!ts || (id && seen.has(rid + ':' + id))) return;
+  if (id) seen.add(rid + ':' + id);
+  const attempts = Array.isArray(raw.model_calls) ? raw.model_calls : [];
+  const successes = attempts.filter(c => c && c.result === 'success');
+  const model = pd.model || pd.requestModelName || '';
+  const input = num(usage.input_tokens ?? usage.input ?? raw.prompt_tokens);
+  const cached = discipline.finiteNumber(usage.cache_read_input_tokens ?? usage.cache_read_tokens ??
+    usage.cached_tokens ?? raw.prompt_cache_hit_tokens ?? raw.prompt_tokens_details?.cached_tokens);
+  if (!attempts.length) {
+    sink.push({ ts, model, kind: record.type, input, cached, output: num(usage.output_tokens ?? usage.output) });
+    return;
+  }
+  for (const c of successes) {
+    const durationMs = num(c.duration_ms);
+    const ttft = num(c.time_to_first_token_ms);
+    // 多个成功尝试共享的外层缓存不能重复分摊。
+    const known = ttft >= 0 && ttft < durationMs;
+    sink.push({ ts, model: c.model || model, output: num(c.output_tokens),
+      durationMs: ttft >= 0 && ttft <= durationMs ? durationMs : 0,
+      ttftMs: known ? ttft : 0,
+      decodeMs: known ? durationMs - ttft : 0,
+      kind: record.type,
+      input, cached: successes.length === 1 ? cached : null });
+  }
+}
+
 /**
  * 扫 jsonl 尾部，按 conversationRequestId 归拢出「轮」。
  * 返回 Map<requestId, { lastTs, firstTs, maxInput, sumInput, sumCache, sumOutput, thinking, model, calls, steps }>
  */
-function groupRounds(text) {
+function groupRounds(text, callSink) {
   const groups = new Map();
+  const seen = new Set();
   for (const line of String(text || '').split('\n')) {
     if (!line || line.charCodeAt(0) !== 123 /* '{' */) continue;
     let record;
@@ -100,6 +169,7 @@ function groupRounds(text) {
     if (ts) { if (!g.firstTs || ts < g.firstTs) g.firstTs = ts; if (ts > g.lastTs) g.lastTs = ts; }
     if (!g.model && (pd.model || pd.requestModelName)) g.model = String(pd.requestModelName || pd.model || '');
     g.steps++;
+    if (callSink && (usage || pd.rawUsage?.model_calls)) collectCalls(callSink, record, usage || {}, rid, seen);
     if (!usage) continue;
     g.calls++;
     const input = num(usage.input_tokens != null ? usage.input_tokens : usage.input);
@@ -121,8 +191,8 @@ function groupRounds(text) {
  * 从窗口文本里挑出「官方已结算」的轮（即 credit_json 里有该 requestId 的），按时间升序。
  * @returns {{list: Array, rounds: number}} rounds = 窗口内识别到的全部轮数（含未结算）
  */
-function settledFrom(text, creditMap) {
-  const groups = groupRounds(text);
+function settledFrom(text, creditMap, callSink) {
+  const groups = groupRounds(text, callSink);
   const list = [];
   for (const g of groups.values()) {
     if (creditMap[g.requestId] == null) continue;
@@ -148,8 +218,9 @@ async function buildSessionCost(options = {}) {
     state: 'ok',
     credit: { total: 0, settledRounds: 0, windowCount: 0, marginal: null, nextRoundsCost: null },
     context: null,
-    cache: { hitRate: null, cacheSum: 0, inputSum: 0, basis: 'window', denominator: null, guarded: false },
+    cache: { hitRate: null, replyHitRate: null, replyCalls: 0, cacheSum: 0, inputSum: 0, basis: 'window', denominator: null, guarded: false },
     tokens: { input: 0, output: 0, thinking: 0, calls: 0 },
+    speed: speedFromCalls([], now),
     model: '',
     window: { bytes: 0, truncated: false, rounds: 0 },
     notes: [], generatedAt: now,
@@ -191,11 +262,13 @@ async function buildSessionCost(options = {}) {
   // 自适应窗口：读尾部 → 归轮 → 数「已结算」轮，不够 N 轮就翻倍重读
   let windowBytes = TAIL_MIN_BYTES;
   let tail = readTail(jsonl, windowBytes);
-  let picked = settledFrom(tail.text, creditMap);
+  const callSink = [];
+  let picked = settledFrom(tail.text, creditMap, callSink);
   while (picked.list.length < rounds && tail.truncated && windowBytes < TAIL_MAX_BYTES) {
     windowBytes = Math.min(TAIL_MAX_BYTES, windowBytes * 2);
     tail = readTail(jsonl, windowBytes);
-    picked = settledFrom(tail.text, creditMap);
+    callSink.length = 0; // 扩窗后重读的是整个尾窗，不是增量
+    picked = settledFrom(tail.text, creditMap, callSink);
   }
   const settled = picked.list;
   out.window.bytes = tail.bytes;
@@ -228,6 +301,16 @@ async function buildSessionCost(options = {}) {
     const hit = discipline.cacheHitRateDetail(cacheSum, inputSum);
     out.cache.cacheSum = cacheSum;
     out.cache.inputSum = inputSum;
+    // 缓存命中率按正文回复轮单独统计：工具调用轮天然高命中，混入会把回复缓存率拉高。
+    // 含工具调用的全部调用命中率保留在 hitRate 供成本口径参考。
+    const winFrom = tailN.length ? Math.min(...tailN.map(r => r.firstTs || 0)) : 0;
+    const winTo = tailN.length ? Math.max(...tailN.map(r => r.lastTs || 0)) : 0;
+    const replyCalls = callSink.filter(c => c.kind === 'message' && c.ts >= winFrom && c.ts <= winTo &&
+      c.input > 0 && Number.isFinite(c.cached) && c.cached >= 0 && c.cached <= c.input);
+    const replyCached = replyCalls.reduce((n, c) => n + c.cached, 0);
+    const replyInput = replyCalls.reduce((n, c) => n + c.input, 0);
+    out.cache.replyHitRate = replyInput > 0 ? replyCached / replyInput : null;
+    out.cache.replyCalls = replyCalls.length;
     out.cache.hitRate = hit.rate;
     out.cache.denominator = hit.denominator;
     out.cache.guarded = hit.guarded;
@@ -242,6 +325,7 @@ async function buildSessionCost(options = {}) {
     out.model = models.length ? models[models.length - 1] : '';
   }
   out.credit.totalCredits = settled.map((r) => r.credit);
+  out.speed = speedFromCalls(callSink, now);
   return out;
 }
 
@@ -270,6 +354,6 @@ async function buildSessionCostCached(options = {}) {
 }
 
 module.exports = {
-  buildSessionCost, buildSessionCostCached, safeSessionId,
+  buildSessionCost, buildSessionCostCached, speedFromCalls, safeSessionId,
   TAIL_MIN_BYTES, TAIL_MAX_BYTES, DEFAULT_ROUNDS, RESULT_TTL_MS,
 };

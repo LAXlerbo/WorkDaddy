@@ -25,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const { createHash } = require('node:crypto');
+const { resolveMemoryPaths } = require('./memory-paths.js');
 const tokenStats = require('./token-stats.js');
 
 // 阈值的依据：
@@ -245,13 +246,10 @@ function auditContext(options) {
     path.join(home, '.workbuddy', 'skills'),
     path.join(home, '.workbuddy', 'plugins', 'cache'),
   ];
-  const memoryFiles = opts.memoryFiles || [
-    { label: '用户级长期记忆', path: path.join(home, '.workbuddy', 'MEMORY.md') },
-    { label: '身份 SOUL', path: path.join(home, '.workbuddy', 'SOUL.md') },
-    { label: '身份 IDENTITY', path: path.join(home, '.workbuddy', 'IDENTITY.md') },
-    { label: '身份 USER', path: path.join(home, '.workbuddy', 'USER.md') },
-  ];
-  const memory = auditMemory(memoryFiles);
+  // 显式文件列表（包括交接摘要的空列表）不触发默认目录扫描。
+  const resolved = opts.memoryFiles ? null : resolveMemoryPaths(opts.dataRoot || path.join(home, '.workbuddy'), opts.account);
+  const memory = auditMemory(opts.memoryFiles || resolved.files);
+  if (resolved) memory.scope = resolved.scope;
   const skills = listSkills(skillsRoots, opts);
 
   // 同名 skill 出现在多个版本目录里。⚠️ 2026-09-22 实测证伪：宿主只注入
@@ -394,45 +392,7 @@ function auditContext(options) {
 //   { kind: "paste", prompt: "..." }                     前端给「复制指令」按钮，粘给 AI 执行
 //   { kind: "manual", hint: "..." }                      纯手工，无按钮
 // auto 类的实现不在本模块（本模块只读），在 scripts/context-fix.js。
-/**
- * 交接摘要（**纯函数**：只拼字符串，不写盘、不发网络）。
- *
- * 用途：会话太长要换新会话时，一键拿到「已经烧了多少 / 还剩什么问题」的**事实**摘要，
- * 粘到新会话开头 —— 不必把旧会话那几万行历史带过去。
- * 刻意不调用模型：这里全是已经量出来的数字，不需要再花 token 让模型复述一遍。
- */
-function buildHandoff(report) {
-  const r = report || {};
-  const s = r.sessions || {};
-  const findings = Array.isArray(r.findings) ? r.findings : [];
-  const out = [];
-  out.push('# 交接摘要（自动生成）', '');
-  out.push('> 生成时间：' + new Date(r.generatedAt || Date.now()).toISOString().replace('T', ' ').slice(0, 19));
-  out.push('> 用途：粘到新会话开头，让新会话接手 —— 不必把旧会话的整段历史带过去。', '');
-  out.push('## 一、会话成本现状', '');
-  out.push('- 近 ' + (r.days || 7) + ' 天：**' + (s.count || 0) + '** 条会话 / 累计输入 **' + (s.totalInput || 0) + '** token'
-    + (s.copiesSkipped ? '（已跳过 ' + s.copiesSkipped + ' 份切号副本）' : ''));
-  const heavy = Array.isArray(s.heavy) ? s.heavy.slice(0, 3) : [];
-  for (const h of heavy) {
-    out.push('- 重点会话 `' + String(h.id || '').slice(0, 8) + '`：' + h.turns + ' 轮 / 累计 ' + h.input
-      + ' / 末轮 ' + h.lastInput + ' / 历史重发倍率 ' + Number(h.ratio || 0).toFixed(1) + 'x');
-  }
-  out.push('');
-  out.push('## 二、待处理项（上下文体检发现 ' + findings.length + ' 条）', '');
-  if (!findings.length) out.push('- 无');
-  for (const item of findings.slice(0, 10)) {
-    out.push('- **[' + (item.severity === 'crit' ? '严重' : '警告') + ']** ' + String(item.title || ''));
-    if (item.action) out.push('  - 处理：' + String(item.action));
-  }
-  out.push('');
-  out.push('## 三、接下来', '');
-  out.push('请基于以上事实继续推进当前任务；需要细节时再让我去读工作区日志 / 仓库代码（别把旧会话的整段历史带过来）。');
-  out.push('');
-  return out.join('\n');
-}
-
 module.exports = {
-  buildHandoff,
   auditContext,
   auditMemory,
   listSkills,

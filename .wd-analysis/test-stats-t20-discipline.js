@@ -468,7 +468,19 @@ section('[G] T20 三源合成：派生口径精确 + credit 只来自权威表')
   ok(!!row, 'G1 三个源按模型名归并成一行');
   eq(row.output, 4000, 'G2 output 来自 token-stats（traces 里没有保真的输出 token 口径）');
   eq(row.thinkingSec, 4, 'G3 思考秒数来自 traces 的 generation span（不是 jsonl 的推理 token）');
-  near(row.tokPerSec, 4000 / 4, 'G4 tok/s = 输出 token ÷ 思考秒数（端到端口径）');
+  eq(row.tokPerSec, null, 'G4 无同源逐调用耗时时 tok/s 留空，不再用 traces 单模型秒数除全量输出');
+  const timed = thinking.buildThinkingStats({
+    root, days: 7, now: NOW, callPoints: [],
+    models: [{ model: 'gamma', input: 20000, output: 4000, cacheRead: 16000, thinking: 1200, calls: 4 }],
+    creditByModel: { gamma: { credit: 7.2, count: 4 } },
+    callTiming: { gamma: { key: 'gamma', output: 4000, durationMs: 20000, ttftMs: 10000,
+      calls: 4, replyCached: 0, replyInput: 0, allCached: 0, allInput: 0, replyCalls: 0 } },
+  });
+  const timedRow = (timed.models || []).find((item) => item.model === 'gamma');
+  near(timedRow.tokPerSec, 200, 'G4a 同源 tok/s = 逐调用输出 ÷ 调用总耗时（含首字等待）');
+  near(timedRow.decodeTokPerSec, 400, 'G4b 纯生成速度 = 输出 ÷ 首字后耗时');
+  near(timedRow.ttftShare, 0.5, 'G4c 首字等待占比同源给出');
+  near(timed.totals.tokPerSec, 200, 'G4d 总量 tok/s 同样按同源逐调用汇总，不再跨模型混算');
   near(row.creditPer1kTokens, 7.2 / (4000 / 1000), 'G5 credit/1k = 积分 ÷ 千输出 token');
   near(row.creditPerTrace, 7.2 / 1, 'G6 每次 = 积分 ÷ agent 轮数（轮数取自 traces，不是 span 数）');
   eq(row.creditCalls, 4, 'G7 积分表的记录数单独带出（便于和调用次数对账）');
@@ -597,6 +609,23 @@ section('[H] 接线静态守卫（daemon 路由 / inject 面板 / i18n 词典）
     'H25 长句脚注整句入典（句内含 模型/输出/每次/积分 等短词条，不整句入典必被撕成中英混杂）');
   ok(iHas('正在读取 Token 用量…') && iHas("'读取失败：'"),
     'H26 既有主表文案仍在（新增面板没有覆盖掉原有词条）');
+}
+
+/* 同源逐调用耗时聚合 */
+{
+  const records = [
+    { model: 'Hy4.1 flash', callTiming: [
+      { model: 'hy4.1-flash', output: 200, durationMs: 4000, ttftMs: 3000, kind: 'function_call', input: 1000, cached: 900 },
+      { model: 'hy4.1-flash', output: 300, durationMs: 1000, ttftMs: 0, kind: 'message', input: 1000, cached: 950 },
+    ] },
+    { model: 'other', callTiming: [{ model: 'hy4.1-flash', output: 500, durationMs: 5000, ttftMs: 0, kind: 'message', input: 1000, cached: 800 }] },
+  ];
+  const t = require('../scripts/token-stats').buildCallTiming(records);
+  const r = t.get('hy4.1-flash');
+  ok(r.calls === 3 && r.output === 1000 && r.durationMs === 10000,
+    'T1 逐调用耗时按模型小写归并，分子分母同源');
+  ok(r.replyCached === 1750 && r.replyInput === 2000 && r.allCached === 2650 && r.allInput === 3000,
+    'T2 缓存按正文轮与全部调用分开累计，工具轮不冒充正文命中率');
 }
 
 /* ==================================================================== */

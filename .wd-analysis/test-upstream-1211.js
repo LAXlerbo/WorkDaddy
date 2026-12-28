@@ -125,30 +125,15 @@ ok(daemon.indexOf("const DAEMON_VERSION = '") > 0,
 const v = (/const DAEMON_VERSION = '([^']+)';/.exec(daemon) || [])[1];
 ok(/^\d+\.\d+\.\d+$/.test(v || ''), 'D2 版本号是三段式', v);
 
-/* ============ E. ⭐⭐ 上游基线版本号（这个漏更过一次，必须锁死） ============ */
-section('E. 上游基线版本号（v1.9.5 / v1.9.6 连续两次漏更）');
+/* ============ E. 上游版本参照已完全移除 ============ */
+section('E. 版本参照逻辑已移除');
 
-const up = (/const UPSTREAM_VERSION = '([^']+)';/.exec(daemon) || [])[1];
-ok(!!up, 'E1 UPSTREAM_VERSION 常量可提取', up);
-ok(/^\d+\.\d+\.\d+$/.test(up || ''), 'E2 上游基线是三段式', up);
-
-// ⭐ 核心断言：已吸纳的上游版本必须**等于**我们实际同步到的版本。
-//    v1.9.5 吸纳了 1.2.10、v1.9.6 吸纳了 1.2.11，但两次都忘了改这个常量，
-//    于是 semverCompare(latest, 1.2.8) 恒 > 0 ⇒ 面板永远误报「上游有新版」。
-ok(up === '1.2.20',
-  'E3 ⭐⭐ 上游基线 = 1.2.20（2026-11-11：取会话复制错误文案 + 限流码并集六码 + workspace repair opt-in + inject 拖动排序；session-deletion-sync 不吸纳）', up);
-
-// 防止倒退：基线不该低于本轮实际吸纳的版本
-ok(semverGte(up, '1.2.20'),
-  'E4 ⭐ 上游基线不得低于 1.2.20（不许倒退）', up);
-
-// 提醒：常量附近的注释必须写清「每次吸纳都要改这里」
-const around = daemon.slice(Math.max(0, daemon.indexOf("const UPSTREAM_VERSION = '") - 2600),
-  daemon.indexOf("const UPSTREAM_VERSION = '"));
-ok(/必须同时改这里|每次吸纳上游新版/.test(around),
-  'E5 ⭐ 常量旁留有「每次吸纳都要同步改这里」的提醒注释（防止第三次漏更）');
-ok(/session-sync\.js.*fixture.*1\.2\.8|fixture.*基线.*1\.2\.8/.test(around),
-  'E6 ⭐ 注释里区分了「发布版本基线」与「session-sync fixture 基线」是两件事');
+ok(!daemon.includes('UPSTREAM_VERSION'), 'E1 不再保留 UPSTREAM_VERSION 常量');
+ok(!daemon.includes('UPSTREAM_REPO') && !daemon.includes('UPSTREAM_API'), 'E2 不再保留上游仓库常量与请求地址');
+ok(!daemon.includes('checkUpstreamUpdate') && !daemon.includes('checkUpdateBoth'), 'E3 不再保留上游版本对照与双源检查函数');
+ok(!daemon.includes('upstreamHasUpdate') && !daemon.includes('upstreamLatest') && !daemon.includes('upstreamRepo:'), 'E4 接口不再输出上游版本参照字段');
+ok(!daemon.includes('UPDATE_UPSTREAM_CACHE') && !daemon.includes('upstreamUpdateState'), 'E5 不再保留上游对照缓存与状态');
+ok(/const DAEMON_VERSION = '\d+\.\d+\.\d+';/.test(daemon), 'E6 本修改版版本常量仍为三段式');
 
 console.log('\n===== 结果：' + pass + ' 通过 / ' + failures.length + ' 失败 =====');
 if (failures.length) {

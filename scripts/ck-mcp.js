@@ -37,7 +37,8 @@
 const path = require('path');
 
 const ck = require(path.join(__dirname, 'ck-memory.js'));
-
+// 跨渠道：MCP 与 daemon 是独立进程，用注册时固化的 profile / data-dir 解析正确的数据根。
+if (process.argv.some(a => a.startsWith('--profile=') || a.startsWith('--data-dir='))) ck.configureFromArgs(process.argv);
 const SERVER_INFO = { name: 'ck-memory', version: '2.0.0' };
 const DEFAULT_PROTOCOL = '2024-11-05';
 

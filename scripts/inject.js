@@ -996,6 +996,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     for (var i = 0; i < st.length; i++) st[i].remove();
     var nav = document.querySelectorAll('.wbs-message-nav-root');
     for (var ni = 0; ni < nav.length; ni++) nav[ni].remove();
+    // 输入区状态条：停掉旧实例定时器并移除旧节点，避免热重注入后残留两套速率读数（旧数字会盖住新数字）。
+    try { if (window.__wbsComposerStats && typeof window.__wbsComposerStats.setEnabled === 'function') window.__wbsComposerStats.setEnabled(false); } catch (e) {}
+    var cs = document.querySelectorAll('#wbs-composer-stats');
+    for (var ci = 0; ci < cs.length; ci++) cs[ci].remove();
     var ss = document.querySelectorAll('#wbs-style');
     for (var j = 0; j < ss.length; j++) ss[j].remove();
     // md 快速查看器的阅读层也要一并清掉：否则旧副本留下的浮层会挡住新代码的界面。
@@ -1016,6 +1020,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // 队列 adapter 缓存必须一并清除：旧 shim（包装方法齐全但指向失效/错误对象）若不删，
     // findWbsAdapter 的缓存校验会直接复用旧 shim，导致「修好代码重注入后仍跑旧逻辑」。
     try { delete window.__wbsAdapter; } catch (e) { window.__wbsAdapter = null; }
+    try { if (window.__wbsStreamRate) window.__wbsStreamRate.destroy(); } catch (e) {}
+    try { delete window.__wbsStreamRate; } catch (e) { window.__wbsStreamRate = null; }
     // 侧栏运营位清理器的 setInterval 也要停：旧副本不清会在重注入后继续跑一份。
     try { if (window.__wbsAdGuard && typeof window.__wbsAdGuard.stop === 'function') window.__wbsAdGuard.stop(); } catch (e) {}
     try { delete window.__wbsAdGuard; } catch (e) { window.__wbsAdGuard = null; }
@@ -1576,7 +1582,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '电脑休眠': 'Computer sleep', '允许电脑休眠': 'Allow computer sleep', '持续禁止休眠': 'Keep awake', '所有会话结束允许休眠': 'Allow sleep when all sessions end', '系统默认，空闲后正常休眠': 'System default; sleep normally when idle', '保持唤醒，防黑屏锁屏': 'Stay awake to prevent screen lock', '任一会话运行中都保持唤醒': 'Stay awake while any session is running', '允许显示器休眠': 'Allow display sleep', '禁止休眠时，是否允许显示器单独黑屏': 'When sleep is blocked, allow the display to turn off',
     '发送错误诊断': 'Send error diagnostics', '推荐开启': 'Recommended', '由环境变量控制': 'Controlled by environment variable', '默认开启 · 设置读取失败': 'Enabled by default · failed to read setting', '保存中…': 'Saving…', '此开关控制脱敏错误诊断。匿名安装数和日活独立统计（随机安装标识、系统、架构、版本、客户端类型及出口国家），不受此开关影响。不包含账号、会话内容、Token 或 API Key。': 'This switch controls redacted error diagnostics. Anonymous installation and daily active counts are collected independently (random installation ID, system, architecture, version, client type, and network country). No accounts, session content, tokens, or API keys.', '查看错误诊断说明': 'View diagnostics details', '问题反馈': 'Report an issue', '会话监听日志': 'Session monitor log', '仅保存在当前页面内存': 'Stored only in this page memory',
     '权限免打扰': 'Permission quiet mode', '异常中断会话': 'Continue interrupted sessions', '决策弹窗': 'Decision prompts', '用弹窗提问': 'Ask with a dialog', '确认弹窗自动允许': 'Auto-allow confirmation dialogs', '自动同步所有会话': 'Auto-sync all sessions', '会话消息索引': 'Message index', 'md 快速查看': 'Quick md viewer', 'md 快速查看（插件内置）': 'Quick md viewer (built into plugin)', '默认开启。点对话里的 md 产物卡、或产物面板里的 md 条目，都不再等官方文档查看器冷启动（首开约 30 秒），改由插件内置渲染器在右侧面板秒开；关掉则完全走官方': 'On by default. Clicking an md artifact — either the card in the conversation or the entry in the artifacts panel — renders instantly in a right-side panel with the built-in viewer, instead of waiting for the official docs viewer to cold-start (~30 s). Turn off to always use the official one.', '用官方查看器打开': 'Open with official viewer', '复制正文': 'Copy source', '导出 HTML': 'Export HTML', '已复制 md 正文': 'md source copied', '复制失败，请手动选中': 'Copy failed — select manually', '正在读取…': 'Reading…', '文件太大，未渲染': 'File too large to render', '读不到文件': 'Cannot read file', '读取失败': 'Read failed', '导出失败': 'Export failed', '已导出 HTML': 'HTML exported', '此段数学公式请用官方查看器打开': 'Math in this block needs the official viewer', '此段 mermaid 图请用官方查看器打开': 'This mermaid block needs the official viewer', '行': 'lines', '渲染耗时': 'Rendered in', '已关闭 md 快速查看': 'Quick md viewer disabled', '已开启 md 快速查看': 'Quick md viewer enabled', 'md 快速查看器': 'md quick viewer', '拖动调整宽度': 'Drag to resize', '双击恢复默认宽度': 'Double-click to reset width', '复制': 'Copy', '已复制': 'Copied', '复制失败': 'Copy failed', '代码': 'CODE', '接管自动打开的 md': 'Adopt auto-opened md', '默认开启。任务跑完后官方自动打开 md 时，插件会立刻换成自己的面板（官方冷启动约 30 秒）。关掉则只拦手动点击': 'On by default. When WorkBuddy auto-opens an md after a task, the plugin swaps in its own panel right away (the official viewer cold-starts in ~30 s). Turn off to only intercept manual clicks.',
- '输入框下方实时显示 ≈ N tok/s，可拖动、双击复位': 'Live ≈ N tok/s under the input box; draggable, double-click to reset', '引用消息文本': 'Quote message text', '登录新账号': 'Sign in to a new account', '无感添加': 'Add without switching',
+ '输入区状态条': 'Composer status bar', '在输入框下方右侧显示实时速度与调用统计（默认开启）': 'Show live speed and settled call stats at the bottom right below the composer (on by default)', '引用消息文本': 'Quote message text', '登录新账号': 'Sign in to a new account', '无感添加': 'Add without switching',
     '未设置': 'Not set', '当前使用中': 'Currently active', '停止生成': 'Stop generating', '正常重启': 'Restart normally', '清空日志': 'Clear log', '开发者工具': 'Developer tools', '隐藏功能': 'Hidden feature', '卡死': 'Stuck', '任务': 'Task', '空间': 'Workspace', '全部': 'All', '今天': 'Today', '近 7 天': 'Last 7 days', '近 30 天': 'Last 30 days', '企业配额': 'Enterprise quota', '积分到期分布': 'Credit expiry distribution',
     '连接新服务…': 'Connecting to service…', '等待中': 'Waiting', '运行中': 'Running', '空闲': 'Idle', '已中断': 'Interrupted', '已停止': 'Stopped', '未确认': 'Unconfirmed', '等待确认': 'Waiting for confirmation', '等待新回复': 'Waiting for a new reply', '等待会话': 'Waiting for session', '等待允许': 'Waiting for approval', '整理中': 'Organizing', '恢复中': 'Restoring', '即将完成…': 'Finishing…', '已继续': 'Continued', '检测到会话异常中断，即将自动发送「': 'An interrupted session was detected. Sending “', '自动发送失败，请手动点击发送': 'Automatic send failed. Please click Send manually', '底层发送失败，请手动发送': 'Underlying send failed. Please send manually',
     '导入中…': 'Importing…', ' 个任务': ' task(s)', '导入任务': 'Import tasks', '导出任务': 'Export tasks', '请先勾选要导出的任务': 'Select tasks to export first', '选择 JSON 或 ZIP 任务文件': 'Choose a JSON or ZIP task file', '读取任务文件…': 'Reading task file…', '任务导出成功': 'Tasks exported', '导入失败': 'Import failed', '导出失败': 'Export failed', '可导入': 'Ready to import', '已存在，将跳过': 'Already exists; skipped', '不兼容，无法导入': 'Incompatible; cannot import', '导入后保持停用，可在任务列表中启用。相同 ID 的任务会跳过。': 'Imported tasks stay disabled until you enable them. Existing task IDs are skipped.', '任务文件不能超过 8 MiB': 'Task files must not exceed 8 MiB', '缺少必填参数': 'Required inputs are missing', '需要更新 WorkDaddy': 'Requires a newer WorkDaddy version', '不支持当前客户端或系统': 'Unsupported client or platform', '文件不是自动化任务 JSON': 'Not an automation task JSON file', '任务格式或能力不受支持': 'Unsupported task format or capabilities',
@@ -2010,6 +2016,64 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '处理中…': 'Working…',
     '已清理': 'Cleaned',
     '生成交接摘要': 'Generate handoff',
+    'AI 工作交接': 'AI work handoff',
+    '确认发送给 AI': 'Confirm and send to AI',
+    '重新选择': 'Reselect',
+    '以下抽样材料将发送给上方模型，网关可能转发至外部服务并产生费用。请核对敏感信息，预览 5 分钟内有效。': 'The sample below goes to the model above. Gateways may forward it externally. Charges may apply. Check for sensitive data. Preview expires in 5 minutes.',
+    'AI 正在生成交接草稿，关闭窗口不会撤回已发送的材料。': 'Generating the draft. Closing cannot recall sent material.',
+    '预览失败，请重试。': 'Preview failed. Try again.',
+    '无法预览，请检查后台版本。': 'Preview unavailable. Check the daemon version.',
+    '来源会话': 'Source conversation',
+    '交接模型': 'Handoff model',
+    '记忆继承授权': 'Memory inheritance',
+    '全局互通': 'All-account recall',
+    '长期有效': 'No expiration',
+    '开启全局互通': 'Enable all-account recall',
+    '关闭全局互通': 'Disable all-account recall',
+    '懒人模式：开启后所有账号的记忆范围等同单个账号，到期或关闭即恢复隔离。': 'Lazy mode: once enabled, every account recalls across all accounts like one account. Expires or turns off back to per-account isolation.',
+    '已开启全局互通。': 'All-account recall enabled.',
+    '已关闭全局互通。': 'All-account recall disabled.',
+    '全局互通已开启（长期有效）。': 'All-account recall enabled (no expiration).',
+    '全局互通已开启，到期后自动恢复隔离。': 'All-account recall enabled; isolation resumes on expiry.',
+    '全局互通未开启。': 'All-account recall is off.',
+    '记忆继承': 'Memory inheritance',
+    '默认不跨账号带入记忆。可为指定源账号的会话开具时限授权，随时撤销；到期后自动失效。': 'Cross-account recall is off by default. Grant time-limited access to sessions of a chosen source account; revoke anytime.',
+    '源账号': 'Source account',
+    '授权期限': 'Duration',
+    '7 天': '7 days',
+    '30 天': '30 days',
+    '添加授权': 'Grant access',
+    '撤销': 'Revoke',
+    '暂无生效中的授权。': 'No active grants.',
+    '个会话': ' session(s)',
+    '至': 'until',
+    '已添加授权。': 'Grant added.',
+    '已撤销授权。': 'Grant revoked.',
+    '尚未配置自定义模型。请先在「词元」中添加模型，再回来生成交接草稿。': 'No custom model configured. Add one under "Tokens" first, then return to generate a handoff.',
+    '前往「词元」': 'Open "Tokens"',
+    '尚未配置自定义模型，请先在「词元」添加。': 'No custom model configured. Add one under "Tokens" first.',
+    '所选模型不可用，请重新选择。': 'The selected model is unavailable. Please choose again.',
+    '正在读取当前账号的会话与模型…': 'Loading conversations and models for this account…',
+    '请选择来源与模型。预览不发送，确认后仅将材料发送给所选自定义模型。': 'Choose a source and model. Preview is local; material is sent only to the selected custom model after you confirm.',
+    '附带共享项目记忆与日档摘录（可能包含其他任务）': 'Include shared project memory and daily notes (may include other tasks)',
+    '正在读取当前账号的会话…': 'Loading conversations for this account…',
+    '预览材料': 'Preview material',
+    '正在读取本地材料…': 'Reading local material…',
+    '消息摘录': 'Messages',
+    '有效事实': 'Active facts',
+    '项目参考': 'Project notes',
+    'AI 草稿可编辑。复制前请核实内容及敏感信息。': 'Edit the AI draft. Verify facts and sensitive details before copying.',
+    '已编辑，复制后可粘贴到新会话。': 'Edited. Copy and paste into a new conversation.',
+    '当前账号没有可交接的会话。': 'No conversations available on this account.',
+    '请选择来源。预览不发送，确认后将材料发送给记忆模块配置的模型。': 'Preview is local. Confirm to send the material to the model configured for memory extraction.',
+    '读取会话失败，请重新打开。': 'Could not load conversations. Reopen this dialog.',
+    '交接摘要': 'Handoff summary',
+    '全选': 'Select all',
+    '复制全文': 'Copy all',
+    '自动复制失败。请按 ⌘C 或 Ctrl+C 复制全文。': 'Automatic copy failed. Press ⌘C or Ctrl+C to copy the full text.',
+    '复制失败。请按 ⌘C 或 Ctrl+C 手动复制。': 'Copy failed. Press ⌘C or Ctrl+C to copy manually.',
+    '没有拿到交接摘要': 'No handoff summary was returned',
+    '生成交接摘要失败': 'Could not generate the handoff summary',
     '交接摘要已复制，粘到新会话开头即可': 'Handoff copied — paste it at the top of a new session',
     '处理建议：': 'Suggested fix: ',
     '检查记忆、技能与会话的 token 占用': 'Checks the token footprint of memory, skills and sessions',
@@ -3584,7 +3648,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<div class="wbs-ca-note" id="wbs-ca-note"></div>' +
         '<div class="wbs-ca-bar">' +
         '<span class="wbs-ca-status" id="wbs-ca-status"></span>' +
-        '<button class="wbs-ca-more wbs-ca-handoff" type="button" id="wbs-ca-handoff">生成交接摘要</button>' +
         '<button class="wbs-ca-more" type="button" id="wbs-ca-more" hidden>查看详情</button>' +
         '<button class="wbs-ca-go" type="button" id="wbs-ca-go">开始体检</button>' +
         '</div>' +
@@ -3822,6 +3885,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     var MESSAGE_NAV_ENABLED_KEY = 'workdaddy.session.messageNavigationEnabled';
     var SELECTION_QUOTE_ENABLED_KEY = 'workdaddy.session.selectionQuoteEnabled';
     var FORK_ENABLED_KEY = 'workdaddy.session.forkEnabled';
+    var COMPOSER_STATS_ENABLED_KEY = 'workdaddy.session.composerStatsEnabled';
     var FORK_OPEN_KEY = 'workdaddy.session.pendingForkOpen.' + PROFILE_ID;
     function readMessageNavigationEnabled() {
       try { return localStorage.getItem(MESSAGE_NAV_ENABLED_KEY) !== '0'; } catch (_) { return true; }
@@ -3841,11 +3905,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function writeForkEnabled(enabled) {
       try { localStorage.setItem(FORK_ENABLED_KEY, enabled ? '1' : '0'); } catch (_) {}
     }
+    function readComposerStatsEnabled() {
+      try { return localStorage.getItem(COMPOSER_STATS_ENABLED_KEY) !== '0'; } catch (_) { return true; }
+    }
+    function writeComposerStatsEnabled(enabled) {
+      try { localStorage.setItem(COMPOSER_STATS_ENABLED_KEY, enabled ? '1' : '0'); } catch (_) {}
+    }
     var sessState = {
       stash: true,
       messageNav: readMessageNavigationEnabled(),
       selectionQuote: readSelectionQuoteEnabled(),
       fork: readForkEnabled(),
+      composerStats: readComposerStatsEnabled(),
       phrase: true,
       themeTakeover: CAPS.themeTakeover !== false,
       phrases: [],
@@ -3881,12 +3952,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var swN = pane0 && pane0.querySelector('#wbs-sess-message-nav');
       var swQ = pane0 && pane0.querySelector('#wbs-sess-selection-quote');
       var swF = pane0 && pane0.querySelector('#wbs-sess-fork');
+      var swC = pane0 && pane0.querySelector('#wbs-sess-composer-stats');
       var swP = pane0 && pane0.querySelector('#wbs-sess-phrase');
       var area = pane0 && pane0.querySelector('#wbs-qp-area');
       if (swS) swS.checked = !!sessState.stash;
       if (swN) swN.checked = !!sessState.messageNav;
       if (swQ) swQ.checked = !!sessState.selectionQuote;
       if (swF) swF.checked = !!sessState.fork;
+      if (swC) swC.checked = !!sessState.composerStats;
+      composerStats.setEnabled(!!sessState.composerStats);
       if (swP) swP.checked = !!sessState.phrase;
       var themeSwitch = themePane && themePane.querySelector('#wbs-theme-takeover');
       if (themeSwitch) themeSwitch.checked = sessState.themeTakeover;
@@ -4722,6 +4796,153 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var ed = findComposer();
       return composerHasContent(ed);
     }
+    var composerStats = (function () {
+      var el = null, timer = null, enabled = false, sid = '', epoch = 0, busy = false;
+      var lastCost = null, lastRead = 0, observed = 0, due = 0;
+      var MODE_KEY = 'workdaddy.session.composerStatsMode', mode = 'stream';
+      try {
+        var saved = localStorage.getItem(MODE_KEY);
+        if (saved === 'avg' || saved === 'e2e') mode = saved;
+      } catch (_) {}
+      function sessionId() {
+        var id = (window.__wbsAdapter && window.__wbsAdapter.currentActiveSessionId) || getConversationId();
+        return id && id !== 'unknown' && !/^title:/.test(id) ? id : '';
+      }
+      function currentStream() {
+        if (typeof streamRate === 'undefined' || !streamRate) return null;
+        var st = streamRate.status();
+        return st.available && st.convId === sid ? st : null;
+      }
+      function draw() {
+        if (!el || !enabled) return;
+        var en = /^en/i.test(document.documentElement.lang || '');
+        var sp = lastCost && lastCost.speed;
+        var wall = mode === 'e2e', count = mode === 'avg' ? 30 : 5;
+        var sample = sp && (wall ? sp.e2e : count === 5 ? sp.recent : sp);
+        var rate = sample && typeof sample.overallTokPerSec === 'number' ? sample.overallTokPerSec : sample && sample.tokPerSec;
+        var valid = typeof rate === 'number' && isFinite(rate);
+        var st = currentStream(), live = !!(st && st.streaming);
+        var hit = sample && sample.replyHitRate;
+        var cache = typeof hit === 'number' && hit >= 0 && hit <= 1
+          ? (hit > 0 && hit < 1 ? (Math.floor(hit * 1000) / 10) : hit * 100) + '%' : '—';
+        var tag = wall ? '120s' : (en ? 'Last ' : '近') + count;
+        // 结算后的真实数据：悬停随时可查，生成结束后主位展示；生成期间不冒充实时 tok/s。
+        var tip = wall
+          ? (en ? 'Completed output tokens in the last 120 seconds / 120 s (throughput including waiting).' : '近 120 秒完成的调用输出 ÷ 120 秒（产出吞吐，含等待时间）。')
+          : (en ? 'Last ' + count + ' successful calls: output tokens / total call time including first-token wait, reasoning and tool arguments, excluding external tools.'
+                : '最近 ' + count + ' 次成功调用：总输出 token ÷ 调用总耗时（含首字等待、推理与工具参数，不含外部工具执行）。');
+        if (sample && sample.calls) {
+          tip += valid ? (en ? ' Samples: ' : ' 样本：') + sample.calls + ' · ' + sample.output + ' tok / ' + (sample.genMs / 1000).toFixed(2) + ' s.'
+            : (en ? ' No eligible samples.' : ' 暂无有效样本。');
+          if (sample.tokPerSec !== null && sample.tokPerSec !== rate) {
+            tip += (en ? ' Post-first-token generation ' : ' 首字后纯生成 ') + sample.tokPerSec.toFixed(1) + ' tok/s.';
+          }
+          if (sample.genMs && sample.genMs > sample.decodeMs) {
+            tip += (en ? ' Avg first-token wait ' : ' 首字等待平均 ') + (sample.ttftMs / sample.calls / 1000).toFixed(2) + ' s'
+              + (en ? ', share ' : '，占 ') + Math.round((sample.genMs - sample.decodeMs) / sample.genMs * 100) + '%'
+              + (en ? '; overall throughput incl. wait ' : '；含等待整体吞吐 ') + (sample.overallTokPerSec ?? '—') + ' tok/s.';
+          }
+        }
+        if (sp && sp.model) tip += ' ' + sp.model + (en ? '.' : '。');
+        tip += en ? ' Cache: reply calls (message) only, reported reads / input in this window; tool-call rounds are excluded. Click to switch.'
+          : ' 缓存：仅统计正文回复轮已上报的命中 token ÷ 输入 token，不含工具调用轮。点击切换统计范围。';
+        if (sample && sample.hitRate !== null && sample.hitRate !== undefined && hit !== sample.hitRate) {
+          tip += (en ? ' All-call cache (incl. tools): ' : ' 含工具调用的全部调用缓存：') + (sample.hitRate * 100).toFixed(1) + '%.';
+        }
+        var text;
+        if (live) {
+          var flow = st.phase === 'text' && st.tokPerSec !== null
+            ? (en ? '≈ ' : '≈ ') + st.tokPerSec.toFixed(1) + ' tok/s'
+            : (en ? (st.phase === 'tool' ? 'Running tool' : 'Waiting for first token') : (st.phase === 'tool' ? '工具执行中' : '首字等待中'));
+          // 实时阶段不显示缓存率：ACP usage 只给局部命中字段且无法区分工具调用与正文轮。
+          text = (en ? 'Live ' : '实时 ') + flow;
+          tip = (en ? 'Live visible-text tok/s, refreshed every second: streamed characters x a token/character ratio calibrated from pure-text server usage. Tool-call payloads are not streamed as text and are excluded; cache hit rate is withheld until settlement because ACP usage cannot separate reply rounds from tool rounds.'
+                    : '实时可见文本流 tok/s（每秒刷新）：可见文本字符数 × 纯文本轮服务端 usage 校准的 token/字符系数；工具调用输出不推文本帧，不纳入实时统计。实时阶段不显示缓存率，因 ACP usage 无法区分正文回复轮与工具调用轮，结算后仅按正文回复轮统计。')
+            + (en ? ' Settled stats: ' : ' 已结算真实统计：') + tip;
+        } else {
+          text = tag + '  ' + (valid ? rate.toFixed(1) + ' tok/s' : '—') + ' · ' + (en ? 'Cache ' : '缓存 ') + cache;
+        }
+        if (el.textContent !== text || el.title !== tip) {
+          if (el.textContent !== text) el.textContent = text;
+          el.title = tip;
+          el.setAttribute('aria-label', text + '。' + tip);
+        }
+        el.classList.toggle('live', live);
+      }
+      function toggle() {
+        mode = mode === 'stream' ? 'avg' : (mode === 'avg' ? 'e2e' : 'stream');
+        try { localStorage.setItem(MODE_KEY, mode); } catch (_) {}
+        draw();
+      }
+      function reset(id) {
+        sid = id; epoch++; busy = false; lastCost = null; observed = 0; lastRead = 0; due = 0;
+      }
+      function place() {
+        if (!enabled) return false;
+        var match = WBS_COMPAT.findComposerToolbar(document), anchor = match && match.element;
+        var area = anchor && anchor.closest('.conversation-input-area');
+        var footer = area && area.querySelector(':scope > .conversation-input-area__disclaimer');
+        // 找不到同一输入区的页脚时不回插工具栏，也不悬浮到别的会话上。
+        if (!footer || !isComposerAnchorVisible(anchor) || !footer.querySelector('.wb-homepage-disclaimer')) {
+          if (el && el.isConnected) el.remove();
+          if (sid) reset('');
+          return false;
+        }
+        var id = sessionId(), changed = id !== sid;
+        if (changed) reset(id);
+        if (!el) {
+          var stale = document.querySelectorAll('#wbs-composer-stats');
+          for (var i = 0; i < stale.length; i++) stale[i].remove();
+          el = document.createElement('button');
+          el.type = 'button'; el.id = 'wbs-composer-stats'; el.className = 'wbs-composer-stats';
+          el.setAttribute('data-wbs-i18n-skip', '1');
+          el.addEventListener('click', toggle);
+        }
+        if (el.parentNode !== footer) { footer.appendChild(el); changed = true; }
+        if (changed) draw();
+        return !!sid;
+      }
+      function readCost() {
+        if (busy || !sid) return Promise.resolve();
+        var request = epoch, id = sid;
+        busy = true; lastRead = Date.now(); due = 0;
+        return api('/api/session-cost?sessionId=' + encodeURIComponent(id) + '&rounds=10')
+          .catch(function () { return null; }).then(function (r) {
+            if (request !== epoch) return;
+            busy = false;
+            if (!enabled || id !== sessionId()) return;
+            lastCost = r && r.ok && r.data && (!r.data.sessionId || r.data.sessionId === id) ? r.data : null;
+            draw();
+          });
+      }
+      function refresh() { return !document.hidden && place() ? readCost() : Promise.resolve(); }
+      function tick() {
+        if (document.hidden || !place()) return;
+        var st = currentStream(), now = Date.now();
+        // 每秒只检查状态；结算后合并刷新，避开服务端 5 秒缓存，不逐帧扫描日志。
+        if (st && st.turns !== observed) {
+          observed = st.turns;
+          if (!due) due = Math.max(lastRead + 5500, now + 500);
+        }
+        if (!lastRead || now - lastRead >= 30000 || (due && now >= due)) readCost();
+        draw();
+      }
+      function setEnabled(v) {
+        var next = !!v;
+        if (next === enabled) return;
+        enabled = next;
+        if (timer) { clearInterval(timer); timer = null; }
+        if (!enabled) {
+          if (el) { el.remove(); el = null; }
+          reset(''); return;
+        }
+        refresh(); timer = setInterval(tick, 1000);
+      }
+      return { setEnabled: setEnabled, sync: place, refresh: refresh, toggle: toggle };
+    })();
+    try { window.__wbsComposerStats = composerStats; } catch (_) {}
+    composerStats.setEnabled(!!sessState.composerStats);
+    registerDisposer(function () { composerStats.setEnabled(false); });
     var stashSyncThrottle;
     function syncStash() {
       if (!alive) return;
@@ -4735,6 +4956,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       clearTimeout(stashSyncThrottle);
       // 节流 30ms：比 120ms 响应更快（接近原生 React 按钮的体感），仍能合并快速连续触发
       stashSyncThrottle = setBuildTimeout(function () {
+        composerStats.sync();
         // 登录、设置等页面没有会话锚点时隐藏两个按钮；不保留上个页面的固定坐标。
         if (isWelcomePage() || !insertStash()) {
           stashBtn.style.display = 'none';
@@ -6768,6 +6990,197 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         mainPanes[pi].setAttribute('aria-labelledby', 'wbs-tab-' + pname);
       }
     }
+  // ACP 实时体验：每秒刷新的可见文本流 tok/s 与阶段状态。
+  // 用纯文本轮的服务端 usage 校准 token/字符系数，仅换算可见文本流；
+  // 工具调用输出不推文本帧，不纳入实时统计。完整已结算统计延后到悬停与回复结束后（session-cost）。
+
+  var streamRate = (function () {
+    // 代际自清理：热重注入时先销毁旧实例并标记新代际，旧订阅即使漏解绑也会自行退订。
+    var GEN = 'sr' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+    try {
+      if (window.__wbsStreamRate && typeof window.__wbsStreamRate.destroy === 'function') window.__wbsStreamRate.destroy();
+      window.__wbsStreamRateGen = GEN;
+    } catch (_) {}
+    var TEXT_UPDATES = { 'agent_message_chunk': 1, 'agent_thought_chunk': 1 };
+    var CAL_KEY = 'workdaddy.session.streamRateCalib';
+    var calib = 0.43; // token/字符，仅由无工具调用的纯文本轮服务端 usage 校准
+    try {
+      var savedCalib = Number(localStorage.getItem(CAL_KEY));
+      if (savedCalib >= 0.3 && savedCalib <= 0.9) calib = savedCalib;
+    } catch (_) {}
+    var now = function () { return performance.now(); };
+    var S = { convId: '', streaming: false, lastDeltaAt: 0, lastToolAt: 0, chars: 0, win: [], hadTool: false, prompt: 0, completion: 0, hit: 0, miss: 0, turns: 0, fn: '', hasCache: false };
+    var D = { bridge: false, bridgeEvents: 0, acpFrames: 0, textFrames: 0, usageFrames: 0, updates: {}, lastUsage: '' };
+    var unsub = null, retry = null, destroyed = false;
+
+    function bind(id) {
+      if (!id || typeof id !== 'string' || S.convId === id) return;
+      S.convId = id;
+      S.streaming = false; S.lastDeltaAt = 0; S.lastToolAt = 0; S.chars = 0; S.win = []; S.hadTool = false; S.prompt = 0; S.completion = 0;
+      S.hit = 0; S.miss = 0; S.turns = 0;
+      S.fn = ''; S.hasCache = false; D.lastUsage = '';
+    }
+    function visitUpdates(o, d) {
+      if (!o || typeof o !== 'object' || d > 6) return;
+      if (typeof o.sessionUpdate === 'string') {
+        var name = o.sessionUpdate;
+        D.acpFrames++;
+        D.updates[name] = (D.updates[name] || 0) + 1;
+        if (TEXT_UPDATES[name]) {
+          var len = blockText(o.content).length;
+          if (len) {
+            S.streaming = true; S.lastDeltaAt = now(); S.chars += len; D.textFrames++;
+          }
+        } else if (name === 'tool_call_update') {
+          S.lastToolAt = now(); S.hadTool = true; S.streaming = true; D.toolFrames = (D.toolFrames || 0) + 1;
+        }
+        return;
+      }
+      for (var k in o) if (o[k] && typeof o[k] === 'object') visitUpdates(o[k], d + 1);
+    }
+    function findUsage(o, d) {
+      if (!o || typeof o !== 'object' || d > 6) return null;
+      var u = o.usage;
+      if (u && typeof u === 'object' && !Array.isArray(u)) {
+        var keys = ['inputTokens', 'outputTokens', 'prompt_tokens', 'completion_tokens',
+          'input_tokens', 'output_tokens', 'cachedReadTokens', 'totalTokens',
+          'prompt_cache_hit_tokens', 'prompt_cache_miss_tokens', 'cache_read_input_tokens'];
+        for (var i = 0; i < keys.length; i++) if (typeof u[keys[i]] === 'number') return u;
+        var det = u.details;
+        if (det && typeof det === 'object' &&
+            (typeof det.promptCacheHitTokens === 'number' || typeof det.promptCacheMissTokens === 'number')) return u;
+      }
+      for (var k2 in o) if (k2 !== 'usage' && o[k2] && typeof o[k2] === 'object') {
+        var r2 = findUsage(o[k2], d + 1);
+        if (r2) return r2;
+      }
+      return null;
+    }
+    function blockText(c) {
+      if (!c) return '';
+      if (typeof c === 'string') return c;
+      if (Array.isArray(c)) {
+        var s = '';
+        for (var i = 0; i < c.length; i++) s += blockText(c[i]);
+        return s;
+      }
+      return typeof c.text === 'string' ? c.text : (typeof c.content === 'string' ? c.content : '');
+    }
+    function maxOf(usage, det, names) {
+      var best = null;
+      for (var i = 0; i < names.length; i++) {
+        var n = names[i];
+        if (typeof usage[n] === 'number' && (best === null || usage[n] > best)) best = usage[n];
+        if (det && typeof det[n] === 'number' && (best === null || det[n] > best)) best = det[n];
+      }
+      return best;
+    }
+    function consume(payload) {
+      visitUpdates(payload, 0);
+      var u = findUsage(payload, 0);
+      if (u) {
+        D.acpFrames++; D.usageFrames++;
+        var det = (u.details && typeof u.details === 'object') ? u.details : null;
+        var g = function () {
+          for (var i = 0; i < arguments.length; i++) if (typeof u[arguments[i]] === 'number') return u[arguments[i]];
+          return undefined;
+        };
+        var p = g('inputTokens', 'prompt_tokens', 'input_tokens');
+        var c = g('outputTokens', 'completion_tokens', 'output_tokens');
+        var hit = maxOf(u, det, ['prompt_cache_hit_tokens', 'cachedReadTokens', 'cache_read_input_tokens', 'promptCacheHitTokens']);
+        var miss = maxOf(u, det, ['prompt_cache_miss_tokens', 'cache_miss_input_tokens', 'promptCacheMissTokens']);
+        if (c === undefined) return; // 上下文用量更新不代表一次调用结束
+        S.prompt = p || 0; S.completion = c;
+        var fp = [p, c, hit, miss].join(':');
+        if (fp === S.fn && !S.streaming) return;
+        // 仅无工具调用的纯文本轮校准 token/字符；工具轮的 completion 含未推送参数，禁止校准。
+        if (!S.hadTool && S.chars > 60 && c > 0) {
+          var ratio = c / S.chars;
+          if (ratio >= 0.3 && ratio <= 0.9) {
+            calib = Math.max(0.3, Math.min(0.9, calib * 0.7 + ratio * 0.3));
+            try { localStorage.setItem(CAL_KEY, String(calib)); } catch (_) {}
+          }
+        }
+        S.streaming = false; S.win = []; S.chars = 0; S.hadTool = false;
+        S.fn = fp; S.turns++;
+        // 诊断仅保留最近一次，缺失与明确零命中要区分，不把旧轮次数据混入。
+        S.hit = hit || 0;
+        S.miss = miss === null ? Math.max(0, (p || 0) - S.hit) : miss;
+        S.hasCache = hit !== null && S.hit >= 0 && S.miss >= 0 && (miss !== null || p >= hit);
+        D.lastUsage = 'outputTokens=' + c;
+      }
+    }
+    function subscribe() {
+      if (destroyed || D.bridge || typeof window.__wbEventBridge !== 'function') return false;
+      try {
+        var f = window.__wbEventBridge(function (channel, payload) {
+          if (window.__wbsStreamRateGen !== GEN) { if (typeof f === 'function') f(); return; }
+          if (typeof channel !== 'string' || channel.indexOf('wb:conversation:') !== 0) return;
+          if (!payload || typeof payload !== 'object') return;
+          D.bridgeEvents++;
+          if (channel === 'wb:conversation:promptDispatched' || !payload.conversationId) return;
+          if (S.convId !== payload.conversationId && typeof getConversationId === 'function' &&
+              payload.conversationId !== ((window.__wbsAdapter && window.__wbsAdapter.currentActiveSessionId) || getConversationId())) return;
+          bind(payload.conversationId);
+          consume(payload);
+        });
+        if (typeof f === 'function') unsub = f;
+        D.bridge = true;
+        return true;
+      } catch (_) { return false; }
+    }
+    function status() {
+      if (!destroyed && !D.bridge) subscribe();
+      var t = now();
+      S.win.push({ t: t, chars: S.chars });
+      while (S.win.length > 2 && t - S.win[0].t > 3000) S.win.shift();
+      var textActive = S.lastDeltaAt > 0 && t - S.lastDeltaAt <= 2500;
+      var toolActive = S.lastToolAt > 0 && t - S.lastToolAt <= 8000;
+      if (S.streaming && !textActive && !toolActive) S.streaming = false;
+      var phase = 'idle', charPerSec = null;
+      if (S.streaming) {
+        if (textActive) {
+          phase = 'text';
+          var base = S.win[0];
+          var span = t - base.t;
+          if (span >= 400 && S.chars > base.chars) charPerSec = (S.chars - base.chars) * 1000 / span;
+        } else phase = toolActive ? 'tool' : 'waiting';
+      }
+      return {
+        available: D.bridge,
+        streaming: S.streaming,
+        phase: phase,
+        charPerSec: charPerSec,
+        calib: calib,
+        tokPerSec: charPerSec !== null ? charPerSec * calib : null,
+        convId: S.convId,
+        turns: S.turns,
+        hitRate: S.hasCache && S.hit + S.miss > 0 ? S.hit / (S.hit + S.miss) : null,
+        diag: {
+          bridge: D.bridge, bridgeEvents: D.bridgeEvents, acpFrames: D.acpFrames,
+          textFrames: D.textFrames, usageFrames: D.usageFrames, toolFrames: D.toolFrames || 0,
+          updates: Object.keys(D.updates), lastUsage: D.lastUsage, chars: S.chars, calib: Math.round(calib * 1000) / 1000, hadTool: S.hadTool,
+        },
+      };
+    }
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (window.__wbsStreamRateGen === GEN) window.__wbsStreamRateGen = null;
+      if (unsub) { try { unsub(); } catch (_) {} unsub = null; }
+      if (retry) { clearInterval(retry); retry = null; }
+      D.bridge = false;
+      S.streaming = false;
+    }
+    subscribe();
+    if (!D.bridge) {
+      retry = setInterval(function () {
+        if (subscribe() && retry) { clearInterval(retry); retry = null; }
+      }, 2000);
+    }
+    return { status: status, destroy: destroy, feed: consume, bind: bind };
+  })();
+  try { window.__wbsStreamRate = streamRate; } catch (_) {}
     /* ---- 面板可拖拽缩放（2026-09-22）----
        面板尺寸是硬约束（默认 720×650）。账号多、或体检结果长时，怎么排都挤 —— 给用户一个
        自己调的出口。抓手在左上角（面板锚在右下角 ⇒ 往左上拖 = 变大）；尺寸存 localStorage，
@@ -7659,8 +8072,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         note.innerHTML = '';
         var row = document.createElement('div');
         if (!caData) row.textContent = '检查记忆、技能与会话的 token 占用';
-        else if (!findings.length) row.textContent = '没有发现问题';
-        if (!caData || !findings.length) note.appendChild(row);
+        else {
+          var scope = caData.memory && caData.memory.scope;
+          row.textContent = scope ? scope.note : '';
+          if (!findings.length) row.textContent += scope && scope.partial ? '已检查范围内未发现问题。' : '没有发现问题';
+        }
+        if (row.textContent) note.appendChild(row);
         if (findings.length) note.appendChild(caFindingRows(findings, caExpanded ? findings.length : 3));
       }
       if (moreBtn) {
@@ -7697,41 +8114,300 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         caExpanded = !caExpanded;
         renderContextAuditCard(caData);
       });
-      // B1：交接摘要 —— daemon 只返回文本，这里复制到剪贴板（不落盘，所以没有要清理的副本）
-      var caHandoffBtn = caCard.querySelector('#wbs-ca-handoff');
-      if (caHandoffBtn) caHandoffBtn.addEventListener('click', function () {
-        if (caHandoffBtn.disabled) return;
-        caHandoffBtn.disabled = true;
-        var original = caHandoffBtn.textContent;
-        caHandoffBtn.textContent = '处理中…';
-        applyI18n(caCard);
-        api('/api/handoff?days=7').then(function (data) {
-          caHandoffBtn.disabled = false;
-          caHandoffBtn.textContent = original;
-          applyI18n(caCard);
-          var text = String((data && data.markdown) || '');
-          if (!text) { if (typeof toast === 'function') toast('没有拿到交接摘要', true); return; }
-          var ok = false;
-          try {
-            var ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            ok = document.execCommand('copy');
-            ta.remove();
-          } catch (_) { ok = false; }
-          if (typeof toast === 'function') {
-            toast(ok ? '交接摘要已复制，粘到新会话开头即可' : '复制失败，请手动选中文本', !ok);
-          }
-        }).catch(function (error) {
-          caHandoffBtn.disabled = false;
-          caHandoffBtn.textContent = original;
-          applyI18n(caCard);
-          if (typeof toast === 'function') toast((error && error.message) || '生成交接摘要失败', true);
+      // 先选择来源，确认草稿后才写剪贴板。切换来源需要重新打开，避免覆盖编辑中的草稿。
+      async function openHandoff() {
+        if (!panel || panel.querySelector('#wbs-handoff-preview')) return;
+        var mask = document.createElement('div');
+        mask.id = 'wbs-handoff-preview';
+        mask.className = 'wbs-panel-modal-mask';
+        mask.innerHTML = '<div class="wbs-login-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-handoff-title">' +
+          '<div class="wbs-login-modal-title" id="wbs-handoff-title">AI 工作交接</div>' +
+          '<div class="wbs-login-body"><label for="wbs-handoff-source">来源会话</label>' +
+          '<select id="wbs-handoff-source" disabled data-wbs-i18n-skip="1"></select>' +
+          '<div data-model-row hidden><label for="wbs-handoff-model">交接模型</label>' +
+          '<select id="wbs-handoff-model" data-model-select disabled data-wbs-i18n-skip="1"></select></div>' +
+          '<div class="wbs-handoff-guide" data-model-guide hidden><span>尚未配置自定义模型。请先在「词元」中添加模型，再回来生成交接草稿。</span>' +
+          '<button class="wbs-modal-btn" type="button" data-goto-token>前往「词元」</button></div>' +
+          '<label data-scope><input type="checkbox"> 附带共享项目记忆与日档摘录（可能包含其他任务）</label>' +
+          '<div role="status" id="wbs-handoff-status">正在读取当前账号的会话与模型…</div>' +
+          '<div data-sources data-wbs-i18n-skip="1" hidden></div>' +
+          '<textarea data-wbs-i18n-skip="1" hidden spellcheck="false" aria-labelledby="wbs-handoff-title" aria-describedby="wbs-handoff-status" rows="15"></textarea></div>' +
+          '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-close>关闭</button>' +
+          '<button class="wbs-modal-btn" type="button" hidden data-select>全选</button>' +
+          '<button class="wbs-modal-btn wbs-modal-ok" type="button" disabled data-generate>预览材料</button><button class="wbs-modal-btn" type="button" hidden data-back>重新选择</button><button class="wbs-modal-btn wbs-modal-ok" type="button" hidden data-send>确认发送给 AI</button>' +
+          '<button class="wbs-modal-btn wbs-modal-ok" type="button" hidden data-copy>复制全文</button></div></div>';
+        var source = mask.querySelector('select');
+        var model = mask.querySelector('[data-model-select]');
+        var modelRow = mask.querySelector('[data-model-row]');
+        var modelGuide = mask.querySelector('[data-model-guide]');
+        var scope = mask.querySelector('[data-scope]');
+        var project = mask.querySelector('input');
+        var field = mask.querySelector('textarea');
+        var generate = mask.querySelector('[data-generate]');
+        var copy = mask.querySelector('[data-copy]');
+        var select = mask.querySelector('[data-select]');
+        var status = mask.querySelector('[role=status]');
+        var closeBtn = mask.querySelector('[data-close]');
+        function note(message) { status.textContent = message; applyI18n(status); }
+        function selectAll() { field.focus(); field.select(); }
+        function close() {
+          release(false);
+          mask.remove();
+          var entry = document.querySelector('[data-mem-handoff]');
+          if (entry && entry.focus) entry.focus({ preventScroll: true });
+        }
+        closeBtn.addEventListener('click', close);
+        select.addEventListener('click', selectAll);
+        mask.querySelector('[data-goto-token]').addEventListener('click', function () {
+          close();
+          if (typeof switchTab === 'function') switchTab('token');
+          var tokenTab = panel.querySelector('.wbs-tab[data-tab="token"]');
+          if (tokenTab && tokenTab.focus) tokenTab.focus({ preventScroll: true });
         });
-      });
+        var send = mask.querySelector('[data-send]');
+        var back = mask.querySelector('[data-back]');
+        var sources = mask.querySelector('[data-sources]');
+        var preview = null;
+        function resetPreview() {
+          preview = null;
+          field.value = '';
+          field.hidden = send.hidden = back.hidden = sources.hidden = modelRow.hidden = true;
+          generate.hidden = source.disabled = model.disabled = project.disabled = false;
+          generate.disabled = !(source.value && model.value);
+          note('请选择来源与模型。预览不发送，确认后仅将材料发送给所选自定义模型。');
+        }
+        back.addEventListener('click', function () { resetPreview(); source.focus(); });
+        source.addEventListener('change', function () { generate.disabled = !(source.value && model.value); });
+        model.addEventListener('change', function () { generate.disabled = !(source.value && model.value); });
+        generate.addEventListener('click', async function () {
+          if (!source.value || !model.value || generate.disabled || preview) return;
+          source.disabled = model.disabled = project.disabled = generate.disabled = true;
+          note('正在读取本地材料…');
+          try {
+            var data = await api('/api/handoff?sid=' + encodeURIComponent(source.value)
+              + '&model=' + encodeURIComponent(model.value)
+              + (project.checked ? '&project=1' : ''));
+            if (!mask.isConnected) return;
+            if (!data.previewId || !data.material || !data.model || !data.origin || !data.sources) throw new Error('无法预览，请检查后台版本。');
+            preview = {previewId:data.previewId, sid:source.value, model:model.value, confirm:true};
+            var counts = data.sources;
+            sources.textContent = data.model + ' · ' + data.origin + ' · 消息摘录 ' + counts.messages + ' · 有效事实 ' + counts.facts + ' · 项目参考 ' + counts.project;
+            field.value = data.material;
+            field.readOnly = generate.hidden = true;
+            send.disabled = back.disabled = send.hidden = back.hidden = sources.hidden = field.hidden = false;
+            note('以下抽样材料将发送给上方模型，可能经过网关转发至外部服务并产生费用。请核对敏感信息，预览 5 分钟内有效。');
+            field.focus(); field.setSelectionRange(0, 0);
+          } catch (error) {
+            if (!mask.isConnected) return;
+            resetPreview(); note((error && error.message) || '预览失败，请重试。');
+          }
+        });
+        send.addEventListener('click', async function () {
+          if (!preview || send.disabled || source.value !== preview.sid || model.value !== preview.model) return;
+          send.disabled = back.disabled = true;
+          note('AI 正在生成交接草稿，关闭窗口不会撤回已发送的材料。');
+          try {
+            var result = await api('/api/handoff/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(preview)});
+            if (!mask.isConnected) return;
+            if (!result || typeof result.markdown !== 'string' || !result.markdown.trim()) throw new Error('没有拿到交接摘要');
+            preview = null;
+            send.hidden = back.hidden = true;
+            field.readOnly = false;
+            field.value = result.markdown;
+            generate.hidden = scope.hidden = modelRow.hidden = true;
+            field.hidden = copy.hidden = select.hidden = false;
+            note('AI 草稿可编辑。复制前请核实内容及敏感信息。');
+            applyI18n(sources);
+            field.focus();
+            field.setSelectionRange(0, 0);
+          } catch (error) {
+            if (!mask.isConnected) return;
+            resetPreview();
+            note((error && error.message) || '生成交接摘要失败');
+          }
+        });
+        field.addEventListener('input', function () {
+          copy.disabled = !field.value.trim();
+          note('已编辑，复制后可粘贴到新会话。');
+        });
+        copy.addEventListener('click', async function () {
+          if (copy.disabled || !field.value.trim()) return;
+          copy.disabled = field.readOnly = true;
+          try {
+            await copyPlainText(field.value);
+            if (mask.isConnected) note('交接摘要已复制，粘到新会话开头即可');
+          } catch (_) {
+            if (mask.isConnected) {
+              note('复制失败。请按 ⌘C 或 Ctrl+C 手动复制。');
+              selectAll();
+            }
+          } finally { copy.disabled = field.readOnly = false; }
+        });
+        panel.appendChild(mask);
+        var release = bindPanelLayer(mask, closeBtn, close);
+        try {
+          var data = await api('/api/handoff');
+          if (!mask.isConnected) return;
+          if (!data || !Array.isArray(data.sessions) || !data.sessions.length) {
+            note('当前账号没有可交接的会话。'); return;
+          }
+          data.sessions.forEach(function (row) {
+            var option = document.createElement('option');
+            option.value = row.id;
+            option.textContent = [row.title, row.workspace, row.at ? new Date(Number(row.at)).toLocaleString() : '', row.id.slice(0, 8)].filter(Boolean).join(' · ');
+            source.appendChild(option);
+          });
+          source.disabled = false;
+          source.selectedIndex = -1;
+          if (!Array.isArray(data.models) || !data.models.length) {
+            modelGuide.hidden = false;
+            generate.disabled = true;
+            note('尚未配置自定义模型，请先在「词元」添加。');
+          } else {
+            data.models.forEach(function (row) {
+              var option = document.createElement('option');
+              option.value = row.id;
+              option.textContent = [row.label, row.origin].filter(Boolean).join(' · ');
+              model.appendChild(option);
+            });
+            modelRow.hidden = false;
+            model.disabled = false;
+            model.value = data.models[0].id;
+            note('请选择来源与模型。预览不发送，确认后仅将材料发送给所选自定义模型。');
+          }
+          source.focus();
+        } catch (error) {
+          if (mask.isConnected) note((error && error.message) || '读取会话失败，请重新打开。');
+        }
+      }
+      try { window.__wbsOpenHandoff = openHandoff; } catch (_) {}
+      async function openInheritance() {
+        if (!panel || panel.querySelector('#wbs-inherit-modal')) return;
+        var mask = document.createElement('div');
+        mask.id = 'wbs-inherit-modal';
+        mask.className = 'wbs-panel-modal-mask';
+        mask.innerHTML = '<div class="wbs-login-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-inherit-title">' +
+          '<div class="wbs-login-modal-title" id="wbs-inherit-title">记忆继承授权</div>' +
+          '<div class="wbs-login-body">' +
+          '<div class="wbs-inherit-note">默认不跨账号带入记忆。懒人模式（全局互通）开启后所有账号的记忆范围等同单个账号；也可按源账号单独授权。均可随时关闭或撤销。</div>' +
+          '<div class="wbs-inherit-list" data-global></div>' +
+          '<div class="wbs-inherit-list" data-grants data-wbs-i18n-skip="1"></div>' +
+          '<label for="wbs-inherit-source">源账号</label>' +
+          '<select id="wbs-inherit-source" disabled data-wbs-i18n-skip="1"></select>' +
+          '<label for="wbs-inherit-ttl">授权期限</label>' +
+          '<select id="wbs-inherit-ttl" data-wbs-i18n-skip="1"><option value="604800000">7 天</option><option value="2592000000">30 天</option><option value="0">长期有效</option></select>' +
+          '<div role="status" id="wbs-inherit-status"></div></div>' +
+          '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-close>关闭</button>' +
+          '<button class="wbs-modal-btn" type="button" disabled data-global-toggle>开启全局互通</button>' +
+          '<button class="wbs-modal-btn wbs-modal-ok" type="button" disabled data-add>添加授权</button></div></div>';
+        var source = mask.querySelector('#wbs-inherit-source');
+        var ttl = mask.querySelector('#wbs-inherit-ttl');
+        var globalBox = mask.querySelector('[data-global]');
+        var globalToggle = mask.querySelector('[data-global-toggle]');
+        var grants = mask.querySelector('[data-grants]');
+        var add = mask.querySelector('[data-add]');
+        var status = mask.querySelector('[role=status]');
+        var closeBtn = mask.querySelector('[data-close]');
+        var globalOn = false;
+        function note(msg) { status.textContent = msg; applyI18n(status); }
+        function close() {
+          release(false); mask.remove();
+          var entry = document.querySelector('[data-mem-inherit]');
+          if (entry && entry.focus) entry.focus({ preventScroll: true });
+        }
+        closeBtn.addEventListener('click', close);
+        function paintGlobal(g) {
+          globalOn = !!(g && g.enabled);
+          globalBox.innerHTML = '';
+          var rowEl = document.createElement('div');
+          rowEl.className = 'wbs-inherit-row';
+          var label = document.createElement('span');
+          label.textContent = globalOn
+            ? (g.expiresAt ? '全局互通 · 至 ' + new Date(Number(g.expiresAt)).toLocaleDateString() : '全局互通 · 长期有效')
+            : '全局互通未开启。';
+          if (globalOn) applyI18n(label);
+          rowEl.appendChild(label);
+          globalBox.appendChild(rowEl);
+          globalToggle.textContent = globalOn ? '关闭全局互通' : '开启全局互通';
+          applyI18n(globalToggle);
+          globalToggle.disabled = false;
+        }
+        globalToggle.addEventListener('click', async function () {
+          globalToggle.disabled = true;
+          try {
+            var r = await api('/api/memory-inheritance', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'global', enabled: !globalOn, ttlMs: Number(ttl.value) })
+            });
+            note(!globalOn
+              ? (Number(ttl.value) === 0 ? '全局互通已开启（长期有效）。' : '全局互通已开启，到期后自动恢复隔离。')
+              : '已关闭全局互通。');
+            if (r && r.global !== undefined) paintGlobal(r.global);
+            else await refresh();
+          } catch (e) { globalToggle.disabled = false; note((e && e.message) || '操作失败。'); }
+        });
+        async function refresh() {
+          var data = await api('/api/memory-inheritance');
+          if (!mask.isConnected) return;
+          paintGlobal(data.global);
+          grants.innerHTML = '';
+          var list = data.grants || [];
+          if (!list.length) {
+            var empty = document.createElement('div');
+            empty.className = 'wbs-inherit-empty';
+            empty.textContent = '暂无生效中的授权。';
+            applyI18n(empty);
+            grants.appendChild(empty);
+          } else {
+            list.forEach(function (g) {
+              var rowEl = document.createElement('div');
+              rowEl.className = 'wbs-inherit-row';
+              var label = document.createElement('span');
+              label.textContent = String(g.sourceUid || '').slice(0, 8) + ' · ' + (g.sourceSids || []).length + ' 个会话 · ' +
+                (g.expiresAt ? new Date(Number(g.expiresAt)).toLocaleDateString() : '长期有效');
+              var btn = document.createElement('button');
+              btn.type = 'button'; btn.className = 'wbs-modal-btn'; btn.textContent = '撤销';
+              applyI18n(btn);
+              btn.addEventListener('click', async function () {
+                btn.disabled = true;
+                try {
+                  await api('/api/memory-inheritance', { method:'POST', headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify({ action:'revoke', id:g.id }) });
+                  note('已撤销授权。'); await refresh();
+                } catch (e) { btn.disabled = false; note((e && e.message) || '撤销失败。'); }
+              });
+              rowEl.appendChild(label); rowEl.appendChild(btn); grants.appendChild(rowEl);
+            });
+          }
+          var acc = await api('/api/accounts');
+          if (!mask.isConnected) return;
+          source.innerHTML = '';
+          var accounts = Array.isArray(acc.accounts) ? acc.accounts : (Array.isArray(acc) ? acc : []);
+          accounts.forEach(function (a) {
+            if (String(a.uid || '') === data.currentUid) return;
+            var opt = document.createElement('option');
+            opt.value = a.uid;
+            opt.textContent = [a.nickname || a.name || '', String(a.uid || '').slice(0, 8)].filter(Boolean).join(' · ');
+            source.appendChild(opt);
+          });
+          source.disabled = !source.children.length;
+          add.disabled = !source.value;
+        }
+        source.addEventListener('change', function () { add.disabled = !source.value; });
+        add.addEventListener('click', async function () {
+          if (!source.value || add.disabled) return;
+          add.disabled = true;
+          try {
+            await api('/api/memory-inheritance', { method:'POST', headers:{'Content-Type':'application/json'},
+              body: JSON.stringify({ sourceUid: source.value, ttlMs: Number(ttl.value) }) });
+            note('已添加授权。'); await refresh();
+          } catch (e) { note((e && e.message) || '添加失败。'); add.disabled = false; }
+        });
+        panel.appendChild(mask);
+        var release = bindPanelLayer(mask, closeBtn, close);
+        try { await refresh(); } catch (e) { if (mask.isConnected) note((e && e.message) || '读取授权失败。'); }
+      }
+      try { window.__wbsOpenMemoryInheritance = openInheritance; } catch (_) {}
       var caGoBtn = caCard.querySelector('#wbs-ca-go');
       if (caGoBtn) caGoBtn.addEventListener('click', function () { loadContextAuditCard(); });
     }
@@ -9462,15 +10138,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       };
       if (!rows.length) return '<div class="wbs-perf-note">暂无数据</div>';
       var html = '<div class="wbs-perf-table">' +
-        '<div class="wbs-perf-row wbs-perf-head"><span>模型</span><span>输出</span><span>tok/s</span><span>credit/1k</span><span>每次</span></div>' +
+        '<div class="wbs-perf-row wbs-perf-head"><span>模型</span><span>输出</span><span>tok/s</span><span>缓存</span><span>credit/1k</span><span>每次</span></div>' +
         rows.slice(0, 10).map(function (item) {
           return '<div class="wbs-perf-row"><span title="' + escAttr(item.model) + '">' + esc(item.model) + '</span>' +
             '<b>' + (item.output === null || item.output === undefined ? '—' : esc(formatTokenCount(item.output))) + '</b>' +
             '<b>' + esc(pick(item.tokPerSec, 1)) + '</b>' +
+            '<b>' + esc(item.replyHitRate === null || item.replyHitRate === undefined ? '—' : pick(item.replyHitRate * 100, 1) + '%') + '</b>' +
             '<b>' + esc(pick(item.creditPer1kTokens, 3)) + '</b>' +
             '<em>' + esc(pick(item.creditPerTrace, 2)) + '</em></div>';
         }).join('') + '</div>' +
-        '<div class="wbs-perf-note">tok/s = 输出 token ÷ 模型生成秒数（端到端，含排队/网络）｜credit/1k = 积分 ÷ 千输出 token｜每次 = 每个 agent 轮次均摊的积分</div>';
+        '<div class="wbs-perf-note">tok/s = 同模型成功调用输出 token ÷ 调用总耗时（含首字等待、不含工具执行）｜缓存 = 仅正文回复轮命中率｜credit/1k = 积分 ÷ 千输出 token｜每次 = 每个 agent 轮次均摊的积分</div>';
       // 一行一个文本节点（禁 join 拼整句）：i18n 扫描器逐个文本节点查词典，
       // 拼成一整句会让「模型归属率 91%」这类带动态数的句子整句落空。
       var ratio = stats.coverage && stats.coverage.attributedRatio;
@@ -11104,7 +11781,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var nextCost = c.nextRoundsCost != null ? (Number(c.nextRoundsCost) || 0).toFixed(1) : '—';
       var ctxPct = (ctx && ctx.ratio != null) ? (ctx.ratio * 100).toFixed(1) + '%' : '—';
       var ctxTxt = ctx ? (fmtCostInt(ctx.used) + ' / ' + fmtCostInt(ctx.size) + ' tokens') : '—';
-      var hit = cache.hitRate != null ? (cache.hitRate * 100).toFixed(1) + '%' : '—';
+      var hit = cache.replyHitRate != null ? (cache.replyHitRate * 100).toFixed(1) + '%' : '—';
+      var allHit = cache.hitRate != null ? (cache.hitRate * 100).toFixed(1) + '%' : '—';
       var explanation = body.querySelector('.wbs-cost-explain');
       var focused = explanation && explanation.contains(document.activeElement);
       var html = '<div class="wbs-cost-grid">';
@@ -11119,7 +11797,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         (pending ? '等首轮结算后开始统计' : ('本会话 ' + settled + ' 轮合计（官方已结算值）')) + '<br>' +
         (winN ? ('按最近 ' + winN + ' 个已结算轮算') : '尾部窗口内无已结算轮') + '<br>' +
         '未来 ' + SESSION_COST_ROUNDS + ' 轮估算使用近期每轮成本<br>' +
-        (winN ? '缓存命中率统计最近 ' + winN + ' 轮<br>' : '') + '<span>上下文占用</span> ' + esc(ctxTxt) + '</div></details>';
+        (winN ? '缓存命中率仅统计最近 ' + winN + ' 轮中的正文回复轮（不含工具调用）<br>' : '') +
+        (cache.replyCalls ? ('正文回复样本 ' + cache.replyCalls + ' 次<br>') : '') +
+        (cache.hitRate != null ? ('含工具调用的全部调用缓存：' + allHit + '<br>') : '') + '<span>上下文占用</span> ' + esc(ctxTxt) + '</div></details>';
       if (note) html += '<div class="wbs-cost-warn">' + esc(note) + '</div>';
       body.innerHTML = html;
       if (focused) body.querySelector('summary').focus({ preventScroll: true });
@@ -14728,6 +15408,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<span class="wbs-nd-title">分支到新会话</span>' +
         '<span class="wbs-nd-hint">复制到这条回复为止的聊天内容，在当前工作区继续聊；原会话不变</span>' +
         '<label class="wbs-switch"><input type="checkbox" id="wbs-sess-fork" aria-label="分支到新会话"><span class="wbs-switch-slider"></span></label>' +
+        '</div>' +
+        '<div class="wbs-nd-row">' +
+        '<span class="wbs-nd-title">输入区状态条</span>' +
+        '<span class="wbs-nd-hint">在输入框下方右侧显示实时速度与调用统计（默认开启）</span>' +
+        '<label class="wbs-switch"><input type="checkbox" id="wbs-sess-composer-stats"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '<div class="wbs-nd-row">' +
         '<span class="wbs-nd-title">引用消息文本</span>' +
@@ -20174,6 +20859,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (!sessState.selectionQuote) hideSelectionQuoteButton();
         else scheduleSelectionQuoteButton();
       });
+      var swC = pane2.querySelector('#wbs-sess-composer-stats');
+      if (swC) {
+        swC.checked = !!sessState.composerStats;
+        swC.addEventListener('change', function () {
+          sessState.composerStats = !!this.checked;
+          writeComposerStatsEnabled(sessState.composerStats);
+          if (composerStats) composerStats.setEnabled(sessState.composerStats);
+        });
+      }
       var swF = pane2.querySelector('#wbs-sess-fork');
       if (swF) {
         swF.checked = sessState.fork;
@@ -24290,6 +24984,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-root.wbs-panel-light,[data-wbs-appearance="light"]{color-scheme:light;--wb-bg-primary:#fff;--wb-bg-secondary:#fff;--wb-bg-tertiary:#f2f2f2;--wb-bg-popover:#fff;--wb-bg-input:#fff;--wb-bg-hover:#f5f5f5;--wb-bg-active:#eee;--wb-border-subtle:#f0f0f0;--wb-border-default:#e5e5e5;--wb-border-hover:#ccc;--wb-border-strong:#ccc;--wb-color-text-primary:#1f1f1f;--wb-color-text-secondary:#666;--wb-color-text-tertiary:#999;--wb-icon-secondary:#666;--wb-icon-tertiary:#999;--wb-button-primary-bg:#1f1f1f;--wb-button-primary-fg:#fff;--wb-button-primary-bg-hover:#333;--wb-button-primary-bg-disabled:#eee;--wb-button-primary-fg-disabled:#999}',
     '.wbs-panel-light .wbs-panel{background:var(--wb-bg-popover);color:var(--wb-color-text-primary)}',
     '.wbs-version-line{margin:0;color:var(--wbx-text-muted);font-size:var(--wbx-fs-version);font-weight:400;line-height:1.3;letter-spacing:0;font-variant-numeric:tabular-nums;font-family:var(--wbx-font-micro);white-space:nowrap}',
+    '.conversation-input-area__disclaimer:has(> #wbs-composer-stats){container:wd-footer / inline-size;position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;padding:5px 24px;min-height:34px}',
+    '.conversation-input-area__disclaimer:where(:has(> #wbs-composer-stats)) > .wb-homepage-disclaimer{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:calc(100% - 520px);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#wbs-composer-stats{grid-area:1/1;justify-self:end;align-self:center;box-sizing:border-box;pointer-events:auto;cursor:pointer;user-select:none;border:0;border-radius:4px;padding:0 6px;margin:0;min-height:24px;max-width:250px;white-space:pre;overflow:hidden;text-overflow:ellipsis;background:transparent;color:var(--wd-sub,#53645d);font-family:inherit;font-size:12px;line-height:20px;font-variant-numeric:tabular-nums;font-weight:400;text-align:right;-webkit-app-region:no-drag}',
+    '#wbs-composer-stats:hover{background:color-mix(in srgb,currentColor 8%,transparent)}',
+    '#wbs-composer-stats:focus-visible{outline:2px solid currentColor;outline-offset:-2px}',
+    '#wbs-composer-stats.live{color:var(--wd-ink,#176b4a)}#wbs-composer-stats.live::before{content:"";display:inline-block;width:6px;height:6px;margin-right:5px;border-radius:50%;background:currentColor;vertical-align:1px}',
+    '@container wd-footer (max-width:620px){.conversation-input-area__disclaimer:has(> #wbs-composer-stats){padding:5px 24px}.conversation-input-area__disclaimer > .wb-homepage-disclaimer{max-width:calc(100% - 240px)}#wbs-composer-stats{max-width:calc(50% - 115px)}}',
+    '@media (prefers-color-scheme:dark){#wbs-composer-stats{color:var(--wd-sub,#b3c5bc)}#wbs-composer-stats.live{color:var(--wd-ink,#91dbb5)}}',
+    '@container wd-footer (max-width:600px){.conversation-input-area__disclaimer > .wb-homepage-disclaimer{justify-self:start;text-align:left;max-width:calc(100% - 190px)}}',
     '.wbs-pick-btn{flex:0 0 auto;width:22px;height:22px;border:none;border-radius:7px;background:var(--wbx-accent-soft);color:var(--wbx-accent-strong);font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background .15s}',
     '.wbs-pick-btn:hover{background:var(--wbx-accent-strong);color:var(--wbx-on-accent)}',
     '.wbs-btn-close{position:relative;z-index:1;box-sizing:border-box;min-width:24px;min-height:24px;border:var(--wbx-hairline-w) solid transparent;border-radius:var(--wbx-r-control);background:transparent;color:var(--wbx-text-muted);font-size:var(--wbx-fs-btn);cursor:pointer;padding:0 var(--wbx-s1);line-height:1}',
@@ -25088,7 +25791,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-ca-fix-auto{border-color:var(--wb-button-primary-bg,#1f1f1f);color:var(--wb-button-primary-bg,#1f1f1f);font-weight:600}',
     '.wbs-ca-fix:disabled{opacity:.55;cursor:wait}',
     '.wbs-ca-fix:focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:2px}',
-    '.wbs-ca-handoff{margin-left:auto}',
     '.wbs-failover-card{margin:8px 0 var(--wbx-s2)}',
     '.wbs-failover-head{display:flex;align-items:center;gap:8px}',
     '.wbs-failover-title{flex:0 0 auto;font-size:12px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f)}',
@@ -25214,7 +25916,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-token-stats-section{margin-top:20px;border-top:1px solid var(--wb-border-subtle,#eee);padding-top:14px}.wbs-token-stats-section-title{font-size:12.5px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f);margin-bottom:11px}',
     '.wbs-token-stats-chart{display:block;height:176px;overflow-x:auto;overflow-y:hidden;padding:5px 12px;border:1px solid var(--wb-border-subtle,#eee);border-radius:10px;background:var(--wb-bg-secondary,#fafafa);scrollbar-width:none}.wbs-token-stats-chart::-webkit-scrollbar{display:none}.wbs-usage-trend-canvas{display:block;height:166px}.wbs-usage-trend-canvas:focus-visible{outline:2px solid var(--wbs-primary);outline-offset:-3px;border-radius:5px}.wbs-usage-trend-tooltip{width:max-content;min-width:104px;max-width:min(320px,calc(100vw - 20px));display:flex;flex-direction:column;gap:6px;padding:8px 11px;font-size:11px;line-height:1.35;pointer-events:none;white-space:nowrap}.wbs-usage-trend-tooltip[hidden]{display:none}.wbs-usage-trend-tooltip span{color:var(--wb-color-text-secondary,#5f6368)}.wbs-usage-trend-tooltip [data-trend-values]{display:flex;flex-direction:column;gap:3px}.wbs-usage-trend-tooltip [data-trend-values]>div{display:flex;justify-content:space-between;gap:18px}.wbs-usage-trend-tooltip [data-trend-values] span{max-width:180px;overflow:hidden;text-overflow:ellipsis}.wbs-usage-trend-tooltip strong{font-size:13px;font-variant-numeric:tabular-nums}',
     '.wbs-token-model-scroll{position:relative;max-height:250px;overflow-y:auto;scrollbar-width:thin}.wbs-token-model-scroll:after{content:"";position:sticky;display:block;bottom:0;height:1px;margin-top:-1px;background:var(--wbx-hairline);pointer-events:none;opacity:1;transition:opacity .16s}.wbs-token-model-scroll.at-end:after,.wbs-token-model-scroll.no-overflow:after{opacity:0}.wbs-token-stats-table{display:flex;flex-direction:column}.wbs-token-stats-table>div{display:grid;grid-template-columns:minmax(0,1fr) 88px 58px;gap:8px;align-items:center;min-height:30px;border-bottom:1px solid var(--wb-border-subtle,#eee);font-size:11px;color:var(--wb-color-text-secondary,#667085)}.wbs-token-stats-table>div:last-child{border-bottom:0}.wbs-token-stats-table span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wbs-token-stats-table b{color:var(--wb-color-text-primary,#1f1f1f);font-variant-numeric:tabular-nums;text-align:right}.wbs-token-stats-table em{font-style:normal;color:var(--wb-icon-tertiary,#8a8f98);text-align:right}',
-    '.wbs-perf-table{display:flex;flex-direction:column;border:1px solid var(--wb-border-subtle,#eee);border-radius:10px;overflow:hidden}.wbs-perf-row{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,.9fr) minmax(0,.75fr) minmax(0,.9fr) minmax(0,.75fr);gap:8px;align-items:center;min-height:30px;padding:0 10px;border-bottom:1px solid var(--wb-border-subtle,#eee);font-size:11px;color:var(--wb-color-text-secondary,#667085)}.wbs-perf-row:last-child{border-bottom:0}.wbs-perf-row:nth-child(even){background:var(--wb-bg-secondary,#fafafa)}.wbs-perf-head{font-weight:700;color:var(--wb-color-text-primary,#1f1f1f)}.wbs-perf-head>span+span{text-align:right}.wbs-perf-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wbs-perf-row>b{color:var(--wb-color-text-primary,#1f1f1f);font-variant-numeric:tabular-nums;text-align:right;font-weight:600}.wbs-perf-row>em{font-style:normal;color:var(--wb-icon-tertiary,#8a8f98);text-align:right}.wbs-perf-note{margin-top:8px;font-size:11px;line-height:1.55;color:var(--wb-icon-tertiary,#8a8f98)}',
+    '.wbs-perf-table{display:flex;flex-direction:column;border:1px solid var(--wb-border-subtle,#eee);border-radius:10px;overflow:hidden}.wbs-perf-row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,.85fr) minmax(0,.75fr) minmax(0,.7fr) minmax(0,.85fr) minmax(0,.7fr);gap:8px;align-items:center;min-height:30px;padding:0 10px;border-bottom:1px solid var(--wb-border-subtle,#eee);font-size:11px;color:var(--wb-color-text-secondary,#667085)}.wbs-perf-row:last-child{border-bottom:0}.wbs-perf-row:nth-child(even){background:var(--wb-bg-secondary,#fafafa)}.wbs-perf-head{font-weight:700;color:var(--wb-color-text-primary,#1f1f1f)}.wbs-perf-head>span+span{text-align:right}.wbs-perf-row>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wbs-perf-row>b{color:var(--wb-color-text-primary,#1f1f1f);font-variant-numeric:tabular-nums;text-align:right;font-weight:600}.wbs-perf-row>em{font-style:normal;color:var(--wb-icon-tertiary,#8a8f98);text-align:right}.wbs-perf-note{margin-top:8px;font-size:11px;line-height:1.55;color:var(--wb-icon-tertiary,#8a8f98)}',
     '.wbs-perf-modal{height:auto;max-height:min(84vh,800px)}.wbs-perf-modal .wbs-token-stats-body{min-height:0}',
     '.wbs-token-stats-loading{min-height:410px;display:flex;align-items:center;justify-content:center;color:var(--wb-icon-secondary,#667085);font-size:12px}.wbs-token-stats-content{position:relative;min-height:410px}.wbs-token-stats-body{min-height:410px}.wbs-token-stats-overlay{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;border-radius:9px;background:color-mix(in srgb,var(--wbx-surface) 96%,transparent);color:var(--wbx-text-muted)}.wbs-token-stats-overlay[hidden],.wbs-token-stats-overlay span[hidden]{display:none!important}.wbs-token-stats-spinner{display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--wb-icon-secondary,#667085);font-size:11px}.wbs-token-stats-spinner svg{width:24px;height:24px;animation:wbs-token-spin .8s linear infinite;color:var(--wb-icon-secondary,#667085)}.wbs-token-stats-spinner circle{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-dasharray:36 22}@keyframes wbs-token-spin{to{transform:rotate(360deg)}}.wbs-token-stats-empty{font-size:12px;line-height:1.6;color:var(--wb-icon-tertiary,#8a8f98)}.wbs-token-empty-trend{margin:auto;text-align:center}.wbs-token-empty-model{display:flex!important;align-items:center;justify-content:center;min-height:150px;text-align:center}.wbs-token-model-scroll.no-overflow:has(.wbs-token-empty-model){max-height:none}',
     'html.cb-dark #wbs-token-stats-modal,html[data-theme="dark"] #wbs-token-stats-modal,body[data-vscode-theme-name*="dark" i] #wbs-token-stats-modal{color-scheme:dark;background:rgba(0,0,0,.56)}#wbs-token-stats-modal .wbs-token-stats-modal{box-sizing:border-box}.wbs-token-stats-modal{position:relative}.wbs-credit-stats-toolbar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:11px;color:var(--wb-icon-secondary,#667085)}.wbs-token-stats-grid.wbs-credit-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wbs-credit-chart{height:176px}.wbs-credit-sync{height:auto;min-height:28px;white-space:normal}.wbs-credit-sync-overlay{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb,var(--wbx-surface) 96%,transparent);border-radius:inherit;pointer-events:auto}.wbs-credit-sync-overlay[hidden],[data-credit-result][hidden],[data-usage-pane][hidden]{display:none!important}.wbs-credit-sync-progress{display:flex;flex-direction:column;align-items:stretch;gap:12px;width:min(100%,340px);font-size:12px;line-height:1.6;overflow-wrap:anywhere;color:var(--wb-color-text-primary,#1f1f1f)}.wbs-credit-sync-progress>span{color:var(--wb-icon-secondary,#667085)}.wbs-credit-sync-progress progress{width:100%;height:8px;accent-color:var(--wb-button-primary-bg,#1f1f1f)}.wbs-credit-sync-progress button{align-self:center}.wbs-usage-tabs button:focus-visible,.wbs-credit-sync:focus-visible{outline:2px solid var(--wb-color-text-primary,#1f1f1f);outline-offset:2px}',
@@ -25352,6 +26054,27 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'html.cb-dark .wbs-mdp-doc code,html[data-theme="dark"] .wbs-mdp-doc code{background:rgba(255,255,255,.1)}',
     'html.cb-dark .wbs-mdp-pre,html[data-theme="dark"] .wbs-mdp-pre{background:rgba(255,255,255,.055)}',
     'html.cb-dark .wbs-mdp-dock,html[data-theme="dark"] .wbs-mdp-dock{background:var(--wb-bg-popover,#202126);color:var(--wb-color-text-primary,#f2f3f5);border-left-color:rgba(255,255,255,.1);box-shadow:-12px 0 32px rgba(0,0,0,.34)}',
+    '#wbs-handoff-preview .wbs-login-modal{width:100%;max-height:100%;display:flex;flex-direction:column;box-sizing:border-box}',
+    '#wbs-handoff-preview .wbs-login-body{overflow:auto;min-height:0;line-height:1.5;padding:2px 4px;margin:0 -4px 16px}',
+    '#wbs-handoff-preview select:focus-visible,#wbs-handoff-preview textarea:focus-visible{outline:none;border-color:var(--wbx-accent-strong);box-shadow:inset 0 0 0 1px var(--wbx-accent-strong)}',
+    '#wbs-handoff-preview [hidden]{display:none!important}',
+    '#wbs-handoff-preview select,#wbs-handoff-preview textarea{width:100%;min-width:0;box-sizing:border-box;padding:8px;font:inherit;line-height:1.55;color:inherit;background:transparent;border:1px solid var(--wd-line,currentColor);border-radius:6px;flex-shrink:0}',
+    '#wbs-handoff-preview textarea{user-select:text;cursor:text;resize:vertical;min-height:8em;max-height:40vh}',
+    '#wbs-handoff-preview [data-sources]{font-size:12px;opacity:.8}',
+    '#wbs-handoff-preview [data-model-row]{display:flex;flex-direction:column;gap:6px}',
+    '#wbs-handoff-preview .wbs-handoff-guide{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:9px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent);color:var(--wb-icon-secondary,#667085);font-size:12px;line-height:1.55}',
+    '#wbs-handoff-preview .wbs-handoff-guide .wbs-modal-btn{align-self:flex-start}',
+    '#wbs-handoff-preview .wbs-modal-actions{flex-wrap:wrap;flex-shrink:0}',
+    '#wbs-inherit-modal .wbs-login-modal{width:min(460px,100%);max-height:100%;display:flex;flex-direction:column;box-sizing:border-box}',
+    '#wbs-inherit-modal .wbs-login-body{overflow:auto;min-height:0;line-height:1.5}',
+    '#wbs-inherit-modal [hidden]{display:none!important}',
+    '#wbs-inherit-modal select{width:100%;min-width:0;box-sizing:border-box;padding:8px;font:inherit;line-height:1.55;color:inherit;background:transparent;border:1px solid var(--wd-line,currentColor);border-radius:6px}',
+    '#wbs-inherit-modal select:focus-visible{outline:none;border-color:var(--wbx-accent-strong);box-shadow:inset 0 0 0 1px var(--wbx-accent-strong)}',
+    '#wbs-inherit-modal .wbs-inherit-note{margin:-3px 0 6px;padding:9px 10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:9px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent);color:var(--wb-icon-secondary,#667085);font-size:11px;line-height:1.55}',
+    '#wbs-inherit-modal .wbs-inherit-list{display:flex;flex-direction:column;gap:6px}',
+    '#wbs-inherit-modal .wbs-inherit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:8px;font-size:11px;color:var(--wb-icon-secondary,#667085)}',
+    '#wbs-inherit-modal .wbs-inherit-row .wbs-modal-btn{flex:none;padding:4px 9px;font-size:11px}',
+    '#wbs-inherit-modal .wbs-inherit-empty{padding:8px 0;color:var(--wb-icon-tertiary,#888);font-size:11px}',
     'html[data-wbs-motion="lite"] .wbs-fab .wd-bot-face path,html[data-wbs-motion="lite"] .wbs-fab .button{animation:none!important;-webkit-animation:none!important}',
     'html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important;-webkit-animation:none!important}',
     'html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation:none!important;-webkit-animation:none!important}',

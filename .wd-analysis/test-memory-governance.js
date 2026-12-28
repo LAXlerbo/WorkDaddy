@@ -99,7 +99,8 @@ mk(WS + '/.workbuddy/memory/2026-09-22.md', 'F'.repeat(FAT_DAILY_BYTES));
 const longAgo = Date.now() - 40 * 86400000;
 try { fs.utimesSync(staleDaily, longAgo / 1000, longAgo / 1000); } catch (_) { /* 时间戳设不上就少一条断言 */ }
 
-const report = gov.auditMemoryGovernance({ home: HOME, workspace: WS });
+const account = { uid: '1d80c722', identitySource: 'local' };
+const report = gov.auditMemoryGovernance({ home: HOME, workspace: WS, account });
 const keys = report.findings.map((f) => f.key);
 const has = (key) => keys.indexOf(key) >= 0;
 const find = (key) => report.findings.filter((f) => f.key === key)[0] || null;
@@ -262,7 +263,7 @@ t('F37 每条 finding 都带 key / title / detail / action', report.findings.eve
 t('F38 每条 finding 都标了所属层', report.findings.every((item) => ['cloud', 'user', 'project', 'daily'].indexOf(item.layer) >= 0));
 
 // --- 不给 workspace：跳过项目/日档两层 ---
-const noWs = gov.auditMemoryGovernance({ home: HOME });
+const noWs = gov.auditMemoryGovernance({ home: HOME, account });
 t('F39 不给 workspace 时项目层为空', noWs.layers.project.files.length === 0);
 t('F40 不给 workspace 时日档层为空', noWs.layers.daily.files.length === 0);
 t('F41 不给 workspace 时不报错层/重复', !noWs.findings.some((item) => item.key === 'misfit:project' || item.key === 'duplicate'));

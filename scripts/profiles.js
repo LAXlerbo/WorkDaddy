@@ -157,13 +157,14 @@ const PROFILES = {
     authApiHost: 'https://copilot.tencent.com',
     // historyRoot 是 CodeBuddyExtension 的上级目录：会话历史/计划任务/检查点/文件树四棵树都挂在这下面。
     historyRoot: path.dirname(path.dirname(extensionAuth)),
-    // 5.1+ 调用 app.setName(product.nameLong)，Electron userData 改到 WorkBuddy Code CN，旧目录仍需兼容
-    userDataRoot: path.join(appSupport, 'WorkBuddy Code CN'),
-    legacyUserDataRoots: [path.join(appSupport, 'CodeBuddy CN')],
+    // 5.1.1 实机：CFBundleName 已更名 WorkBuddy Code CN，但 Electron userData 仍落在 CodeBuddy CN；
+    // 保留更名后的目录作为兼容候选，避免不同安装包之间校验失败。
+    userDataRoot: path.join(appSupport, 'CodeBuddy CN'),
+    legacyUserDataRoots: [path.join(appSupport, 'WorkBuddy Code CN')],
     dataRoot: path.join(home, '.codebuddy'),
     // 原生登录态由 CodeBuddy 主进程用 Electron 加密服务持久化，账号备份落在我们自己的目录。
     authFile: path.join(sharedDataDir(), 'profiles', 'codebuddy-cn', 'native-current.info'),
-    sessionDb: path.join(appSupport, 'CodeBuddy CN', 'codebuddy-sessions.vscdb'),
+    sessionDb: path.join(home, '.codebuddy', 'codebuddy.db'),
     // 自定义模型配置由 Electron 主进程写到用户目录；state.vscdb 只是 VS Code 状态，不是模型配置。
     modelsFile: path.join(home, '.codebuddy', 'models.json'),
     apiHost: 'https://www.codebuddy.cn',

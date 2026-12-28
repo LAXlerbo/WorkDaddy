@@ -889,8 +889,12 @@
         note.innerHTML = '';
         var row = document.createElement('div');
         if (!caData) row.textContent = '检查记忆、技能与会话的 token 占用';
-        else if (!findings.length) row.textContent = '没有发现问题';
-        if (!caData || !findings.length) note.appendChild(row);
+        else {
+          var scope = caData.memory && caData.memory.scope;
+          row.textContent = scope ? scope.note : '';
+          if (!findings.length) row.textContent += scope && scope.partial ? '已检查范围内未发现问题。' : '没有发现问题';
+        }
+        if (row.textContent) note.appendChild(row);
         if (findings.length) note.appendChild(caFindingRows(findings, caExpanded ? findings.length : 3));
       }
       if (moreBtn) {
@@ -927,41 +931,300 @@
         caExpanded = !caExpanded;
         renderContextAuditCard(caData);
       });
-      // B1：交接摘要 —— daemon 只返回文本，这里复制到剪贴板（不落盘，所以没有要清理的副本）
-      var caHandoffBtn = caCard.querySelector('#wbs-ca-handoff');
-      if (caHandoffBtn) caHandoffBtn.addEventListener('click', function () {
-        if (caHandoffBtn.disabled) return;
-        caHandoffBtn.disabled = true;
-        var original = caHandoffBtn.textContent;
-        caHandoffBtn.textContent = '处理中…';
-        applyI18n(caCard);
-        api('/api/handoff?days=7').then(function (data) {
-          caHandoffBtn.disabled = false;
-          caHandoffBtn.textContent = original;
-          applyI18n(caCard);
-          var text = String((data && data.markdown) || '');
-          if (!text) { if (typeof toast === 'function') toast('没有拿到交接摘要', true); return; }
-          var ok = false;
-          try {
-            var ta = document.createElement('textarea');
-            ta.value = text;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            ok = document.execCommand('copy');
-            ta.remove();
-          } catch (_) { ok = false; }
-          if (typeof toast === 'function') {
-            toast(ok ? '交接摘要已复制，粘到新会话开头即可' : '复制失败，请手动选中文本', !ok);
-          }
-        }).catch(function (error) {
-          caHandoffBtn.disabled = false;
-          caHandoffBtn.textContent = original;
-          applyI18n(caCard);
-          if (typeof toast === 'function') toast((error && error.message) || '生成交接摘要失败', true);
+      // 先选择来源，确认草稿后才写剪贴板。切换来源需要重新打开，避免覆盖编辑中的草稿。
+      async function openHandoff() {
+        if (!panel || panel.querySelector('#wbs-handoff-preview')) return;
+        var mask = document.createElement('div');
+        mask.id = 'wbs-handoff-preview';
+        mask.className = 'wbs-panel-modal-mask';
+        mask.innerHTML = '<div class="wbs-login-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-handoff-title">' +
+          '<div class="wbs-login-modal-title" id="wbs-handoff-title">AI 工作交接</div>' +
+          '<div class="wbs-login-body"><label for="wbs-handoff-source">来源会话</label>' +
+          '<select id="wbs-handoff-source" disabled data-wbs-i18n-skip="1"></select>' +
+          '<div data-model-row hidden><label for="wbs-handoff-model">交接模型</label>' +
+          '<select id="wbs-handoff-model" data-model-select disabled data-wbs-i18n-skip="1"></select></div>' +
+          '<div class="wbs-handoff-guide" data-model-guide hidden><span>尚未配置自定义模型。请先在「词元」中添加模型，再回来生成交接草稿。</span>' +
+          '<button class="wbs-modal-btn" type="button" data-goto-token>前往「词元」</button></div>' +
+          '<label data-scope><input type="checkbox"> 附带共享项目记忆与日档摘录（可能包含其他任务）</label>' +
+          '<div role="status" id="wbs-handoff-status">正在读取当前账号的会话与模型…</div>' +
+          '<div data-sources data-wbs-i18n-skip="1" hidden></div>' +
+          '<textarea data-wbs-i18n-skip="1" hidden spellcheck="false" aria-labelledby="wbs-handoff-title" aria-describedby="wbs-handoff-status" rows="15"></textarea></div>' +
+          '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-close>关闭</button>' +
+          '<button class="wbs-modal-btn" type="button" hidden data-select>全选</button>' +
+          '<button class="wbs-modal-btn wbs-modal-ok" type="button" disabled data-generate>预览材料</button><button class="wbs-modal-btn" type="button" hidden data-back>重新选择</button><button class="wbs-modal-btn wbs-modal-ok" type="button" hidden data-send>确认发送给 AI</button>' +
+          '<button class="wbs-modal-btn wbs-modal-ok" type="button" hidden data-copy>复制全文</button></div></div>';
+        var source = mask.querySelector('select');
+        var model = mask.querySelector('[data-model-select]');
+        var modelRow = mask.querySelector('[data-model-row]');
+        var modelGuide = mask.querySelector('[data-model-guide]');
+        var scope = mask.querySelector('[data-scope]');
+        var project = mask.querySelector('input');
+        var field = mask.querySelector('textarea');
+        var generate = mask.querySelector('[data-generate]');
+        var copy = mask.querySelector('[data-copy]');
+        var select = mask.querySelector('[data-select]');
+        var status = mask.querySelector('[role=status]');
+        var closeBtn = mask.querySelector('[data-close]');
+        function note(message) { status.textContent = message; applyI18n(status); }
+        function selectAll() { field.focus(); field.select(); }
+        function close() {
+          release(false);
+          mask.remove();
+          var entry = document.querySelector('[data-mem-handoff]');
+          if (entry && entry.focus) entry.focus({ preventScroll: true });
+        }
+        closeBtn.addEventListener('click', close);
+        select.addEventListener('click', selectAll);
+        mask.querySelector('[data-goto-token]').addEventListener('click', function () {
+          close();
+          if (typeof switchTab === 'function') switchTab('token');
+          var tokenTab = panel.querySelector('.wbs-tab[data-tab="token"]');
+          if (tokenTab && tokenTab.focus) tokenTab.focus({ preventScroll: true });
         });
-      });
+        var send = mask.querySelector('[data-send]');
+        var back = mask.querySelector('[data-back]');
+        var sources = mask.querySelector('[data-sources]');
+        var preview = null;
+        function resetPreview() {
+          preview = null;
+          field.value = '';
+          field.hidden = send.hidden = back.hidden = sources.hidden = modelRow.hidden = true;
+          generate.hidden = source.disabled = model.disabled = project.disabled = false;
+          generate.disabled = !(source.value && model.value);
+          note('请选择来源与模型。预览不发送，确认后仅将材料发送给所选自定义模型。');
+        }
+        back.addEventListener('click', function () { resetPreview(); source.focus(); });
+        source.addEventListener('change', function () { generate.disabled = !(source.value && model.value); });
+        model.addEventListener('change', function () { generate.disabled = !(source.value && model.value); });
+        generate.addEventListener('click', async function () {
+          if (!source.value || !model.value || generate.disabled || preview) return;
+          source.disabled = model.disabled = project.disabled = generate.disabled = true;
+          note('正在读取本地材料…');
+          try {
+            var data = await api('/api/handoff?sid=' + encodeURIComponent(source.value)
+              + '&model=' + encodeURIComponent(model.value)
+              + (project.checked ? '&project=1' : ''));
+            if (!mask.isConnected) return;
+            if (!data.previewId || !data.material || !data.model || !data.origin || !data.sources) throw new Error('无法预览，请检查后台版本。');
+            preview = {previewId:data.previewId, sid:source.value, model:model.value, confirm:true};
+            var counts = data.sources;
+            sources.textContent = data.model + ' · ' + data.origin + ' · 消息摘录 ' + counts.messages + ' · 有效事实 ' + counts.facts + ' · 项目参考 ' + counts.project;
+            field.value = data.material;
+            field.readOnly = generate.hidden = true;
+            send.disabled = back.disabled = send.hidden = back.hidden = sources.hidden = field.hidden = false;
+            note('以下抽样材料将发送给上方模型，可能经过网关转发至外部服务并产生费用。请核对敏感信息，预览 5 分钟内有效。');
+            field.focus(); field.setSelectionRange(0, 0);
+          } catch (error) {
+            if (!mask.isConnected) return;
+            resetPreview(); note((error && error.message) || '预览失败，请重试。');
+          }
+        });
+        send.addEventListener('click', async function () {
+          if (!preview || send.disabled || source.value !== preview.sid || model.value !== preview.model) return;
+          send.disabled = back.disabled = true;
+          note('AI 正在生成交接草稿，关闭窗口不会撤回已发送的材料。');
+          try {
+            var result = await api('/api/handoff/generate', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(preview)});
+            if (!mask.isConnected) return;
+            if (!result || typeof result.markdown !== 'string' || !result.markdown.trim()) throw new Error('没有拿到交接摘要');
+            preview = null;
+            send.hidden = back.hidden = true;
+            field.readOnly = false;
+            field.value = result.markdown;
+            generate.hidden = scope.hidden = modelRow.hidden = true;
+            field.hidden = copy.hidden = select.hidden = false;
+            note('AI 草稿可编辑。复制前请核实内容及敏感信息。');
+            applyI18n(sources);
+            field.focus();
+            field.setSelectionRange(0, 0);
+          } catch (error) {
+            if (!mask.isConnected) return;
+            resetPreview();
+            note((error && error.message) || '生成交接摘要失败');
+          }
+        });
+        field.addEventListener('input', function () {
+          copy.disabled = !field.value.trim();
+          note('已编辑，复制后可粘贴到新会话。');
+        });
+        copy.addEventListener('click', async function () {
+          if (copy.disabled || !field.value.trim()) return;
+          copy.disabled = field.readOnly = true;
+          try {
+            await copyPlainText(field.value);
+            if (mask.isConnected) note('交接摘要已复制，粘到新会话开头即可');
+          } catch (_) {
+            if (mask.isConnected) {
+              note('复制失败。请按 ⌘C 或 Ctrl+C 手动复制。');
+              selectAll();
+            }
+          } finally { copy.disabled = field.readOnly = false; }
+        });
+        panel.appendChild(mask);
+        var release = bindPanelLayer(mask, closeBtn, close);
+        try {
+          var data = await api('/api/handoff');
+          if (!mask.isConnected) return;
+          if (!data || !Array.isArray(data.sessions) || !data.sessions.length) {
+            note('当前账号没有可交接的会话。'); return;
+          }
+          data.sessions.forEach(function (row) {
+            var option = document.createElement('option');
+            option.value = row.id;
+            option.textContent = [row.title, row.workspace, row.at ? new Date(Number(row.at)).toLocaleString() : '', row.id.slice(0, 8)].filter(Boolean).join(' · ');
+            source.appendChild(option);
+          });
+          source.disabled = false;
+          source.selectedIndex = -1;
+          if (!Array.isArray(data.models) || !data.models.length) {
+            modelGuide.hidden = false;
+            generate.disabled = true;
+            note('尚未配置自定义模型，请先在「词元」添加。');
+          } else {
+            data.models.forEach(function (row) {
+              var option = document.createElement('option');
+              option.value = row.id;
+              option.textContent = [row.label, row.origin].filter(Boolean).join(' · ');
+              model.appendChild(option);
+            });
+            modelRow.hidden = false;
+            model.disabled = false;
+            model.value = data.models[0].id;
+            note('请选择来源与模型。预览不发送，确认后仅将材料发送给所选自定义模型。');
+          }
+          source.focus();
+        } catch (error) {
+          if (mask.isConnected) note((error && error.message) || '读取会话失败，请重新打开。');
+        }
+      }
+      try { window.__wbsOpenHandoff = openHandoff; } catch (_) {}
+      async function openInheritance() {
+        if (!panel || panel.querySelector('#wbs-inherit-modal')) return;
+        var mask = document.createElement('div');
+        mask.id = 'wbs-inherit-modal';
+        mask.className = 'wbs-panel-modal-mask';
+        mask.innerHTML = '<div class="wbs-login-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-inherit-title">' +
+          '<div class="wbs-login-modal-title" id="wbs-inherit-title">记忆继承授权</div>' +
+          '<div class="wbs-login-body">' +
+          '<div class="wbs-inherit-note">默认不跨账号带入记忆。懒人模式（全局互通）开启后所有账号的记忆范围等同单个账号；也可按源账号单独授权。均可随时关闭或撤销。</div>' +
+          '<div class="wbs-inherit-list" data-global></div>' +
+          '<div class="wbs-inherit-list" data-grants data-wbs-i18n-skip="1"></div>' +
+          '<label for="wbs-inherit-source">源账号</label>' +
+          '<select id="wbs-inherit-source" disabled data-wbs-i18n-skip="1"></select>' +
+          '<label for="wbs-inherit-ttl">授权期限</label>' +
+          '<select id="wbs-inherit-ttl" data-wbs-i18n-skip="1"><option value="604800000">7 天</option><option value="2592000000">30 天</option><option value="0">长期有效</option></select>' +
+          '<div role="status" id="wbs-inherit-status"></div></div>' +
+          '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-close>关闭</button>' +
+          '<button class="wbs-modal-btn" type="button" disabled data-global-toggle>开启全局互通</button>' +
+          '<button class="wbs-modal-btn wbs-modal-ok" type="button" disabled data-add>添加授权</button></div></div>';
+        var source = mask.querySelector('#wbs-inherit-source');
+        var ttl = mask.querySelector('#wbs-inherit-ttl');
+        var globalBox = mask.querySelector('[data-global]');
+        var globalToggle = mask.querySelector('[data-global-toggle]');
+        var grants = mask.querySelector('[data-grants]');
+        var add = mask.querySelector('[data-add]');
+        var status = mask.querySelector('[role=status]');
+        var closeBtn = mask.querySelector('[data-close]');
+        var globalOn = false;
+        function note(msg) { status.textContent = msg; applyI18n(status); }
+        function close() {
+          release(false); mask.remove();
+          var entry = document.querySelector('[data-mem-inherit]');
+          if (entry && entry.focus) entry.focus({ preventScroll: true });
+        }
+        closeBtn.addEventListener('click', close);
+        function paintGlobal(g) {
+          globalOn = !!(g && g.enabled);
+          globalBox.innerHTML = '';
+          var rowEl = document.createElement('div');
+          rowEl.className = 'wbs-inherit-row';
+          var label = document.createElement('span');
+          label.textContent = globalOn
+            ? (g.expiresAt ? '全局互通 · 至 ' + new Date(Number(g.expiresAt)).toLocaleDateString() : '全局互通 · 长期有效')
+            : '全局互通未开启。';
+          if (globalOn) applyI18n(label);
+          rowEl.appendChild(label);
+          globalBox.appendChild(rowEl);
+          globalToggle.textContent = globalOn ? '关闭全局互通' : '开启全局互通';
+          applyI18n(globalToggle);
+          globalToggle.disabled = false;
+        }
+        globalToggle.addEventListener('click', async function () {
+          globalToggle.disabled = true;
+          try {
+            var r = await api('/api/memory-inheritance', {
+              method: 'POST', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'global', enabled: !globalOn, ttlMs: Number(ttl.value) })
+            });
+            note(!globalOn
+              ? (Number(ttl.value) === 0 ? '全局互通已开启（长期有效）。' : '全局互通已开启，到期后自动恢复隔离。')
+              : '已关闭全局互通。');
+            if (r && r.global !== undefined) paintGlobal(r.global);
+            else await refresh();
+          } catch (e) { globalToggle.disabled = false; note((e && e.message) || '操作失败。'); }
+        });
+        async function refresh() {
+          var data = await api('/api/memory-inheritance');
+          if (!mask.isConnected) return;
+          paintGlobal(data.global);
+          grants.innerHTML = '';
+          var list = data.grants || [];
+          if (!list.length) {
+            var empty = document.createElement('div');
+            empty.className = 'wbs-inherit-empty';
+            empty.textContent = '暂无生效中的授权。';
+            applyI18n(empty);
+            grants.appendChild(empty);
+          } else {
+            list.forEach(function (g) {
+              var rowEl = document.createElement('div');
+              rowEl.className = 'wbs-inherit-row';
+              var label = document.createElement('span');
+              label.textContent = String(g.sourceUid || '').slice(0, 8) + ' · ' + (g.sourceSids || []).length + ' 个会话 · ' +
+                (g.expiresAt ? new Date(Number(g.expiresAt)).toLocaleDateString() : '长期有效');
+              var btn = document.createElement('button');
+              btn.type = 'button'; btn.className = 'wbs-modal-btn'; btn.textContent = '撤销';
+              applyI18n(btn);
+              btn.addEventListener('click', async function () {
+                btn.disabled = true;
+                try {
+                  await api('/api/memory-inheritance', { method:'POST', headers:{'Content-Type':'application/json'},
+                    body: JSON.stringify({ action:'revoke', id:g.id }) });
+                  note('已撤销授权。'); await refresh();
+                } catch (e) { btn.disabled = false; note((e && e.message) || '撤销失败。'); }
+              });
+              rowEl.appendChild(label); rowEl.appendChild(btn); grants.appendChild(rowEl);
+            });
+          }
+          var acc = await api('/api/accounts');
+          if (!mask.isConnected) return;
+          source.innerHTML = '';
+          var accounts = Array.isArray(acc.accounts) ? acc.accounts : (Array.isArray(acc) ? acc : []);
+          accounts.forEach(function (a) {
+            if (String(a.uid || '') === data.currentUid) return;
+            var opt = document.createElement('option');
+            opt.value = a.uid;
+            opt.textContent = [a.nickname || a.name || '', String(a.uid || '').slice(0, 8)].filter(Boolean).join(' · ');
+            source.appendChild(opt);
+          });
+          source.disabled = !source.children.length;
+          add.disabled = !source.value;
+        }
+        source.addEventListener('change', function () { add.disabled = !source.value; });
+        add.addEventListener('click', async function () {
+          if (!source.value || add.disabled) return;
+          add.disabled = true;
+          try {
+            await api('/api/memory-inheritance', { method:'POST', headers:{'Content-Type':'application/json'},
+              body: JSON.stringify({ sourceUid: source.value, ttlMs: Number(ttl.value) }) });
+            note('已添加授权。'); await refresh();
+          } catch (e) { note((e && e.message) || '添加失败。'); add.disabled = false; }
+        });
+        panel.appendChild(mask);
+        var release = bindPanelLayer(mask, closeBtn, close);
+        try { await refresh(); } catch (e) { if (mask.isConnected) note((e && e.message) || '读取授权失败。'); }
+      }
+      try { window.__wbsOpenMemoryInheritance = openInheritance; } catch (_) {}
       var caGoBtn = caCard.querySelector('#wbs-ca-go');
       if (caGoBtn) caGoBtn.addEventListener('click', function () { loadContextAuditCard(); });
     }

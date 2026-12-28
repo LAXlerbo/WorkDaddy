@@ -228,7 +228,7 @@ async function scenario(steps, windows = true, verify = null) {
       updateError:{updateApiErrorText:x=>x, isRateLimitError:()=>false, isNetworkFailure:()=>true},
       httpsGet:async()=>{ throw Error('offline'); },
     });
-    vm.runInContext(section('function checkUpdateOnce(', 'function checkUpstreamUpdate('), c);
+    vm.runInContext(section('function checkUpdateOnce(', 'function versionCheckPayload('), c);
     fs.writeFileSync(c.UPDATE_CHECK_CACHE, JSON.stringify({...state, schema:2, profile:'codebuddy-cn', platform:'win32', repo:c.UPDATE_REPO}));
     const check = c.checkUpdate(true);
     ok(check === c.checkUpdate(true), 'F4 并发强制检查共享请求');

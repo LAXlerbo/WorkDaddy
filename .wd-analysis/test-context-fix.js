@@ -217,36 +217,24 @@ sect('[G] 接线（源码级）');
     && injectSrc.indexOf("title.setAttribute('data-wbs-i18n-skip', '1');") >= 0);
   t('G15 daemon 有 GET /api/handoff（B1，只读返回文本、不写盘）',
     daemonSrc.indexOf("req.method === 'GET' && p === '/api/handoff'") >= 0);
-  t('G16 面板有「生成交接摘要」按钮', injectSrc.indexOf('id="wbs-ca-handoff"') >= 0);
+  t('G16 面板「生成交接摘要」入口在记忆页且不在上下文体检', injectSrc.indexOf('data-mem-handoff') >= 0 && injectSrc.indexOf('id="wbs-ca-handoff"') < 0);
   t('G17 交接摘要按钮与成功提示都进了词典',
     injectSrc.indexOf("'生成交接摘要': 'Generate handoff',") >= 0
     && injectSrc.indexOf("'交接摘要已复制，粘到新会话开头即可': 'Handoff copied") >= 0);
 }
 
 // ================================================================ H
-sect('[H] buildHandoff —— 交接摘要（纯函数，只拼字符串）');
+sect("[H] 工作交接只由 AI 生成");
 {
-  const report = {
-    ok: true,
-    generatedAt: Date.now(),
-    days: 7,
-    sessions: {
-      count: 3, totalInput: 12345, copiesSkipped: 1,
-      heavy: [{ id: 'abcdef123456', turns: 900, input: 5000000, lastInput: 200000, ratio: 25.5 }],
-    },
-    findings: [
-      { severity: 'crit', title: '会话过长：abcdef12', action: '换任务就开新会话' },
-      { severity: 'warn', title: '常驻记忆偏大：MEMORY.md', action: '当作索引精简' },
-    ],
-  };
-  const md = audit.buildHandoff(report);
-  t('H1 返回字符串且以标题开头', typeof md === 'string' && md.indexOf('# 交接摘要（自动生成）') === 0, typeof md);
-  t('H2 会话事实落进正文（累计输入 / 重发倍率）', md.indexOf('12345') >= 0 && md.indexOf('25.5x') >= 0, md.slice(0, 240));
-  t('H3 严重度分级正确（crit→严重 / warn→警告）', md.indexOf('[严重]') >= 0 && md.indexOf('[警告]') >= 0);
-  t('H4 findings 条数写进小标题', md.indexOf('待处理项（上下文体检发现 2 条）') >= 0);
-  t('H5 空 report 不抛且仍返回文本', typeof audit.buildHandoff({}) === 'string' && audit.buildHandoff({}).length > 0);
-  t('H6 无 findings 时明确写「无」', audit.buildHandoff({ findings: [] }).indexOf('- 无') >= 0);
-  t('H7 纯函数：同输入两次结构一致', audit.buildHandoff(report).split('\n').length === md.split('\n').length);
+  const js = fs.readFileSync(path.join(__dirname,"../scripts/daemon.js"),"utf8");
+  const ui = fs.readFileSync(path.join(__dirname,"../scripts/inject.js"),"utf8");
+  t("H1 体检不再导出成本摘要", !audit.buildHandoff);
+  t("H2 体检本身保留",typeof audit.auditContext === "function");
+  t("H3 后台仅 POST 确认生成",js.includes("req.method === 'POST' && p === '/api/handoff/generate'"));
+  t("H4 后台使用独立生成接口",js.includes("await workHandoff.generate("));
+  t("H5 发送前可预览",ui.includes("预览材料") && ui.includes("field.value = data.material"));
+  t("H6 独立发送按钮",ui.includes("确认发送给 AI") && ui.includes("data-send"));
+  t("H7 去除旧本地生成提示",!ui.includes("本地摘录，可直接编辑") && !ui.includes("只读取该会话的消息和有效事实，不上传"));
 }
 
 // ---------------------------------------------------------------- 收尾

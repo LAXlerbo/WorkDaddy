@@ -72,6 +72,11 @@
         '<label class="wbs-switch"><input type="checkbox" id="wbs-sess-fork" aria-label="分支到新会话"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '<div class="wbs-nd-row">' +
+        '<span class="wbs-nd-title">输入区状态条</span>' +
+        '<span class="wbs-nd-hint">在输入框下方右侧显示实时速度与调用统计（默认开启）</span>' +
+        '<label class="wbs-switch"><input type="checkbox" id="wbs-sess-composer-stats"><span class="wbs-switch-slider"></span></label>' +
+        '</div>' +
+        '<div class="wbs-nd-row">' +
         '<span class="wbs-nd-title">引用消息文本</span>' +
         '<span class="wbs-nd-hint">选中会话消息文字后，一键插入输入框</span>' +
         '<label class="wbs-switch" title="选中会话消息中的文字后显示引用按钮"><input type="checkbox" id="wbs-sess-selection-quote"><span class="wbs-switch-slider"></span></label>' +

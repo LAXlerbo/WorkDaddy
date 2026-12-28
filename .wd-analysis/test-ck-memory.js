@@ -831,11 +831,11 @@ let offOk = false;
 try {
   const { DatabaseSync } = require('node:sqlite');
   const odb = new DatabaseSync(offDb);
-  odb.exec('CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, title TEXT, custom_title TEXT, status TEXT, last_activity_at INTEGER, cwd TEXT)');
-  odb.prepare('INSERT OR REPLACE INTO sessions VALUES (?,?,?,?,?,?)')
-    .run(SID, '自动生成的标题', '用户改过的标题', 'completed', Date.now(), 'D:/x');
-  odb.prepare('INSERT OR REPLACE INTO sessions VALUES (?,?,?,?,?,?)')
-    .run(SID2, '土耳其订单', '', 'working', Date.now() - 3600000, 'D:/y');
+  odb.exec('CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, title TEXT, custom_title TEXT, status TEXT, last_activity_at INTEGER, cwd TEXT, user_id TEXT, deleted_at INTEGER, is_background_automation INTEGER)');
+  odb.prepare('INSERT OR REPLACE INTO sessions VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(SID, '自动生成的标题', '用户改过的标题', 'completed', Date.now(), 'D:/x', 'fixture-uid', null, 0);
+  odb.prepare('INSERT OR REPLACE INTO sessions VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(SID2, '土耳其订单', '', 'working', Date.now() - 3600000, 'D:/y', 'fixture-uid', null, 0);
   odb.close();
   offOk = true;
 } catch (_) {
@@ -853,6 +853,20 @@ if (offOk) {
   chk(it1 && it1.hasTitle === true, '清单项标记 hasTitle（区分官方名与回退名）');
   chk(it1 && it1.status === 'completed', '带官方 status');
   chk(it1 && it1.lastAt > 0, '带官方最后活跃时间（点开即更新）');
+
+  // 给夹具里所有会话补齐同一账号归属，保证后续跨会话检索有真实归属可判
+  const { DatabaseSync } = require('node:sqlite');
+  const odb2 = new DatabaseSync(offDb);
+  const cdb = new DatabaseSync(ck._internal.dbFile(), { readOnly: true });
+  const allSids = new Set(['g_0', 'g_1', 'g_2']);
+  for (const r of cdb.prepare('SELECT DISTINCT sid FROM seg').all()) allSids.add(String(r.sid));
+  for (const r of cdb.prepare('SELECT sid FROM sessions').all()) allSids.add(String(r.sid));
+  cdb.close();
+  const insOff = odb2.prepare(
+    'INSERT OR IGNORE INTO sessions(id,title,custom_title,status,last_activity_at,cwd,user_id,deleted_at,is_background_automation) VALUES(?,NULL,NULL,NULL,0,NULL,?,NULL,0)'
+  );
+  for (const s of allSids) insOff.run(s, 'fixture-uid');
+  odb2.close();
 }
 
 // 官方库不可用 / 字段变了，必须安静降级，不能抛

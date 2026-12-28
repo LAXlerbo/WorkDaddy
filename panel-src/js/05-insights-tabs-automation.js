@@ -23,15 +23,16 @@
       };
       if (!rows.length) return '<div class="wbs-perf-note">暂无数据</div>';
       var html = '<div class="wbs-perf-table">' +
-        '<div class="wbs-perf-row wbs-perf-head"><span>模型</span><span>输出</span><span>tok/s</span><span>credit/1k</span><span>每次</span></div>' +
+        '<div class="wbs-perf-row wbs-perf-head"><span>模型</span><span>输出</span><span>tok/s</span><span>缓存</span><span>credit/1k</span><span>每次</span></div>' +
         rows.slice(0, 10).map(function (item) {
           return '<div class="wbs-perf-row"><span title="' + escAttr(item.model) + '">' + esc(item.model) + '</span>' +
             '<b>' + (item.output === null || item.output === undefined ? '—' : esc(formatTokenCount(item.output))) + '</b>' +
             '<b>' + esc(pick(item.tokPerSec, 1)) + '</b>' +
+            '<b>' + esc(item.replyHitRate === null || item.replyHitRate === undefined ? '—' : pick(item.replyHitRate * 100, 1) + '%') + '</b>' +
             '<b>' + esc(pick(item.creditPer1kTokens, 3)) + '</b>' +
             '<em>' + esc(pick(item.creditPerTrace, 2)) + '</em></div>';
         }).join('') + '</div>' +
-        '<div class="wbs-perf-note">tok/s = 输出 token ÷ 模型生成秒数（端到端，含排队/网络）｜credit/1k = 积分 ÷ 千输出 token｜每次 = 每个 agent 轮次均摊的积分</div>';
+        '<div class="wbs-perf-note">tok/s = 同模型成功调用输出 token ÷ 调用总耗时（含首字等待、不含工具执行）｜缓存 = 仅正文回复轮命中率｜credit/1k = 积分 ÷ 千输出 token｜每次 = 每个 agent 轮次均摊的积分</div>';
       // 一行一个文本节点（禁 join 拼整句）：i18n 扫描器逐个文本节点查词典，
       // 拼成一整句会让「模型归属率 91%」这类带动态数的句子整句落空。
       var ratio = stats.coverage && stats.coverage.attributedRatio;

@@ -157,7 +157,7 @@ w.fetch = async (url, opts = {}) => {
   if (route === '/api/sessions/auto-copy/active') data = { ok: true, job: null };
   if (route === '/api/sessions/export') data = { ok: true, job: null };
   if (route === '/api/cloud/ghosts') data = { ok: true, currentUid: 'alpha', summary: { deletable: 1, needsSwitch: 0 }, plan: { current: [{ uid: 'alpha' }], other: [] }, accounts };
-  if (route === '/api/session-cost') data = { ok: true, data: { state: 'ok', credit: { settledRounds: 12, total: 128.4, marginal: 8.2, nextRoundsCost: 82, windowCount: 10 }, context: { ratio: 0.63, used: 82000, size: 130000 }, cache: { hitRate: 0.74 }, model: 'default' } };
+  if (route === '/api/session-cost') data = { ok: true, data: { state: 'ok', credit: { settledRounds: 12, total: 128.4, marginal: 8.2, nextRoundsCost: 82, windowCount: 10 }, context: { ratio: 0.63, used: 82000, size: 130000 }, cache: { hitRate: 0.74, replyHitRate: 0.68, replyCalls: 8 }, model: 'default' } };
   return { ok: true, json: async () => data, text: async () => JSON.stringify(data) };
 };
 w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
@@ -492,7 +492,9 @@ async function waitFor(check) {
   const explain = $('#wbs-cost-body .wbs-cost-explain');
   assert.ok(explain && explain.open === false);
   assert.match(explain.querySelector('summary').textContent, /口径说明/);
-  assert.match($('#wbs-cost-body .wbs-cost-hitrow').textContent, /74\.0%/);
+  assert.match($('#wbs-cost-body .wbs-cost-hitrow').textContent, /68\.0%/);
+  assert.match($('#wbs-cost-body .wbs-cost-note').textContent, /正文回复轮/);
+  assert.match($('#wbs-cost-body .wbs-cost-note').textContent, /含工具调用的全部调用缓存：74\.0%/);
   assert.match($('#wbs-cost-body .wbs-cost-grid').textContent, /128\.40/);
 
   // A pending or failed account read must never expose rows from the previous scope.

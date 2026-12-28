@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { resolveMemoryPaths } = require('./memory-paths.js');
 
 // 阈值的依据（都是「硬限额优先、经验值兜底」）：
 //   - 用户级 / 工作区记忆：系统提示里写死了 `4,000 chars/session` 与 `3,000 chars/session`，
@@ -216,10 +217,11 @@ function factLines(text) {
 }
 
 /** 收集某一层目录里的残留副本（.bak / .bak-xxx / ~ / .old / .orig）。 */
-function listBackups(dir) {
+function listBackups(dir, baseName) {
   const out = [];
   for (const entry of safeList(dir)) {
-    if (entry.isDirectory()) continue;
+    if (!entry.isFile()) continue;
+    if (baseName && !entry.name.startsWith(baseName + '.') && entry.name !== baseName + '~') continue;
     if (!/\.(bak|old|orig|tmp)([-.].*)?$|~$/.test(entry.name)) continue;
     const full = path.join(dir, entry.name);
     const stat = safeStat(full);
@@ -275,30 +277,24 @@ function auditMemoryGovernance(options) {
     });
 
   // ---------- 1. 采集三层（+ 日档）----------
-  const cloudDir = path.join(home, 'memory');
+  const paths = resolveMemoryPaths(home, opts.account);
   const cloudFiles = [];
-  for (const entry of safeList(cloudDir)) {
-    if (entry.isDirectory()) continue;
-    if (!/_memory\.md$/i.test(entry.name)) continue; // 明确排除 *.bak（不以 _memory.md 结尾）
-    const full = path.join(cloudDir, entry.name);
+  if (paths.cloud) {
+    const full = path.join(paths.cloud.dir, paths.cloud.name);
     const stat = safeStat(full);
-    if (!stat) continue;
-    cloudFiles.push({
-      label: entry.name.replace(/_memory\.md$/i, '').slice(0, 8),
-      layer: 'cloud',
-      path: displayPath(full),
-      bytes: stat.size,
-      chars: 0, // 云端档案只量体积，不读正文（服务端产物，读了也没法改）
-      present: true,
-      mtime: stat.mtimeMs,
-      text: null,
+    if (stat && stat.isFile()) cloudFiles.push({
+      label: '当前账号', layer: 'cloud', path: displayPath(full), bytes: stat.size,
+      chars: 0, present: true, mtime: stat.mtimeMs, text: null,
     });
   }
-  cloudFiles.sort((a, b) => b.bytes - a.bytes);
-
-  const userFile = readLayerFile(path.join(home, 'MEMORY.md'), '用户级长期记忆', 'user');
-  const identityFiles = ['SOUL.md', 'IDENTITY.md', 'USER.md']
-    .map((name) => readLayerFile(path.join(home, name), name.replace(/\.md$/, ''), 'user'));
+  const user = paths.files.find(item => item.name === 'MEMORY.md');
+  const userFile = user ? readLayerFile(user.path, user.label, 'user') : { present: false };
+  // 身份文件只统计元数据，不读取正文。
+  const identityFiles = paths.files.filter(item => item !== user).map(item => {
+    const stat = safeStat(item.path);
+    return { label: item.name.slice(0, -3), layer: 'identity', path: displayPath(item.path),
+      bytes: stat?.size || 0, chars: null, present: !!stat, mtime: stat?.mtimeMs || 0, text: null };
+  });
 
   const projectDir = workspace ? path.join(workspace, '.workbuddy', 'memory') : null;
   const projectFile = projectDir
@@ -344,9 +340,9 @@ function auditMemoryGovernance(options) {
     if (level === 'ok') continue;
     push(level, 'cloud:' + item.path, 'cloud',
       '云端档案偏大：' + item.label,
-      `${item.bytes} bytes。这个文件**由服务端生成、每次会话开始注入**，且本地写会被下一次覆盖。`,
-      '本地改不了 —— 要瘦身只能从「源头」下手：把项目细节从用户级记忆里挪走（服务端档案是它的产物），并从工作区记忆里删掉已经过期的结论。',
-      '云端档案（' + item.path + '）有 ' + item.bytes + ' bytes，且它是用户级记忆的产物、本地改不了。请帮我把来源整理一遍：把项目专属事实从用户级记忆 `' + path.join(home, 'MEMORY.md') + '` 下沉到工作区记忆，让它下次生成时自然变小。先给方案，确认后再改。');
+      `${item.bytes} bytes。仅统计当前账号的云端档案文件大小，不代表实际注入量。`,
+      '通过客户端管理云端记忆，不修改本地缓存。',
+      '请帮我检查云端记忆的整理方式，先给方案，不改写本地档案或其他记忆文件。');
   }
 
   if (userFile.present) {
@@ -430,12 +426,12 @@ function auditMemoryGovernance(options) {
 
   // ---------- 5. 残留副本 ----------
   const backupDirs = [];
-  if (cloudDir) backupDirs.push({ dir: cloudDir, layer: 'cloud' });
-  backupDirs.push({ dir: home, layer: 'user' });
+  if (paths.cloud) backupDirs.push({ dir: paths.cloud.dir, baseName: paths.cloud.name, layer: 'cloud' });
+  if (paths.dir) backupDirs.push({ dir: paths.dir, layer: 'user' });
   if (projectDir) backupDirs.push({ dir: projectDir, layer: 'project' });
   const backups = [];
   for (const item of backupDirs) {
-    for (const backup of listBackups(item.dir)) {
+    for (const backup of listBackups(item.dir, item.baseName)) {
       backups.push({ ...backup, layer: item.layer, dir: item.dir });
     }
   }
@@ -524,15 +520,16 @@ function auditMemoryGovernance(options) {
   return {
     ok: true,
     generatedAt: now,
+    scope: paths.scope,
     home,
     workspace,
     layers: {
       cloud: { files: cloudFiles, bytes: cloudFiles.reduce((sum, item) => sum + item.bytes, 0), locked: true },
       // ⚠️ identity 必须**单独一层**：第一版把身份三件套并进 `user.bytes`，
       //    于是「各层之和 == injected.totalBytes」这条恒等式被破了（身份被算了两次，回归 F6 抓出来的）。
-      user: { files: userFile.present ? [userFile] : [], bytes: userFile.present ? userFile.bytes : 0 },
+      user: { files: userFile.present ? [{ ...userFile, text: null }] : [], bytes: userFile.present ? userFile.bytes : 0 },
       identity: { files: identityFiles, bytes: identityBytes },
-      project: { files: projectFile && projectFile.present ? [projectFile] : [], bytes: projectFile && projectFile.present ? projectFile.bytes : 0 },
+      project: { files: projectFile && projectFile.present ? [{ ...projectFile, text: null }] : [], bytes: projectFile && projectFile.present ? projectFile.bytes : 0 },
       daily: { files: dailyFiles, bytes: dailyFiles.reduce((sum, item) => sum + item.bytes, 0) },
     },
     injected: {
@@ -540,8 +537,8 @@ function auditMemoryGovernance(options) {
       identityBytes,
       totalBytes: injectedBytes + identityBytes,
       roughTokens,
-      note: '常驻注入体积 —— 每个新会话都会先付一次，之后每轮随历史重发。',
-      count: injected.length + identityFiles.length,
+      note: '本地文件体积估算，不代表客户端实际注入量。',
+      count: injected.length + identityFiles.filter(item => item.present).length,
     },
     backups,
     findings,
@@ -566,21 +563,22 @@ function formatMemoryGovernance(report) {
   out.push('# 记忆治理巡检（自动生成）', '');
   out.push('> 生成时间：' + new Date(r.generatedAt || Date.now()).toISOString().replace('T', ' ').slice(0, 19));
   out.push('> 本巡检**只提醒、不自动改写**。每条问题都附了可复制的指令。', '');
-  out.push('## 一、常驻成本');
+  if (r.scope) out.push('> 检查范围：' + r.scope.note, '');
+  out.push('## 一、常驻成本（估算）');
   out.push('');
-  out.push('- 常驻注入合计：**' + Math.round((injected.totalBytes || 0) / 1024 * 10) / 10 + ' KB**'
+  out.push('- 已检查文件合计：**' + Math.round((injected.totalBytes || 0) / 1024 * 10) / 10 + ' KB**'
     + '（粗估 ' + (injected.roughTokens || 0) + ' token / 会话，混合中英按 1 token ≈ 2 字符折算）');
   const kb = (bytes) => Math.round((Number(bytes) || 0) / 1024 * 10) / 10 + ' KB';
   out.push('- 其中：云端档案 ' + kb(r.layers && r.layers.cloud && r.layers.cloud.bytes)
     + ' / 用户级 ' + kb(r.layers && r.layers.user && r.layers.user.bytes)
     + ' / 工作区 ' + kb(r.layers && r.layers.project && r.layers.project.bytes)
     + ' / 身份 ' + kb(r.layers && r.layers.identity && r.layers.identity.bytes));
-  out.push('- 这些体量**每轮都会随历史重发一次**，实际开销 ≈ 常驻体积 × 轮次。');
+  out.push('- 按本地文件大小估算，不代表客户端实际注入量。');
   out.push('');
   out.push('## 二、发现（' + findings.length + ' 条：严重 ' + ((r.counts && r.counts.crit) || 0)
     + ' / 警告 ' + ((r.counts && r.counts.warn) || 0) + '）');
   out.push('');
-  if (!findings.length) out.push('- 无。分层清晰、体积达标。');
+  if (!findings.length) out.push(r.scope?.partial ? '- 已检查范围内未发现问题，部分项目未检查。' : '- 无。已检查范围内未发现问题。');
   for (const item of findings.slice(0, 10)) {
     out.push('- **[' + (item.severity === 'crit' ? '严重' : '警告') + '] ' + item.title + '**');
     if (item.detail) out.push('  - 现状：' + item.detail);

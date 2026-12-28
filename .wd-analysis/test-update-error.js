@@ -61,8 +61,9 @@ console.log('[C] daemon 接线与打包');
     'C2 daemon 内不再保留第二套错误分类实现');
   ok(daemon.includes('apiRateLimited ? apiErrText : updateError.updateApiErrorText(htmlMsg)'),
     'C3 自更新：网页兜底失败时 API 403 根因优先');
-  ok((daemon.split('apiRateLimited ? apiErrText : updateError.updateApiErrorText(htmlMsg)').length - 1) === 2,
-    'C4 自更新与上游对照两条路径都保留根因（漏一条就半边面板仍误报）');
+  ok((daemon.split('apiRateLimited ? apiErrText : updateError.updateApiErrorText(htmlMsg)').length - 1) === 1 &&
+    !daemon.includes('checkUpstreamUpdate'),
+    'C4 仅自更新路径保留 API 根因（上游版本参照已移除）');
 
   // 网页兜底补 SHA：Release 正文的 `SHA256 (文件名): <hex>` 走 github.com，不消耗 API 配额。
   ok(/function shaFromReleasePage\(version, assetName\) \{/.test(daemon)

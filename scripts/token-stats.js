@@ -170,7 +170,7 @@ function localDayString(timestamp) {
   return `${y}-${m}-${d}`;
 }
 
-const CACHE_VERSION = 11; // 11: [吸纳上游 1.2.10] cacheWrite 别名 3→7 + 嵌套兜底 + total 字段；10: item 增加 undated 台账（纪律 1）；9: entries 增加 thinking / requestId
+const CACHE_VERSION = 12; // 12: entries 增加 callTiming（同源逐调用耗时，供模型效率页 tok/s 使用）；11: // 11: [吸纳上游 1.2.10] cacheWrite 别名 3→7 + 嵌套兜底 + total 字段；10: item 增加 undated 台账（纪律 1）；9: entries 增加 thinking / requestId
 const MAX_CACHE_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -239,6 +239,7 @@ function parseRecords(root, options = {}) {
     let text;
     try { text = fs.readFileSync(file, 'utf8'); } catch (_) { continue; }
     const occurrences = new Map();
+    const seenCallMessages = new Set();
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim()) continue;
       if (!USAGE_FIELD_HINT.test(line)) {
@@ -298,7 +299,32 @@ function parseRecords(root, options = {}) {
         const digest = createHash('sha256').update(JSON.stringify(item)).digest('hex');
         const occurrence = (occurrences.get(digest) || 0) + 1;
         occurrences.set(digest, occurrence);
+        // 同源逐调用耗时：只取成功尝试，与输出 token 同一次调用。
+        // 同一个物理调用可能在副本文件里重复出现 ⇒ 按 messageId 去重。
+        const callMsgId = item.providerData && item.providerData.messageId;
+        const rawCalls = item.providerData && item.providerData.rawUsage && item.providerData.rawUsage.model_calls;
+        let callTiming = null;
+        if (Array.isArray(rawCalls) && rawCalls.length && (!callMsgId || !seenCallMessages.has(callMsgId))) {
+          if (callMsgId) seenCallMessages.add(callMsgId);
+          callTiming = [];
+          for (const c of rawCalls) {
+            if (!c || c.result !== 'success') continue;
+            const output = Number(c.output_tokens) || 0;
+            const durationMs = Number(c.duration_ms) || 0;
+            const ttft = Number(c.time_to_first_token_ms);
+            if (!(output > 0 && durationMs > 0)) continue;
+            callTiming.push({
+              model: (typeof c.model === 'string' && c.model) || model || '',
+              output, durationMs,
+              ttftMs: ttft >= 0 && ttft < durationMs ? ttft : 0,
+              kind: item.type || '',
+              input: input || 0,
+              cached: cacheRead || null,
+            });
+          }
+        }
         records.push({
+          callTiming,
           key: digest + ':' + occurrence,
           file: relative,
           sourceSession: (['sessionId', 'conversationId', 'session_id', 'conversation_id']
@@ -449,6 +475,32 @@ function buildCallPoints(records, limit = 200000) {
   }
   points.sort((a, b) => a.t - b.t);
   return { points, truncated };
+}
+
+/** 按模型聚合同源逐调用耗时：分子分母来自同一批成功调用，不含工具执行。 */
+function buildCallTiming(records, limit = 200000) {
+  const byModel = new Map();
+  let count = 0;
+  for (const record of records || []) {
+    for (const c of (record && record.callTiming) || []) {
+      if (count >= limit) return byModel;
+      count++;
+      const key = String(c.model || record.model || '').toLowerCase();
+      const b = byModel.get(key) || { key, output: 0, durationMs: 0, ttftMs: 0, calls: 0,
+        replyCached: 0, replyInput: 0, allCached: 0, allInput: 0, replyCalls: 0 };
+      b.output += c.output;
+      b.durationMs += c.durationMs;
+      b.ttftMs += c.ttftMs || 0;
+      b.calls++;
+      if (c.kind === 'message') b.replyCalls++;
+      if (c.input > 0 && c.cached !== null && c.cached >= 0 && c.cached <= c.input) {
+        b.allCached += c.cached; b.allInput += c.input;
+        if (c.kind === 'message') { b.replyCached += c.cached; b.replyInput += c.input; }
+      }
+      byModel.set(key, b);
+    }
+  }
+  return byModel;
 }
 
 function aggregateRecords(records, options = {}) {
@@ -666,6 +718,8 @@ function scanTokenStatsCached(root, options = {}) {
     const built = buildCallPoints(records, Number(options.callPointLimit) || 200000);
     result.callPoints = built.points;
     result.callPointsTruncated = built.truncated;
+    // Map 不进 JSON 响应，转成普通对象；缓存与看板本身不依赖它。
+    result.callTiming = Object.fromEntries(buildCallTiming(records));
   }
   return result;
 }
@@ -681,5 +735,5 @@ function scanTokenStats(root, options = {}) {
 
 module.exports = {
   tokenStatsCacheReady, scanTokenStats, scanTokenStatsCached, findUsage, walkJsonl, dateBounds,
-  THINKING_FIELDS, localDayString, buildCallPoints, CACHE_VERSION,
+  THINKING_FIELDS, localDayString, buildCallPoints, buildCallTiming, CACHE_VERSION,
 };

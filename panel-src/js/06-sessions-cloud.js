@@ -108,7 +108,8 @@
       var nextCost = c.nextRoundsCost != null ? (Number(c.nextRoundsCost) || 0).toFixed(1) : '—';
       var ctxPct = (ctx && ctx.ratio != null) ? (ctx.ratio * 100).toFixed(1) + '%' : '—';
       var ctxTxt = ctx ? (fmtCostInt(ctx.used) + ' / ' + fmtCostInt(ctx.size) + ' tokens') : '—';
-      var hit = cache.hitRate != null ? (cache.hitRate * 100).toFixed(1) + '%' : '—';
+      var hit = cache.replyHitRate != null ? (cache.replyHitRate * 100).toFixed(1) + '%' : '—';
+      var allHit = cache.hitRate != null ? (cache.hitRate * 100).toFixed(1) + '%' : '—';
       var explanation = body.querySelector('.wbs-cost-explain');
       var focused = explanation && explanation.contains(document.activeElement);
       var html = '<div class="wbs-cost-grid">';
@@ -123,7 +124,9 @@
         (pending ? '等首轮结算后开始统计' : ('本会话 ' + settled + ' 轮合计（官方已结算值）')) + '<br>' +
         (winN ? ('按最近 ' + winN + ' 个已结算轮算') : '尾部窗口内无已结算轮') + '<br>' +
         '未来 ' + SESSION_COST_ROUNDS + ' 轮估算使用近期每轮成本<br>' +
-        (winN ? '缓存命中率统计最近 ' + winN + ' 轮<br>' : '') + '<span>上下文占用</span> ' + esc(ctxTxt) + '</div></details>';
+        (winN ? '缓存命中率仅统计最近 ' + winN + ' 轮中的正文回复轮（不含工具调用）<br>' : '') +
+        (cache.replyCalls ? ('正文回复样本 ' + cache.replyCalls + ' 次<br>') : '') +
+        (cache.hitRate != null ? ('含工具调用的全部调用缓存：' + allHit + '<br>') : '') + '<span>上下文占用</span> ' + esc(ctxTxt) + '</div></details>';
       if (note) html += '<div class="wbs-cost-warn">' + esc(note) + '</div>';
       body.innerHTML = html;
       if (focused) body.querySelector('summary').focus({ preventScroll: true });

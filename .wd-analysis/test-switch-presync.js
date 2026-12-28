@@ -265,7 +265,8 @@ ok(F3.readSwitchFlowState().cancelled === true, 'B12 取消标记会反映到状
 
   // 闸门：预同步内部自己占/放，避免「同步在跑 ⇒ 禁止切号」的自锁
   const iPreSyncFn = daemonSrc.indexOf('async function preSyncBeforeSwitch(fromUid, toUid, meta)');
-  const preSyncFn = daemonSrc.slice(iPreSyncFn, iPreSyncFn + 5200);
+  const iPreSyncEnd = daemonSrc.indexOf('\n}', iPreSyncFn);
+  const preSyncFn = daemonSrc.slice(iPreSyncFn, iPreSyncEnd > iPreSyncFn ? iPreSyncEnd : iPreSyncFn + 9000);
   const iGate = preSyncFn.indexOf('assertAccountSwitchIdle()');
   const iGateRelease = preSyncFn.indexOf('if (releaseGate)');
   ok(iGate > 0 && iGateRelease > iGate,

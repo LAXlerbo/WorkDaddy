@@ -196,6 +196,7 @@ const { buildThinkingStatsCached, thinkingStatsCacheReady } = require('./thinkin
 const { buildUsageUnified } = require('./usage-unified.js');
 const { buildSessionCostCached } = require('./session-cost.js');
 const { renderUsageBoardHtml } = require('./usage-board-html.js');
+const workHandoff = require('./work-handoff.js');
 const contextAudit = require('./context-audit.js');
 const contextFix = require('./context-fix.js');
 const memoryGovernance = require('./memory-governance.js');
@@ -335,6 +336,7 @@ const { runCompletionReport, probeAccountCompletion } = require('./completion-re
 const { createPrimaryAccountStore } = require('./primary-account.js');
 const { scanSpace, spaceSlug, SPACE_SCAN_VERSION } = require('./space-scan.js');
 const copyManifest = require('./copy-manifest.js');
+const memoryInheritance = require('./memory-inheritance.js');
 // 方案 D 的本地层：判据缝合件 + 内容定源（D1）。两者都不含副作用，可安全在启动期 require。
 const autoCopyJudge = require('./auto-copy-judge.js');
 const autoCopyLeader = require('./auto-copy-leader.js');
@@ -867,54 +869,13 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 //         跳过卷已不存在的 cwd，同卷根只提示一次）；1.2.42–1.2.46 的「同步个性化」（persona 共享）
 //         **明确不吸纳**（用户判定对自己没用）。
 const DAEMON_VERSION = '2.0.5';
-// 本「修改版」所基于的上游基线版本（原作者仓库 babygoton/WorkDaddy 的发布版本号）。
-// 「关于」页同时展示两个版本号：上游基线 + 本修改版；合并上游新版后由维护者手工更新此常量。
-//
-// ⚠️⚠️ 2026-10-02 修正：这个常量**漏更了三个版本**，导致面板一直误报「上游有新版」——
-//   v1.9.5 吸纳了上游 1.2.10、v1.9.6 吸纳了 1.2.11，但这两次都只改了本修改版号，
-//   忘了同步这里 ⇒ semverCompare(latest=1.2.11, UPSTREAM_VERSION=1.2.8) > 0 恒成立。
-//   ⇒ **每次吸纳上游新版，必须同时改这里**，否则「检查更新」永远说有新版。
-// 1.2.9 吸纳：v1.9.3 前后（子 Agent 记录通用化那次）。
-// 1.2.10 吸纳（v1.9.5）：会话复制 transcript 身份重绑 / 积分段到期取最早值 /
-//         成长容器二值填充 / 消息导航 Markdown 详情浮层（新增 markdown-preview.js）/ token cacheWrite 别名。
-// 1.2.11 吸纳（v1.9.6）：会话列表行内「同步到其他账号」按钮 / 切号提示文案改为「请刷新窗口」。
-//         保持不动（codebuddy / mac 专用）：IDE 状态栏浮层、selectIdeTargets、
-//         patch-44 状态弹层排除、reloadIdeWorkbenchWindows、IDE 账号菜单去重样式。
-// 1.2.12+1.2.13 吸纳（2026-10-13）：A3/A4/B4 已全落地（账号面板按日保活 / 自然日判据等）。
-// 1.2.14 吸纳（v1.9.7）：★ 修复「客户端运行状态探测不断派生子进程」的递归派生
-//         （探测进程不再派生探测进程，避免进程链与系统负载升高）+ macOS 探针 / pgrep 超时收紧。
-//         ⚠️ 上游同版的 persona 系列（scripts/persona.js + 2 路由 + inject.js UI）**不吸纳**
-//            —— 上游自己在 inject.js 里把 UI 入口全部注释停用了。
-// ⚠️ 另注：`scripts/session-sync.js` 的 fixture 基线**仍是 1.2.8**（那是产物溯源用的真实原文，
-//    逐字节可 diff），它与这里的「发布版本基线」是两件事，不要混为一谈。
-// ⭐ 1.2.15（= 上游内部 1.2.46）吸纳范围（2026-10-16）：**只取 1.2.40 客户端探测轻量化 + 1.2.41 失效卷保护**；
-//   1.2.42–1.2.46 的「同步个性化」（persona 共享）**明确不吸纳**（用户判定对自己没用）⇒ 此处照标 1.2.15，
-//   面板不再提示「上游有新版」。⚠️ 每次吸纳都要改这里，漏更会让面板恒报有更新。
-// ⭐ 1.2.16–1.2.18 吸纳范围（2026-10-26）：
-//   ✅ 1.2.16 `workbuddy-launch-env.js` —— TEMP 隔离，掐掉「一重启就静默升级」（issue #424）；
-//   ✅ 1.2.18 token 加密落盘（lib.wdCompatEncryptAuthJson + daemon.persistRefreshedAccount）、
-//      automation-model 精确 ID + custom-local 前缀回退、inject 会话列表静默刷新、cwd 修复退避；
-//   ❌ 不取 1.2.16 的 wallpaper-rotation / client-launch-settings（后者硬编码只支持 workbuddy-ai）/
-//      official-automation-sync + automation-account-sync（官方 automations 表跨账号 reconcile，判定不需要）；
-//   ❌ 1.2.17 整体跳过（官方导航改 CSS 隐藏 —— 本仓压根没有 remove 官方导航那条路径）；
-//   ❌ persona 系列一仍不吸纳。
-// ⭐ 1.2.19–1.2.20 吸纳范围（2026-11-11）：
-//   ✅ 1.2.20 会话复制错误文案白名单（新增 session-copy-error.js）+ taskFailed 语义 + fork 会话 sessionId 重绑；
-//   ✅ 1.2.20 限流码表 —— ⚠️ 上游把码表**收窄**成 [6000,6004] 并加 `if (reason !== 6000 && reason !== 6004) throw`，
-//      与本地 BUG4 修复（放宽出的 14012/14014/14018/14019）方向相反 ⇒ **取并集六码**，码表收归单一真源
-//      （credit-usage-store.js 的 MODEL_LIMIT_CODES + daemon 路由共用），并加 reasonCode 维度。
-//   ✅ 1.2.20 workspace repair 改 opt-in（`WORKDADDY_REPAIR_MISSING_SESSION_WORKSPACES !== '1'` 时不再自动重建）；
-//   ✅ 1.2.20 inject 侧快捷短语拖动排序 + 仅插入（结构守卫，手工适配本仓自研 `.wbs-qp-row[data-id]`）；
-//   ❌ `session-deletion-sync.js` **不吸纳** —— 上游 1.2.19 引入（+97 行）、1.2.20 **自我回退**（−97，issue #505）
-//      ⇒ 不可吞并；本地无此文件恰等于 1.2.20 的正确状态。
-const UPSTREAM_VERSION = '1.2.20';
 // 上游源码用内部构建号（1.2.42/1.2.59 这类），安装包在打包时改写成宣传版本号（1.2.5）。
 // 本机 fork 用自己的修改版版本号（当前 1.8.x = 上游 1.2.6 基线 + 本地增强），否则更新检查会误判。
 // 1.5.0-b：省 token 专项批次 —— 账号页通用折叠卡片（自动切换 / 换号续跑 / 上下文体检三卡默认收起，
 //         复用 wbs-idle-card 的 .collapsed + chevron 语言，localStorage 记忆）；
 //         上下文体检「处理路径」：findings 带结构化 fix（auto -> POST /api/context-audit/fix，paste -> 复制指令），
 //         新增 scripts/context-fix.js（只移动不删除，白名单 fixId）；
-//         交接摘要 GET /api/handoff（只读，纯函数 buildHandoff 拼 markdown，面板负责复制）。
+//         交接摘要 GET 预览，POST 确认后调用记忆模型，面板负责复制。
 // 1.5.0-b2：B2 记忆治理巡检 —— 新增 scripts/memory-governance.js（三层分层判据 + 只提醒不自动改写）
 //         + GET /api/memory-audit（只读；**刻意没有** /fix 路由）；账号页三卡搬进运维弹出层
 //         + 面板可拖拽缩放（inject.js，不涉及 daemon 版本号）。
@@ -922,11 +883,6 @@ const UPSTREAM_VERSION = '1.2.20';
 //         删不存在的 id 不抛异常、返回 undefined（原先抛 4002 conversation not found；detail 仍抛）。
 //         ⇒ summarizePurgeRun().deleted 的口径是「云端接受的删除请求数」，不是「确实删掉的条数」；
 //         真实调用方只喂已探测为 exists 的 id（plan.current）或走 all:true 重算，故用户可达路径上计数准确。
-// 1.5.0-b4：上游基线常量对齐真实基线 —— UPSTREAM_VERSION 1.2.3 → **1.2.5**（「检查更新」/「关于」页显示的上游版本号）。
-//         真实基线早在 2026-09-21「上游 1.2.5 吸纳」时就已到位（scripts/session-sync.js 就是 1.2.5 原文 + 本地 delta，
-//         .wd-analysis/fixtures/session-sync.deltas.js 的 UPSTREAM_VERSION 已是 1.2.5），只有 daemon 这个常量漏更，
-//         导致「检查更新」把上游基线显示成 1.2.3、与代码事实不符。同步改了 README「与上游的差异」一节。
-//         ⚠️ 行为变化：semverCompare(原作者 latest, UPSTREAM_VERSION) 不再把 1.2.4/1.2.5 报成「上游有新版」。
 const DAEMON_BUILD_ID = 'release-2.0.5-20261227-win-auth-wmclose-ci-r1';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
@@ -1329,16 +1285,11 @@ const UPDATE_API = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`
 const UPDATE_SOURCES = [
   { id: 'github', api: UPDATE_API, downloadRoot: `https://github.com/${UPDATE_REPO}/releases/download` },
 ];
-// 上游（原作者）仓库：只用于「版本对照 + 后台提示」。上游官方安装包不含本修改版补丁，
-// 直接安装会把界面与更新源退回官方状态（等于丢掉本地增强），因此上游更新不自动安装。
-const UPSTREAM_REPO = process.env.WBSWITCH_UPSTREAM_REPO || 'babygoton/WorkDaddy';
-const UPSTREAM_API = `https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest`;
 const UPDATE_CHECK_INTERVAL = 6 * 3600 * 1000; // 每 6 小时检查一次（GitHub 未认证限流 60 次/h）
 const UPDATE_REQ_TIMEOUT = 8000; // 网络超时，超时静默失败不阻塞面板
 const UPDATE_FALLBACK_TIMEOUT = 4000; // 网页兜底通道的超时（更短，避免「检查更新」按钮卡太久）
 const UPDATE_DIR = path.join(DATA_DIR, 'update'); // 下载/解包目录
 const UPDATE_CHECK_CACHE = path.join(DATA_DIR, 'update-check.json');
-const UPDATE_UPSTREAM_CACHE = path.join(DATA_DIR, 'update-upstream.json'); // 上游版本对照缓存（离线兜底）
 const UPDATE_ATTEMPT_FILE = path.join(UPDATE_DIR, 'last-attempt.json');
 const UPDATE_DEBUG_LOG = path.join(UPDATE_DIR, 'update-debug.log');
 // 更新状态机（面板轮询用）：idle | checking | downloading | verifying | installing | done | error
@@ -1364,17 +1315,6 @@ const updateState = {
   // 仓库存在但一个 Release 都没有（尚未成功构建发布）
   selfReleaseMissing: false,
   source: null, // 本次/上次检查成功的更新源（现仅 github），用于粘性优先与面板展示
-};
-// 上游基线版本状态（只读对照，不参与下载/安装）
-const upstreamUpdateState = {
-  repo: UPSTREAM_REPO,
-  base: UPSTREAM_VERSION,
-  latest: null,
-  hasUpdate: false,
-  releaseUrl: null,
-  notes: '',
-  error: null,
-  checkedAt: 0,
 };
 let updateTimer = null;
 let updateDownloadPromise = null;
@@ -1834,114 +1774,11 @@ function checkUpdateOnce(force) {
     });
 }
 
-// 上游版本对照：只读原作者仓库（babygoton/WorkDaddy）的最新 Release。
-// 「关于」页要同时展示「上游基线版本」和「本修改版版本」，并在上游发布新版时给出提示。
-// 上游官方安装包不含本修改版补丁，装上去等于退回官方状态，因此这里只提示、不下载安装。
-function checkUpstreamUpdate(force) {
-  if (!force && Date.now() - upstreamUpdateState.checkedAt < UPDATE_CHECK_INTERVAL && upstreamUpdateState.latest) {
-    return Promise.resolve(upstreamUpdateState);
-  }
-  return httpsGet(UPSTREAM_API, null, githubAuthHeaders())
-    .then(({ status, body }) => {
-      if (status !== 200) {
-        throw new Error('上游 Releases API ' + status + (status === 404 ? '（仓库暂无 Release）' : ''));
-      }
-      const rel = JSON.parse(body);
-      const latest = String(rel.tag_name || '').replace(/^v/, '');
-      upstreamUpdateState.latest = latest;
-      upstreamUpdateState.hasUpdate = semverCompare(latest, UPSTREAM_VERSION) > 0;
-      upstreamUpdateState.releaseUrl = rel.html_url || null;
-      upstreamUpdateState.notes = (rel.body || '').slice(0, 1200);
-      upstreamUpdateState.error = null;
-      upstreamUpdateState.checkedAt = Date.now();
-      try {
-        fs.writeFileSync(UPDATE_UPSTREAM_CACHE, JSON.stringify({
-          repo: UPSTREAM_REPO,
-          latest,
-          hasUpdate: upstreamUpdateState.hasUpdate,
-          releaseUrl: upstreamUpdateState.releaseUrl,
-          notes: upstreamUpdateState.notes,
-          checkedAt: upstreamUpdateState.checkedAt,
-        }));
-      } catch (_) {}
-      updateDebug('upstream-check-result', { repo: UPSTREAM_REPO, base: UPSTREAM_VERSION, latest, hasUpdate: upstreamUpdateState.hasUpdate });
-      log(`[update] 上游对照完成: base=${UPSTREAM_VERSION} latest=${latest} hasUpdate=${upstreamUpdateState.hasUpdate}`);
-      return upstreamUpdateState;
-    })
-    .catch((e) => {
-      updateDebug('upstream-check-error', { repo: UPSTREAM_REPO, error: e.message });
-      // 与自更新同一纪律：网页兜底的次级超时不能盖掉 API 403 这个根因。
-      const apiErrText = updateError.updateApiErrorText(e.message);
-      const apiRateLimited = updateError.isRateLimitError(e.message);
-      const readUpstreamCache = (errText) => {
-        upstreamUpdateState.error = errText;
-        try {
-          const c = JSON.parse(fs.readFileSync(UPDATE_UPSTREAM_CACHE, 'utf8'));
-          if (c && c.latest && (!c.repo || c.repo === UPSTREAM_REPO)) {
-            upstreamUpdateState.latest = String(c.latest).replace(/^v/, '');
-            upstreamUpdateState.hasUpdate = semverCompare(upstreamUpdateState.latest, UPSTREAM_VERSION) > 0;
-            upstreamUpdateState.releaseUrl = c.releaseUrl || null;
-            upstreamUpdateState.notes = c.notes || '';
-            upstreamUpdateState.checkedAt = c.checkedAt || 0;
-          }
-        } catch (_) {}
-        return upstreamUpdateState;
-      };
-      if (updateError.isNetworkFailure(e)) {
-        updateDebug('upstream-skip-html-fallback', { reason: 'network', error: e.message });
-        return Promise.resolve(readUpstreamCache(updateError.updateApiErrorText(e.message)));
-      }
-      // API 限流/不可用：用不消耗配额的网页跳转拿最新 tag；再失败才退回上次缓存
-      return latestTagViaHtml(UPSTREAM_REPO).then((latest) => {
-        upstreamUpdateState.latest = latest;
-        upstreamUpdateState.hasUpdate = semverCompare(latest, UPSTREAM_VERSION) > 0;
-        upstreamUpdateState.releaseUrl = `https://github.com/${UPSTREAM_REPO}/releases/tag/v${latest}`;
-        upstreamUpdateState.notes = '';
-        upstreamUpdateState.checkedAt = Date.now();
-        upstreamUpdateState.error = apiErrText;
-        try {
-          fs.writeFileSync(UPDATE_UPSTREAM_CACHE, JSON.stringify({
-            repo: UPSTREAM_REPO,
-            latest,
-            hasUpdate: upstreamUpdateState.hasUpdate,
-            releaseUrl: upstreamUpdateState.releaseUrl,
-            notes: '',
-            checkedAt: upstreamUpdateState.checkedAt,
-          }));
-        } catch (_) {}
-        log(`[update] 上游 API 不可用，网页兜底: latest=${latest} hasUpdate=${upstreamUpdateState.hasUpdate}`);
-        return upstreamUpdateState;
-      }).catch((htmlErr) => {
-        const htmlMsg = String((htmlErr && htmlErr.message) || htmlErr);
-        updateDebug('upstream-fallback-html-error', { error: htmlMsg });
-        return readUpstreamCache(apiRateLimited ? apiErrText : updateError.updateApiErrorText(htmlMsg));
-      });
-    });
-}
-
-// 双源检查：本修改版仓库（可下载安装）+ 上游仓库（只对照提示）。
-// 面板「检查更新」按钮与后台定时检查统一走这里，保证两个版本号一次刷新到位。
-function checkUpdateBoth(force) {
-  return Promise.all([
-    checkUpdate(force).catch(() => updateState),
-    checkUpstreamUpdate(force).catch(() => upstreamUpdateState),
-  ]).then(() => ({ self: updateState, upstream: upstreamUpdateState }));
-}
-
-// 「关于」页需要的版本汇总字段（两个版本号 + 任一有更新即 anyUpdate）
+// 「关于」页需要的版本汇总字段
 function versionCheckPayload() {
-  const up = upstreamUpdateState;
   const sha = expectedUpdateSha256();
   return {
     current: DAEMON_VERSION,
-    upstreamVersion: UPSTREAM_VERSION,
-    upstreamRepo: UPSTREAM_REPO,
-    upstreamLatest: up.latest,
-    upstreamHasUpdate: !!up.hasUpdate,
-    upstreamReleaseUrl: up.releaseUrl || `https://github.com/${UPSTREAM_REPO}/releases`,
-    upstreamError: up.error || null,
-    upstreamCheckedAt: up.checkedAt || 0,
-    anyUpdate: !!updateState.hasUpdate || !!up.hasUpdate,
     // 本次检测走的通道：api（最完整）/ html（网页跳转兜底，拿不到 SHA-256）/ cache（上次缓存）
     checkedVia: updateState.checkedVia || null,
     apiError: updateState.error || null,
@@ -10975,6 +10812,19 @@ async function preSyncBeforeSwitch(fromUid, toUid, meta) {
       return { ok: false, error: outcome.error, cancelled: failed === 'cancelled', jobId: job.id };
     }
     log('[switch-flow] 预同步完成 ' + JSON.stringify({ jobId: job.id, waitedMs: Date.now() - startedAt, processed: outcome.processed, skipped: outcome.skipped }));
+    // 显式授权继承：只在调用方明确传 inheritMemory 时为本次同步的源会话开具有限期授权。
+    if (extra.inheritMemory === true) {
+      try {
+        const sids = (job.plan || []).map(r => String(r && r.id || '')).filter(s => /^[A-Za-z0-9_-]{1,128}$/.test(s));
+        if (sids.length) {
+          memoryInheritance.grant(DATA_DIR, {
+            targetUid: target, sourceUid: source, sourceSids: sids,
+            lineageId: extra.lineageId || '', note: '切号授权继承',
+          });
+          log('[memory-inheritance] 切号授权 ' + JSON.stringify({ from: source.slice(0, 8), to: target.slice(0, 8), sids: sids.length }));
+        }
+      } catch (e) { log('[memory-inheritance] 切号授权失败（已忽略）: ' + e.message); }
+    }
     // ⭐ holdGate：闸门**移交调用方**，由它在切号结束后释放。
     //    为什么必须移交（2026-09-30 真实故障）：预同步只等「正文同步完成（meta）」就返回，
     //    此刻它起的 job 可能**还在收尾**（队列非空 / worker 未停）。调用方若再自己调一次
@@ -13309,6 +13159,15 @@ async function currentAccountWithPageCheck() {
   }
 }
 
+// 体检只传递已确认的账号标识及来源，不向报告传递账号资料。
+async function memoryAuditAccount() {
+  if (accountSwitchInProgress) return null;
+  const account = await currentAccountWithPageCheck();
+  if (accountSwitchInProgress || !account || account.pendingSwitch ||
+      !['local', 'page'].includes(account.identitySource)) return null;
+  return { uid: account.uid, identitySource: account.identitySource };
+}
+
 function currentAccount() {
   if (!PROFILE.capabilities.accounts || !AUTH_FILE) return null;
   try {
@@ -14589,7 +14448,7 @@ function refreshTunnelIfEnabled() {
 // 作用：给当前会话建本地全文索引，解决长会话被压缩多次后早期内容丢失。
 // 剥离：删 scripts/ck-memory.js 与 ck-memory-ui.js，再删掉 grep ckMemory 命中的四处。
 const ckMemory = require('./ck-memory');
-ckMemory.configure({ dataRoot: PROFILE.dataRoot, dataDir: DATA_DIR, log: log });
+ckMemory.configure({ dataRoot: PROFILE.dataRoot, dataDir: DATA_DIR, profile: PROFILE.id, log: log });
 
 /* ================= 侧车统一网关（可剥离插件：scripts/side-gateway.js） ================= */
 const sideGateway = require('./side-gateway');
@@ -17281,6 +17140,44 @@ function handleApiRoute(req, res) {
     return json(res, result.ok ? 200 : 409, result);
   }
 
+  // 跨账号记忆继承授权：默认不继承；仅显式授权的列明源会话进入目标账号检索范围。
+  if (p === '/api/memory-inheritance') {
+    return (async () => {
+      const account = await memoryAuditAccount();
+      if (!account || !account.uid) return json(res, 409, { ok: false, error: '账号未确认，请稍后重试。' });
+      const uid = account.uid;
+      if (req.method === 'GET') return json(res, 200, { ok: true, currentUid: uid, global: memoryInheritance.globalInfo(DATA_DIR), grants: memoryInheritance.list(DATA_DIR, uid) });
+      if (req.method !== 'POST') return json(res, 405, { ok: false, error: '不支持的请求方法。' });
+      const body = await readBody(req, 4096);
+      if (body && body.action === 'revoke') {
+        const r = memoryInheritance.revoke(DATA_DIR, body.id, uid);
+        return json(res, r.ok ? 200 : 400, r);
+      }
+      if (body && body.action === 'global') {
+        try {
+          const r = memoryInheritance.setGlobal(DATA_DIR, { enabled: body.enabled === true, ttlMs: body.ttlMs, note: '全局互通' });
+          return json(res, 200, r);
+        } catch (e) { return json(res, 400, { ok: false, error: String(e.message || e) }); }
+      }
+      const sourceUid = String((body && body.sourceUid) || '').trim();
+      if (!listAccounts(DATA_DIR).some(a => String(a.uid || '') === sourceUid)) return json(res, 400, { ok: false, error: '源账号不存在。' });
+      const owned = (await sqliteQuery(
+        'SELECT id FROM sessions WHERE user_id=? AND deleted_at IS NULL AND COALESCE(is_background_automation,0)=0',
+        [sourceUid]
+      )).map(r => String(r.id || '')).filter(s => /^[A-Za-z0-9_-]{1,128}$/.test(s));
+      const ownedSet = new Set(owned);
+      const sids = Array.isArray(body && body.sourceSids)
+        ? body.sourceSids.map(s => String(s || '')).filter(s => ownedSet.has(s))
+        : owned;
+      if (!sids.length) return json(res, 400, { ok: false, error: '没有可继承的源会话。' });
+      const result = memoryInheritance.grant(DATA_DIR, {
+        targetUid: uid, sourceUid, sourceSids: sids,
+        ttlMs: body.ttlMs, lineageId: body.lineageId, note: '面板授权继承',
+      });
+      return json(res, 200, result);
+    })();
+  }
+
   if (req.method === 'GET' && p === '/api/limit-failover/status') {
     return (async () => {
       const task = findLimitFailoverTask();
@@ -18860,6 +18757,7 @@ function handleApiRoute(req, res) {
         days,
         models: tokenStats.models,
         callPoints: tokenStats.callPoints,
+        callTiming: tokenStats.callTiming,
         creditByModel,
       });
       return json(res, 200, { ok: true, stats });
@@ -19042,12 +18940,8 @@ function handleApiRoute(req, res) {
         const report = contextAudit.auditContext({
           days,
           home,
-          memoryFiles: [
-            { label: '用户级长期记忆', path: path.join(home, 'MEMORY.md') },
-            { label: '身份 SOUL', path: path.join(home, 'SOUL.md') },
-            { label: '身份 IDENTITY', path: path.join(home, 'IDENTITY.md') },
-            { label: '身份 USER', path: path.join(home, 'USER.md') },
-          ],
+          dataRoot: home,
+          account: await memoryAuditAccount(),
           skillsRoots: [path.join(home, 'skills'), path.join(home, 'plugins', 'cache')],
           sessionRoot: home,
         });
@@ -19083,26 +18977,26 @@ function handleApiRoute(req, res) {
       { ok: false, error: '请求体不是合法 JSON' }));
   }
 
-  // 交接摘要：会话太长要换新会话时用。**只读** —— 只返回 markdown 文本，
-  // 面板负责复制到剪贴板；daemon 不写盘（无副作用，也就不需要清理）。
-  if (req.method === 'GET' && p === '/api/handoff') {
+  // 工作交接：GET 只列来源或预览材料；确认后 POST 才能调用模型。
+  if ((req.method === 'GET' && p === '/api/handoff') || (req.method === 'POST' && p === '/api/handoff/generate')) {
     return (async () => {
+      res.setHeader('Cache-Control', 'no-store');
       try {
-        const home = PROFILE.dataRoot;
-        // 只要「会话成本 + findings」两块，skill / 记忆扫描在这里没意义（见面板已经有一份）
-        const report = contextAudit.auditContext({
-          days: Math.max(1, Math.min(90, Number(url.searchParams.get('days') || 7))),
-          home,
-          sessionRoot: home,
-          skillsRoots: [],
-          memoryFiles: [],
-        });
-        const markdown = contextAudit.buildHandoff(report);
-        log('[handoff] 生成交接摘要 ' + markdown.length + ' 字符');
-        return json(res, 200, { ok: true, markdown });
+        const generation = accountSwitchGateToken;
+        const body = req.method === 'POST' ? await readBody(req, 2048) : null;
+        const account = await memoryAuditAccount();
+        const active = () => !!account?.uid && generation === accountSwitchGateToken && !accountSwitchInProgress && currentAccount()?.uid === account.uid;
+        const changed = () => json(res, 409, { ok: false, error: '账号未确认或已变化，请重新选择会话。' });
+        if (!active()) return changed();
+        const scope = {root: PROFILE.dataRoot, dir: DATA_DIR, uid: account.uid, generation};
+        const result = req.method === 'POST'
+          ? await workHandoff.generate({...scope, body, active})
+          : workHandoff.handoff({...scope, sid: url.searchParams.get('sid'), model: url.searchParams.get('model'), includeProject: url.searchParams.get('project') === '1'});
+        if (!active()) return changed();
+        return json(res, 200, { ok: true, ...result });
       } catch (error) {
-        log('[handoff] 生成失败: ' + error.message);
-        return json(res, 500, { ok: false, error: error.message || '生成交接摘要失败' });
+        const known = error instanceof workHandoff.HandoffError;
+        return json(res, known ? 400 : 500, { ok: false, error: known ? error.message : '交接请求失败，请检查会话或模型配置后重试。' });
       }
     })();
   }
@@ -19115,6 +19009,7 @@ function handleApiRoute(req, res) {
     return (async () => {
       try {
         const report = memoryGovernance.auditMemoryGovernance({
+          account: await memoryAuditAccount(),
           home: PROFILE.dataRoot,
           workspace: url.searchParams.get('workspace') || '',
           checkPaths: url.searchParams.get('paths') !== '0',
@@ -21050,8 +20945,6 @@ function handleApiRoute(req, res) {
       tagline: PROFILE.name + ' 的多账号 · 主题 · 增强工具集',
       version: DAEMON_VERSION,
       selfVersion: DAEMON_VERSION, // 本修改版版本（与 tag / 安装包文件名一致）
-      upstreamVersion: UPSTREAM_VERSION, // 上游基线版本（原作者 babygoton/WorkDaddy）
-      upstreamRepo: UPSTREAM_REPO,
       appVersion: appVersion,
       license: 'AGPL-3.0',
       repository: 'https://github.com/LAXlerbo/WorkDaddy',
@@ -21070,7 +20963,7 @@ function handleApiRoute(req, res) {
   }
   if (req.method === 'GET' && p === '/api/update-check') {
     const force = url.searchParams.get('force') === '1';
-    return Promise.resolve(checkUpdateBoth(force)).then(({ self: st }) =>
+    return Promise.resolve(checkUpdate(force)).then((st) =>
       json(res, 200, {
         ok: true,
         current: DAEMON_VERSION,
@@ -21083,7 +20976,7 @@ function handleApiRoute(req, res) {
         message: st.message,
         error: st.error || null,
         checkedAt: st.checkedAt,
-        // 双版本：上游基线 + 本修改版，任一有更新都置 anyUpdate
+        // 本修改版更新检查汇总字段
         ...versionCheckPayload(),
       })
     );
@@ -21371,6 +21264,7 @@ function handleApiRoute(req, res) {
           const pre = await preSyncBeforeSwitch(sourceUid, uid, {
             targetNickname: String((targetAccount && targetAccount.nickname) || ''),
             reason: 'switch-api',
+            inheritMemory: body && body.inheritMemory === true,
             holdGate: true, // ⭐ 闸门移交（原因见 preSyncBeforeSwitch 内的注释：重占必被自己的 job 拒掉）
           });
           if (!pre || pre.ok !== true) {
@@ -22108,8 +22002,8 @@ archiveIsolationTimer.unref && archiveIsolationTimer.unref();
 // 闲置切回主账号：独立后台拍子（不依赖自动化任务是否启用 —— 这是「账号使用策略」）
 startIdleSwitchbackTicker();
 // 自动更新：启动时检查一次（延迟 8s 等网络就绪），之后每 6 小时一次
-setTimeout(() => { checkUpdateBoth(true).catch(() => {}); }, 8000);
-updateTimer = setInterval(() => { checkUpdateBoth(false).catch(() => {}); }, UPDATE_CHECK_INTERVAL);
+setTimeout(() => { checkUpdate(true).catch(() => {}); }, 8000);
+updateTimer = setInterval(() => { checkUpdate(false).catch(() => {}); }, UPDATE_CHECK_INTERVAL);
 updateTimer.unref && updateTimer.unref();
 
 process.on('SIGTERM', () => {
