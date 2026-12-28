@@ -30,7 +30,7 @@ ok('reasonCode 不编造：白名单内用真实码，仅正则命中时回落 6
 ok('inject.js 已由 panel-src 重建并包含新逻辑', inject.includes('modelLimit: AUTO_CONTINUE_QUOTA_CODES[code] === true') && inject.includes('!(snapshot.rateLimited || snapshot.modelLimit)'));
 ok('daemon 码表取单一真源 CREDIT_USAGE_STORE.MODEL_LIMIT_CODES', /const MODEL_LIMIT_REPORT_CODES = CREDIT_USAGE_STORE\.MODEL_LIMIT_CODES;/.test(daemon));
 ok('/api/model-rate-limit 仍按同一码表校验', /const RATE_LIMIT_CODES = CREDIT_USAGE_STORE\.MODEL_LIMIT_CODES;/.test(daemon));
-ok('横幅兜底函数存在且只在 hit=true 时落库', /async function recordModelRateLimitFromBanner\(/.test(daemon) && /if \(!banner \|\| banner\.hit !== true\) return null;/.test(daemon));
+ok('横幅兜底函数存在且只在 hit=true 时落库', /async function recordModelRateLimitFromBanner\(/.test(daemon) && /if \(!banner \|\| banner\.hit !== true\) \{/.test(daemon));
 ok('兜底走 structuredError.observationFrom（不重写文案/解封时间解析）', /const observation = structuredError\.observationFrom\(null, \{ hits \}\)/.test(daemon));
 ok('读不到模型不造 unknown-model；解封时间只取解析结果', daemon.includes('读不到模型就不编造 unknown-model') && daemon.includes('if (!modelId ||') && daemon.includes('Number.isSafeInteger(observation.resetAt)'));
 const tStart = daemon.indexOf("if (req.method === 'POST' && p === '/api/limit-failover/trigger')");
@@ -62,7 +62,7 @@ const makeCtx = (opts = {}) => ({
   listAccounts: () => [{ uid: 'c8811f54' }],
   DATA_DIR: '/tmp/wd',
   readLiveModel: async () => opts.noModel ? { ok: false } : { ok: true, model: 'hy4' },
-  log: () => {}, Date, Number, String, RegExp, Array, Object, lastLimitMessageSig: '', runCdpExpression: async () => true,
+  log: () => {}, Date, Number, String, RegExp, Array, Object, lastLimitBannerSig: '', runCdpExpression: async () => true,
 });
 async function run(opts) { const c = makeCtx(opts); const fn = new Function(...Object.keys(c), fnSrc + '\nreturn recordModelRateLimitFromBanner;')(...Object.values(c)); return fn(opts.banner === undefined ? { hit: true, hits: [{ text: '6000 已达今日上限' }] } : opts.banner); }
 (async () => {
@@ -81,12 +81,33 @@ async function run(opts) { const c = makeCtx(opts); const fn = new Function(...O
     lf.includes('LIMIT_MESSAGE_SELECTORS,') && lf.includes('limitMessageProbeExpression,') &&
     lf.includes("'[data-assistant-content] [data-markdown-content]'"),
   'LIMIT_MESSAGE_SELECTORS export');
-  ok('消息流探针复用同一份文案正则且不改横幅探针', lf.includes("var pat=' + String(LIMIT_TEXT_PATTERN)") && lf.includes('LIMIT_TEXT_PATTERN = /') && lf.includes('function limitBannerProbeExpression()'));
+  ok('消息流探针用锚定严格模板、横幅探针仍用泛化文案正则',
+    lf.includes("var pat=' + String(LIMIT_MESSAGE_STRICT_PATTERN)") &&
+    lf.includes('LIMIT_MESSAGE_STRICT_PATTERN = /') &&
+    lf.includes("var pat=' + String(LIMIT_TEXT_PATTERN)") && lf.includes('function limitBannerProbeExpression()'));
+  ok('消息流探针排除代码/引用块并限长 300', lf.includes('code,pre,.cr-inline-code') && lf.includes('txt.length>300'));
+  ok('弹窗选择器覆盖官方限流浮层与积分不足浮层',
+    lf.includes("'[data-testid=\"rate-limit-info-banner\"]'") && lf.includes("'.rate-limit-info-banner'") && lf.includes("'.credits-insufficient-bar'"));
+  const strict = (new Function('return ' + (/const LIMIT_MESSAGE_STRICT_PATTERN = (\/[^\n]+\/);/.exec(lf) || [, ''])[1]))();
+  ok('严格模板命中官方 displayMsg / i18n 限流文案',
+    strict.test('当前使用量已超出频率限制，可在2026-12-29 22:46:44重置后使用。您可先切换至其他模型。') &&
+    strict.test('您使用 hy4.1-flash-paid 模型的用量已超出频率限制，可在2026-12-29 22:46:44重置后继续使用。') &&
+    strict.test('您的使用量将在 2026-12-29 22:46:44 重置。请稍后再试，或切换到其他模型继续使用') &&
+    strict.test('使用量超过当前模型的频率限制'));
+  ok('严格模板拒绝讨论限流的对话正文（防止自触发误报）',
+    !strict.test('真实现场已定位并修复，徽标链路现在能自动捕获你刚才那种限流；抓到的页面原文是：<p>当前使用量已超出频率限制，可在2026-12-29 22:46:44重置后使用。</p>') &&
+    !strict.test('为什么刚才出了限流却没徽标') &&
+    !strict.test('检查模型限流相关内容，Windows版本没有获取到相关信息'));
   ok('daemon 接线：readLimitMessage + 模型兜底 + cdpLoop 调用',
     daemon.includes('function readLimitMessage()') && daemon.includes('function readRecentSessionModelId()') &&
     daemon.includes('async function recordModelRateLimitFromMessage(') &&
     daemon.includes('readLimitMessage().then((probe) => recordModelRateLimitFromMessage(probe))'));
-  ok('runtimeCompat 覆盖消息流能力', daemon.includes("limitMessage: self.includes('async function recordModelRateLimitFromMessage(')"));
+  ok('daemon 接线：cdpLoop 周期轮询弹窗/横幅探针且同一弹窗去重',
+    daemon.includes('readLimitBanner().then((banner) => recordModelRateLimitFromBanner(banner))') &&
+    daemon.includes('let lastLimitBannerSig =') && daemon.includes('if (sig === lastLimitBannerSig) return null;'));
+  ok('runtimeCompat 覆盖消息流与弹窗轮询能力',
+    daemon.includes("limitMessage: self.includes('async function recordModelRateLimitFromMessage(')") &&
+    daemon.includes('limitPopupPoll: self.includes('));
   const msgFn = sliceFn(daemon, "async function recordModelRateLimitFromMessage(");
   const realText = "当前使用量已超出频率限制，可在2026-12-29 22:46:44重置后使用。您可先切换至其他模型。";
   const expectedResetAt = Date.parse("2026-12-29T22:46:44");
@@ -100,7 +121,7 @@ async function run(opts) { const c = makeCtx(opts); const fn = new Function(...O
     currentAccount: () => ({ uid: 'c8811f54' }),
     listAccounts: () => [{ uid: 'c8811f54' }], DATA_DIR: '/tmp/wd',
     CREDIT_USAGE_STORE: { saveModelRateLimit: async (r) => { msgSaved.push(r); } },
-    log: () => {}, Date, Number, String, RegExp, Array, Object, lastLimitMessageSig: '', runCdpExpression: async () => true,
+    log: () => {}, Date, Number, String, RegExp, Array, Object, lastLimitBannerSig: '', lastLimitMessageSig: '', runCdpExpression: async () => true,
   };
   const fnMsg = new Function(...Object.keys(c2), msgFn + "\nreturn recordModelRateLimitFromMessage;")(...Object.values(c2));
   const r1 = await fnMsg({ hit: true, hits: [{ sel: ".cr-agent__content", text: realText }] });
@@ -111,5 +132,68 @@ async function run(opts) { const c = makeCtx(opts); const fn = new Function(...O
   await fnMsg({ hit: true, hits: [{ sel: ".cr-agent__content", text: realText }] });
   await fnMsg({ hit: false, hits: [] });
   ok('同一条限流文案去重、无命中不重复落库', msgSaved.length === 1);
+  // ===== 行为级：用官方 DOM 夹具验证弹窗探针与消息流探针 =====
+  const lfMod = require(path.join(ROOT, 'scripts/limit-failover.js'));
+  function el(tag, cls, text, attrs, parent) {
+    const classes = new Set(String(cls || '').split(/\s+/).filter(Boolean));
+    const ownText = text || '';
+    const node = {
+      tag: String(tag).toUpperCase(), attrs: attrs || {}, children: [], parent: parent || null,
+      get innerText() { return ownText || node.children.map((c) => c.innerText).join(' '); },
+      classList: { contains: (c) => classes.has(c) },
+      getBoundingClientRect: () => ({ width: 320, height: 60 }),
+      appendChild(child) { child.parent = node; node.children.push(child); return child; },
+      closest(sel) {
+        let cur = node;
+        while (cur) { if (cur.matches(sel)) return cur; cur = cur.parent; }
+        return null;
+      },
+      querySelector(sel) {
+        const dfs = (n) => n.children.some((c) => c.matches(sel) || dfs(c));
+        return dfs(node) ? true : null;
+      },
+      matches(sel) {
+        const parts = String(sel).trim().split(/\s+/);
+        const one = (n, p) => {
+          const mClass = /^\.([A-Za-z0-9_-]+)$/.exec(p);
+          const mAttr = /^\[([A-Za-z0-9_-]+)(?:="([^"]*)")?\]$/.exec(p);
+          if (mClass) return n.classList.contains(mClass[1]);
+          if (mAttr) return Object.prototype.hasOwnProperty.call(n.attrs, mAttr[1]) && (mAttr[2] === undefined || n.attrs[mAttr[1]] === mAttr[2]);
+          return n.tag === p.toUpperCase();
+        };
+        if (!one(node, parts[parts.length - 1])) return false;
+        let cur = node.parent, idx = parts.length - 2;
+        while (idx >= 0) {
+          while (cur && !one(cur, parts[idx])) cur = cur.parent;
+          if (!cur) return false;
+          cur = cur.parent; idx--;
+        }
+        return true;
+      },
+    };
+    if (parent) parent.appendChild(node);
+    return node;
+  }
+  const body = el('body', '', '', {}, null);
+  const iframe = el('div', 'rate-limit-info-banner', '', { 'data-testid': 'rate-limit-info-banner', role: 'status' }, body);
+  const bar = el('div', 'credits-insufficient-bar credits-insufficient-bar--stacked', '', {}, iframe);
+  el('span', 'credits-insufficient-bar-text', realText, {}, bar);
+  el('div', 'cb-input-banner cb-input-banner--error', '请求过于频繁', {}, body);
+  const agent = el('div', 'cr-agent__content', '', { 'data-assistant-content': '' }, body);
+  const md = el('div', 'cr-markdown', realText, { 'data-markdown-content': '' }, agent);
+  const discussion = el('div', 'cr-agent__content', '', { 'data-assistant-content': '' }, body);
+  const dmd = el('div', 'cr-markdown', '真实现场已定位并修复，原文是：<p>' + realText + '</p>', { 'data-markdown-content': '' }, discussion);
+  el('code', 'cr-inline-code', '<p>' + realText + '</p>', {}, dmd);
+  const document = { querySelectorAll: (sel) => { const out = []; const dfs = (n) => { if (n !== body && n.matches(sel)) out.push(n); n.children.forEach(dfs); }; dfs(body); return out; } };
+  const evalProbe = (expr) => (new Function('document', 'return ' + expr))(document);
+  const popupProbe = evalProbe(lfMod.limitBannerProbeExpression());
+  ok('官方弹窗 DOM 夹具：rate-limit-info-banner + credits-insufficient-bar + cb-input-banner 均命中',
+    popupProbe.ok && popupProbe.hit && popupProbe.hits.some((h) => h.sel === '[data-testid="rate-limit-info-banner"]') &&
+    popupProbe.hits.some((h) => h.sel === '.credits-insufficient-bar') &&
+    popupProbe.hits.some((h) => h.sel === '.cb-input-banner--error'), popupProbe);
+  const msgProbe = evalProbe(lfMod.limitMessageProbeExpression());
+  ok('消息流探针只命中官方限流 assistant 文本、不命中讨论正文与代码块',
+    msgProbe.ok && msgProbe.hit && msgProbe.hits.length > 0 &&
+    msgProbe.hits.every((h) => h.text === realText), msgProbe);
   console.log(`\nmodel-limit-reporting: ${pass} passed, 0 failed`);
 })().catch((e) => { console.error(e); process.exit(1); });

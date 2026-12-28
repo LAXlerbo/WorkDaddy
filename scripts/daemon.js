@@ -267,6 +267,7 @@ const {
 } = require('./secure-transfer.js');
 const { writeSessionTransfer, readSessionTransfer, receiveSessionUpload, createSessionExportJobs } = require('./session-transfer.js');
 const { createCodeBuddyFiles } = require('./codebuddy-files.js');
+const { createTranscriptScanner } = require('./model-limit-transcript.js');
 const { createCodeBuddyNative } = require('./codebuddy-native.js');
 const { createCodeBuddySessionStore } = require('./codebuddy-session-store.js');
 const { forkedTitle, planForkAtMessage } = require('./session-fork.js');
@@ -3600,11 +3601,73 @@ async function recordModelRateLimitFromMessage(probe) {
   log(`[model-rate-limit] 消息流限流已记录 uid=${uid.slice(0, 8)} model=${modelId} code=${reasonCode ?? 'unknown'} resetAt=${resetAt || 'unknown'}`);
   // 账号页若已打开，立即刷新限流徽标（与 renderer 上报路径同一事件）。
   runCdpExpression('window.dispatchEvent(new Event("workdaddy:accounts-updated")); true', { awaitPromise: false }).catch(() => {});
-  // 账号页若已打开，立即刷新限流徽标（与 renderer 上报路径同一事件）。
-  runCdpExpression('window.dispatchEvent(new Event("workdaddy:accounts-updated")); true', { awaitPromise: false }).catch(() => {});
-  // 账号页若已打开，立即刷新限流徽标（与 renderer 上报路径同一事件）。
-  runCdpExpression('window.dispatchEvent(new Event("workdaddy:accounts-updated")); true', { awaitPromise: false }).catch(() => {});
   return { uid, modelId, reasonCode, resetAt };
+}
+
+// 限流徽标的弹窗/横幅落库：不依赖 renderer 的 React fiber 控制器（Windows 生产构建常拿不到）。
+// 必须定义在顶层（与 cdpLoop 同作用域）：既由 /api/limit-failover/trigger 复核后调用，
+// 也由 cdpLoop 周期性轮询弹窗探针调用；模型与解封时间宁缺勿猜，同一条弹窗只落一次。
+let lastLimitBannerSig = '';
+async function recordModelRateLimitFromBanner(banner) {
+  // 只在横幅探针精确判定命中时落库：force 手动测试没有横幅证据，绝不能造出徽标记录。
+  if (!banner || banner.hit !== true) {
+    if (banner && banner.ok === true) lastLimitBannerSig = '';
+    return null;
+  }
+  const uid = String((currentAccount() || {}).uid || '').trim();
+  if (!uid || !listAccounts(DATA_DIR).some((a) => String(a.uid || '') === uid)) return null;
+  const hits = (banner && Array.isArray(banner.hits) && banner.hits) || [];
+  const observation = structuredError.observationFrom(null, { hits });
+  const text = String(observation.text || '');
+  const live = await readLiveModel().catch(() => null);
+  const modelId = String((live && live.ok && live.model) || observation.modelId || '').trim();
+  // 读不到模型就不编造 unknown-model：徽标要求真实模型维度，宁可跳过本次兜底。
+  if (!modelId || !/^[^\x00-\x1F\x7F]{1,160}$/.test(modelId)) return null;
+  const reasonCode = MODEL_LIMIT_REPORT_CODES.find((c) =>
+    new RegExp('(?<![0-9])' + c + '(?![0-9])').test(text)) ?? null;
+  const resetAt = Number.isSafeInteger(observation.resetAt) && observation.resetAt > Date.now()
+    ? observation.resetAt : null;
+  const sig = [uid, modelId, resetAt, reasonCode, text.slice(0, 200)].join('|');
+  if (sig === lastLimitBannerSig) return null;
+  await CREDIT_USAGE_STORE.saveModelRateLimit({
+    uid, modelId, modelName: modelId, resetAt,
+    observedAt: Date.now(), source: 'limit-banner', reasonCode,
+  });
+  lastLimitBannerSig = sig;
+  log(`[model-rate-limit] 弹窗/横幅复核通过，已记录 uid=${uid.slice(0, 8)} model=${modelId} code=${reasonCode ?? 'unknown'}`);
+  return { uid, modelId, reasonCode, resetAt };
+}
+
+// 原生会话转录回填（按本分支六码表与「宁缺勿猜」取舍）：
+// 结构化 providerData.error.code 是比 DOM 更权威的限流真相源，且覆盖后台/子代理/
+// 已关闭会话；DOM 弹窗与消息流双探针保留作补充。
+const transcriptLimitScanner = createTranscriptScanner({ allowedCodes: MODEL_LIMIT_REPORT_CODES });
+let transcriptLimitScanning = false;
+let transcriptLimitLastScanAt = 0;
+async function scanWorkBuddyTranscriptLimits(options = {}) {
+  if (PROFILE.kind !== 'workbuddy' || !PROFILE.dataRoot) return [];
+  if (transcriptLimitScanning) return [];
+  const now = Date.now();
+  if (!options.force && now - transcriptLimitLastScanAt < 30000) return [];
+  transcriptLimitScanning = true;
+  transcriptLimitLastScanAt = now;
+  try {
+    const saved = await transcriptLimitScanner.scan({
+      dataRoot: PROFILE.dataRoot,
+      sqliteQuery,
+      listAccounts: () => listAccounts(DATA_DIR),
+      currentAccount,
+      saveModelRateLimit: (record) => CREDIT_USAGE_STORE.saveModelRateLimit(record),
+      hasModelRateLimitElsewhere: (args) => CREDIT_USAGE_STORE.hasModelRateLimitElsewhere(args),
+      log, now,
+    });
+    if (saved.length) {
+      runCdpExpression('window.dispatchEvent(new Event("workdaddy:accounts-updated")); true', { awaitPromise: false }).catch(() => {});
+    }
+    return saved;
+  } finally {
+    transcriptLimitScanning = false;
+  }
 }
 
 function safeClientRunning() {
@@ -3772,9 +3835,12 @@ async function cdpLoop() {
     // IDE 主窗口（workbench.html）不走主连接：这里每轮独立扫一遍并注入（详见上面的管理器）。
     const standby = clientStandby();
     if (!standby) ideSyncScan().catch((e) => log(`[cdp-ide] IDE 扫描异常: ${e.message}`));
-    // 消息流限流文本兜底：Windows 5.13.2+ 官方把限流提示渲染成 assistant 消息而非 composer 横幅；
-    // 独立探针，只落限流徽标记录，不改变 /api/limit-failover/trigger 的自动续跑判据。
+    // 限流徽标双探针：① 官方弹窗/横幅（.rate-limit-info-banner / .credits-insufficient-bar /
+    // .cb-input-banner--error）② Windows 5.13.2+ 消息流 assistant 限流文本。
+    // 两条都只落限流徽标记录，不改变 /api/limit-failover/trigger 的自动续跑判据。
     if (cdp.connected && !standby && PROFILE.kind === 'workbuddy') {
+      readLimitBanner().then((banner) => recordModelRateLimitFromBanner(banner))
+        .catch((e) => log(`[model-rate-limit] 弹窗探针异常: ${String(e && e.message || e).slice(0, 120)}`));
       readLimitMessage().then((probe) => recordModelRateLimitFromMessage(probe))
         .catch((e) => log(`[model-rate-limit] 消息流探针异常: ${String(e && e.message || e).slice(0, 120)}`));
     }
@@ -17193,32 +17259,6 @@ function handleApiRoute(req, res) {
   // ── 模型限流自动切号续跑 ───────────────────────────────────────────────
   // 快路入口：renderer 侧的 MutationObserver 侦测到限流横幅后调这里。
   // 默认会再复核一次页面（防止误报），带 force:true 可跳过复核（用于手动/自测）。
-// 限流徽标的兜底落库：不依赖 renderer 的 React fiber 控制器（Windows 生产构建常拿不到）。
-// 只在 /api/limit-failover/trigger 已用横幅文案精确复核过之后调用，模型与解封时间宁缺勿猜。
-async function recordModelRateLimitFromBanner(banner) {
-  // 只在横幅探针精确判定命中时落库：force 手动测试没有横幅证据，绝不能造出徽标记录。
-  if (!banner || banner.hit !== true) return null;
-  const uid = String((currentAccount() || {}).uid || '').trim();
-  if (!uid || !listAccounts(DATA_DIR).some((a) => String(a.uid || '') === uid)) return null;
-  const hits = (banner && Array.isArray(banner.hits) && banner.hits) || [];
-  const observation = structuredError.observationFrom(null, { hits });
-  const text = String(observation.text || '');
-  const live = await readLiveModel().catch(() => null);
-  const modelId = String((live && live.ok && live.model) || observation.modelId || '').trim();
-  // 读不到模型就不编造 unknown-model：徽标要求真实模型维度，宁可跳过本次兜底。
-  if (!modelId || !/^[^\x00-\x1F\x7F]{1,160}$/.test(modelId)) return null;
-  const reasonCode = MODEL_LIMIT_REPORT_CODES.find((c) =>
-    new RegExp('(?<![0-9])' + c + '(?![0-9])').test(text)) ?? null;
-  const resetAt = Number.isSafeInteger(observation.resetAt) && observation.resetAt > Date.now()
-    ? observation.resetAt : null;
-  await CREDIT_USAGE_STORE.saveModelRateLimit({
-    uid, modelId, modelName: modelId, resetAt,
-    observedAt: Date.now(), source: 'limit-banner', reasonCode,
-  });
-  log(`[model-rate-limit] 横幅复核通过，已兜底记录 uid=${uid.slice(0, 8)} model=${modelId} code=${reasonCode ?? 'unknown'}`);
-  return { uid, modelId, reasonCode, resetAt };
-}
-
   if (req.method === 'POST' && p === '/api/limit-failover/trigger') {
     return readBody(req).then(async (body) => {
       try {
@@ -18592,6 +18632,8 @@ function runtimeScriptCompat() {
     modelLimitBanner: self.includes('function recordModelRateLimitFromBanner('),
     modelLimitCodes: self.includes('MODEL_LIMIT_REPORT_CODES'),
     limitMessage: self.includes('async function recordModelRateLimitFromMessage('),
+    limitPopupPoll: self.includes('readLimitBanner().then((banner) => recordModelRateLimitFromBanner(banner))'),
+    transcriptLimit: self.includes('function scanWorkBuddyTranscriptLimits('),
   };
   const missing = Object.keys(runtimeCompatCache).filter((k) => !runtimeCompatCache[k]);
   if (missing.length) log('[compat] 检测到安装目录脚本能力不齐（疑似半升级）: ' + missing.join(','));
@@ -22295,6 +22337,13 @@ nativeDeleteSweepTimer.unref && nativeDeleteSweepTimer.unref();
 // （只在登录态动手，理由见函数注释；WBSWITCH_ARCHIVE_ISOLATION=0 可整体关掉）
 const archiveIsolationTimer = setInterval(() => { sweepArchivedCopies().catch(() => {}); }, ARCHIVE_ISOLATION_INTERVAL_MS);
 archiveIsolationTimer.unref && archiveIsolationTimer.unref();
+// 模型限流转录回填：启动 6s 后先扫一次，之后每 60s 扫最近会话尾部（有界 + 缓存 + 去重）
+if (PROFILE.kind === 'workbuddy' || PROFILE.kind === 'codebuddy') {
+  const limitInitial = setTimeout(() => { scanWorkBuddyTranscriptLimits({ force: true }).catch(() => {}); }, 6000);
+  limitInitial.unref && limitInitial.unref();
+  const limitTimer = setInterval(() => { scanWorkBuddyTranscriptLimits().catch(() => {}); }, 60000);
+  limitTimer.unref && limitTimer.unref();
+}
 // 闲置切回主账号：独立后台拍子（不依赖自动化任务是否启用 —— 这是「账号使用策略」）
 startIdleSwitchbackTicker();
 // 自动更新：启动时检查一次（延迟 8s 等网络就绪），之后每 6 小时一次
