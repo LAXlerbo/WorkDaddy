@@ -53,10 +53,11 @@ function route() {
       memoryAuditAccount: async () => ({ uid }), memoryInheritance: inh, DATA_DIR: dataDir,
       listAccounts: () => [{ uid: 'A' }, { uid: 'B' }, { uid: 'C' }],
       sqliteQuery: async (sql, args) => {
-        const rows = new DatabaseSync(path.join(tmp, 'workbuddy.db'), { readOnly: true })
-          .prepare('SELECT id FROM sessions WHERE user_id=? AND deleted_at IS NULL AND COALESCE(is_background_automation,0)=0')
-          .all(args[0]);
-        return rows;
+        const db = new DatabaseSync(path.join(tmp, 'workbuddy.db'), { readOnly: true });
+        try {
+          return db.prepare('SELECT id FROM sessions WHERE user_id=? AND deleted_at IS NULL AND COALESCE(is_background_automation,0)=0')
+            .all(args[0]);
+        } finally { db.close(); }
       },
     }).then(r => Object.assign({}, r.body, { code: r.code }));
   };
@@ -178,4 +179,11 @@ async function panel() {
 
 main().then(() => console.log(`==== test-memory-inheritance: ${passed} passed, 0 failed ====`))
   .catch(e => { console.error(e); process.exitCode = 1; })
-  .finally(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  .finally(() => {
+    // Windows 上 SQLite 句柄释放有延迟，删临时目录可能 EBUSY/EPERM；
+    // 清理失败不能掩盖真实测试结论，重试一次后静默放弃残留目录。
+    for (let i = 0; i < 2; i++) {
+      try { fs.rmSync(tmp, { recursive: true, force: true }); break; }
+      catch (_) {}
+    }
+  });

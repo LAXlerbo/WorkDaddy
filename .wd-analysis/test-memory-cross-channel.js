@@ -82,4 +82,11 @@ check('hook 独立进程按参数写指定数据目录且安全退出',
 
 main().then(() => console.log(`==== test-memory-cross-channel: ${passed} passed, 0 failed ====`))
   .catch(e => { console.error(e); process.exitCode = 1; })
-  .finally(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  .finally(() => {
+    // Windows 上 SQLite 句柄释放有延迟，删临时目录可能 EBUSY/EPERM；
+    // 清理失败不能掩盖真实测试结论，重试一次后静默放弃残留目录。
+    for (let i = 0; i < 2; i++) {
+      try { fs.rmSync(tmp, { recursive: true, force: true }); break; }
+      catch (_) {}
+    }
+  });
