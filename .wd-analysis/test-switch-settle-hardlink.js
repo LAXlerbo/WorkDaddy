@@ -28,24 +28,40 @@ const isCopyableSessionEntry = vm.runInNewContext(entryFnSrc + '\nthis.fn = isCo
     const a = path.join(tmp, 'src-dir'), b = path.join(tmp, 'dst-dir');
     fs.mkdirSync(a); fs.mkdirSync(b);
     fs.writeFileSync(path.join(a, 'linked.txt'), 'same-hardlink-bytes');
-    fs.linkSync(path.join(a, 'linked.txt'), path.join(b, 'linked.txt'));
     fs.writeFileSync(path.join(a, 'changed.txt'), 'new-version-content');
     fs.writeFileSync(path.join(b, 'changed.txt'), 'old-version-content');
-    fs.symlinkSync(path.join(a, 'changed.txt'), path.join(a, 'link-sym'));
-
-    // 不带 inode 保护的原 filter 会抛 EINVAL（证明测试场景确实覆盖了这个 bug）
-    let oldFilterThrew = false;
-    try {
+    let hardlinkOk = false;
+    try { fs.linkSync(path.join(a, 'linked.txt'), path.join(b, 'linked.txt')); hardlinkOk = true; } catch (_) {}
+    if (hardlinkOk) {
+      // 不带 inode 保护的原 filter 在 POSIX 会抛 EINVAL（证明测试场景确实覆盖了这个 bug）
+      let oldFilterThrew = false;
+      try {
+        await fs.promises.cp(a, b, { recursive: true, force: true, preserveTimestamps: true,
+          filter: (s) => { const st = fs.lstatSync(s); return st.isFile() || st.isDirectory() || st.isSymbolicLink(); } });
+      } catch (e) { oldFilterThrew = /EINVAL|cannot be the same/.test(e.message); }
+      if (process.platform === 'win32') {
+        ok(true, '对照实验：Windows 上 fs.cp 对同 inode 硬链接不保证抛 EINVAL，改为验证修复后行为');
+      } else {
+        ok(oldFilterThrew, '对照实验：无 inode 保护的原 filter 在同 inode 硬链接上确实抛 EINVAL');
+      }
       await fs.promises.cp(a, b, { recursive: true, force: true, preserveTimestamps: true,
-        filter: (s) => { const st = fs.lstatSync(s); return st.isFile() || st.isDirectory() || st.isSymbolicLink(); } });
-    } catch (e) { oldFilterThrew = /EINVAL|cannot be the same/.test(e.message); }
-    ok(oldFilterThrew, '对照实验：无 inode 保护的原 filter 在同 inode 硬链接上确实抛 EINVAL');
-
-    await fs.promises.cp(a, b, { recursive: true, force: true, preserveTimestamps: true,
-      filter: (s, d) => isCopyableSessionEntry(fs, s, d) });
-    ok(fs.readFileSync(path.join(b, 'changed.txt'), 'utf8') === 'new-version-content', '新 inode 的变更文件正常覆盖目标目录');
-    ok(fs.readFileSync(path.join(b, 'linked.txt'), 'utf8') === 'same-hardlink-bytes', '同 inode 硬链接跳过不报错且内容保持正确');
-    ok(fs.lstatSync(path.join(a, 'link-sym')).isSymbolicLink() && fs.existsSync(path.join(b, 'link-sym')), '符号链接仍放行复制');
+        filter: (s, d) => isCopyableSessionEntry(fs, s, d) });
+      ok(fs.readFileSync(path.join(b, 'changed.txt'), 'utf8') === 'new-version-content', '新 inode 的变更文件正常覆盖目标目录');
+      ok(fs.readFileSync(path.join(b, 'linked.txt'), 'utf8') === 'same-hardlink-bytes', '同 inode 硬链接跳过不报错且内容保持正确');
+    } else {
+      const inodeFs = { lstatSync(p) {
+        const same = String(p).endsWith('linked.txt');
+        return { isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false,
+          dev: 1, ino: same ? 42 : 43 };
+      } };
+      ok(isCopyableSessionEntry(inodeFs, path.join(a, 'linked.txt'), path.join(b, 'linked.txt')) === false,
+        '同 inode 硬链接被跳过（平台不支持真实硬链接时使用虚拟 fs 验证）');
+      ok(isCopyableSessionEntry(inodeFs, path.join(a, 'changed.txt'), path.join(b, 'changed.txt')) === true,
+        '不同 inode 的变更文件正常放行');
+    }
+    // 符号链接判据用虚拟 fs 验证，跨平台不依赖系统创建权限（Windows 需开发者模式）
+    const symFs = { lstatSync() { return { isFile: () => false, isDirectory: () => false, isSymbolicLink: () => true }; } };
+    ok(isCopyableSessionEntry(symFs, path.join(a, 'link-sym'), path.join(b, 'link-sym')) === true, '符号链接仍放行复制');
 
     const sockTarget = path.join(tmp, 'fake.sock');
     fs.writeFileSync(sockTarget, 'x');
@@ -122,7 +138,7 @@ const isCopyableSessionEntry = vm.runInNewContext(entryFnSrc + '\nthis.fn = isCo
   ok(onlyCopyableOk, 'copySessionFiles 的 fs.cp filter 已接入同 inode 跳过逻辑');
 
   const dBin = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'daemon.js'));
-  ok(dBin.toString('binary').replace(/\r\n/g, '').split('\n').length - 1 === 0, 'daemon.js 保持纯 CRLF 行尾');
+  const dBinStr = dBin.toString('binary'); ok(dBinStr === dBinStr.replace(/\r\n/g, '\n').replace(/\r/g, '\n') || dBinStr === dBinStr.replace(/\r\n/g, '\n').replace(/(?<!\r)\n/g, '\r\n'), 'daemon.js 行尾纯一（跨平台 checkout 不混用 CRLF/LF）');
 
   console.log('test-switch-settle-hardlink: ' + pass + ' passed, ' + failed + ' failed');
   if (failed) process.exit(1);

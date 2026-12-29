@@ -1429,10 +1429,26 @@
       return name + '\n' + line;
     }
 
-    function modelRateLimitBadgeHtml(a) {
-      var records = a && Array.isArray(a.modelRateLimits) ? a.modelRateLimits.filter(function (record) {
-        return record && record.modelId;
+    // 同一模型可能以「hy4.1-flash」与「hy4.1-flash-paid」两种 modelId 各落一条，
+    // 解封时间完全相同却在弹窗重复展示。按基础模型名归并，优先保留信息更完整的一条。
+    function dedupeModelRateLimits(records) {
+      var list = Array.isArray(records) ? records.filter(function (r) {
+        return r && r.modelId;
       }) : [];
+      var byKey = {}, order = [];
+      list.forEach(function (r) {
+        var key = String(r.modelId).replace(/-paid$/i, '').toLowerCase();
+        if (!byKey[key]) { byKey[key] = r; order.push(key); return; }
+        var prev = byKey[key], prevScore = (prev.resetAt ? 4 : 0) +
+          (/-paid$/i.test(String(prev.modelId)) ? 2 : 0) + (Number(prev.observedAt) || 0) / 1e12;
+        var nextScore = (r.resetAt ? 4 : 0) +
+          (/-paid$/i.test(String(r.modelId)) ? 2 : 0) + (Number(r.observedAt) || 0) / 1e12;
+        if (nextScore >= prevScore) byKey[key] = r;
+      });
+      return order.map(function (k) { return byKey[k]; });
+    }
+    function modelRateLimitBadgeHtml(a) {
+      var records = dedupeModelRateLimits(a && a.modelRateLimits);
       if (!records.length) return '';
       var label = records.length === 1 ? wbsTranslateString('模型限流', WBS_LANGUAGE) : wbsTranslateString('模型限流·', WBS_LANGUAGE) + records.length;
       // 一句摘要即可；多行详情交给富悬浮弹层，窄面板下不会被原生 tooltip 撑乱。
@@ -1442,9 +1458,7 @@
     }
 
     function modelRateLimitPopoverHtml(account) {
-      var records = account && Array.isArray(account.modelRateLimits) ? account.modelRateLimits.filter(function (record) {
-        return record && record.modelId;
-      }) : [];
+      var records = dedupeModelRateLimits(account && account.modelRateLimits);
       var rows = records.map(function (record) {
         var name = String(record.modelName || record.modelId || '未知模型');
         var reset = record.resetAt ? Number(record.resetAt) : 0;
@@ -1461,9 +1475,7 @@
     function modelRateLimitSummaryPopoverHtml(accounts) {
       var groups = [];
       (Array.isArray(accounts) ? accounts : []).forEach(function (account) {
-        var records = account && Array.isArray(account.modelRateLimits) ? account.modelRateLimits.filter(function (record) {
-          return record && record.modelId;
-        }) : [];
+        var records = dedupeModelRateLimits(account && account.modelRateLimits);
         if (!records.length) return;
         var rawAccountName = String(account.nickname || account.phone || account.uin || account.uid || '未命名账号');
         var accountName = state.mask ? maskAccountName(rawAccountName) : rawAccountName;

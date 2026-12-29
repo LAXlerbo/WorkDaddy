@@ -28,9 +28,13 @@ const errLine = (code, message, cid, rid, at) => rec('message', {
   conversationRequestId: cid,
   error: { code, message, requestID: rid, status: 429 },
 }, at || ts(1000));
-const resetText = '429 您的使用量已超出频率限制，将在 2026-12-29 22:46:44 UTC+8 重置，您也可以切换其他模型继续使用。 (' + ts(1000) + '/' + origin + ')';
+// 解封时间用动态未来时刻（UTC+8 墙钟）：写死时刻过期后会被「resetAt <= now」跳过。
+const futureBj = new Date(Date.now() + 2 * 3600 * 1000 + 8 * 3600 * 1000);
+const p2 = (n) => String(n).padStart(2, '0');
+const bjWall = `${futureBj.getUTCFullYear()}-${p2(futureBj.getUTCMonth() + 1)}-${p2(futureBj.getUTCDate())} ${p2(futureBj.getUTCHours())}:${p2(futureBj.getUTCMinutes())}:${p2(futureBj.getUTCSeconds())}`;
+const resetText = '429 您的使用量已超出频率限制，将在 ' + bjWall + ' UTC+8 重置，您也可以切换其他模型继续使用。 (' + ts(1000) + '/' + origin + ')';
 
-ok('解析带 UTC+8 偏移的官方解封时刻', mt.parseTranscriptResetAt(resetText) === Date.parse('2026-12-29T22:46:44+08:00'));
+ok('解析带 UTC+8 偏移的官方解封时刻', mt.parseTranscriptResetAt(resetText) === Date.parse(bjWall.replace(' ', 'T') + '+08:00'));
 ok('解析负偏移与本地时区文案',
   mt.parseTranscriptResetAt('将在 2026-12-29 22:46:44 UTC-5:30 重置') === Date.parse('2026-12-29T22:46:44-05:30') &&
   mt.parseTranscriptResetAt('当前使用量已超出频率限制，可在2026-12-29 22:46:44重置后使用') === Date.parse('2026-12-29T22:46:44'));

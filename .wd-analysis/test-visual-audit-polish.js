@@ -41,8 +41,8 @@ for (const f of fs.readdirSync(path.join(root, 'panel-src/ui'))) {
 ok(!/transition:\s*all\b/.test(allCss), '全部面板 CSS 不再含 transition:all 布局属性过渡');
 
 const vcss = read('panel-src/ui/71-visual-consistency.css');
-const lines = vcss.split('\n').filter((l) => l.trim());
-ok(lines.every((l) => l.indexOf("'") === -1 && l.indexOf('\\') === -1 && l.endsWith('}')), '71-visual-consistency.css 每行一条完整规则且符合构建器安全约束');
+const lines = vcss.split(/\r?\n/).filter((l) => l.trim());
+ok(lines.every((l) => l.indexOf("'") === -1 && l.indexOf('\\') === -1 && l.trimEnd().endsWith('}')), '71-visual-consistency.css 每行一条完整规则且符合构建器安全约束');
 ok(vcss.includes('details.wbs-auto-tools:not([open]) > .wbs-auto-tools-panel{display:none}') && vcss.includes('.wbs-sess-summary-auto{gap:4px}'), '包含自动化工具收起隐藏规则与会话自动同步数字间距规则');
 ok(!vcss.includes('.wd-token-guide{background:transparent') && !vcss.includes('.wdt-steps li{padding:7px 2px'), '不再削平词元页卡片背景与边框层次');
 

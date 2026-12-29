@@ -66,8 +66,9 @@ ok(preSyncCall, '预同步入口仍保持 job.skipSizeMeasure=true，二者精�
 
 const dBin = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'daemon.js'));
 const cBin = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'copy-manifest.js'));
-ok(dBin.toString('binary').replace(/\r\n/g, '').split('\n').length - 1 === 0, 'daemon.js 保持纯 CRLF 行尾');
-ok(cBin.indexOf(Buffer.from('\r\n')) === -1, 'copy-manifest.js 保持纯 LF 行尾');
+const uniformEol = (b) => { const s = b.toString('binary'); const crlf = (s.match(/\r\n/g) || []).length; const lf = (s.match(/(?<!\r)\n/g) || []).length; const cr = (s.match(/\r(?!\n)/g) || []).length; return cr === 0 && ((crlf > 0 && lf === 0) || (lf > 0 && crlf === 0)); };
+ok(uniformEol(dBin), 'daemon.js 行尾纯一（跨平台 checkout 不混用 CRLF/LF）');
+ok(uniformEol(cBin), 'copy-manifest.js 行尾纯一（跨平台 checkout 不混用 CRLF/LF）');
 
 console.log('test-plan-sort-slim: ' + pass + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

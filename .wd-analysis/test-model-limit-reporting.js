@@ -109,8 +109,12 @@ async function run(opts) { const c = makeCtx(opts); const fn = new Function(...O
     daemon.includes("limitMessage: self.includes('async function recordModelRateLimitFromMessage(')") &&
     daemon.includes('limitPopupPoll: self.includes('));
   const msgFn = sliceFn(daemon, "async function recordModelRateLimitFromMessage(");
-  const realText = "当前使用量已超出频率限制，可在2026-12-29 22:46:44重置后使用。您可先切换至其他模型。";
-  const expectedResetAt = Date.parse("2026-12-29T22:46:44");
+  // 解封时间必须动态取未来：写死过去时刻会被「resetAt 已过期」过滤，导致时间敏感误报。
+  const futureLocal = new Date(Date.now() + 3600000);
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const futureWall = `${futureLocal.getFullYear()}-${pad2(futureLocal.getMonth() + 1)}-${pad2(futureLocal.getDate())} ${pad2(futureLocal.getHours())}:${pad2(futureLocal.getMinutes())}:${pad2(futureLocal.getSeconds())}`;
+  const realText = `当前使用量已超出频率限制，可在${futureWall}重置后使用。您可先切换至其他模型。`;
+  const expectedResetAt = Date.parse(futureWall.replace(' ', 'T'));
   const msgSaved = [];
   let lastLimitMessageSig = "";
   const c2 = {

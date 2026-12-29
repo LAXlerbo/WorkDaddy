@@ -166,11 +166,12 @@ function walkSteps(steps, fn) {
   ok(panelSrc.includes('id="wbs-auto-self-repair"') && builtInject.includes('wbs-auto-self-repair-submit') && builtInject.includes('/api/self-repair/agent'), '面板源码与重建 inject.js 均含自查修复按钮、弹窗与提交逻辑');
 
   const cssText = read('panel-src/ui/20-shell-automation.css');
-  const selfRules = cssText.split('\n').filter((l) => l.includes('.wbs-self-repair-points'));
+  const selfRules = cssText.split(/\r?\n/).filter((l) => l.includes('.wbs-self-repair-points'));
   ok(selfRules.length === 2 && selfRules.every((l) => !l.includes("'") && !l.includes('\\') && l.endsWith('}')), '新增 CSS 规则符合构建器安全约束');
 
   const newFilesBuf = [fs.readFileSync(path.join(ROOT, 'scripts/self-repair-guide.js')), fs.readFileSync(presetPath)];
-  ok(newFilesBuf.every((b) => b.includes(Buffer.from('\r\n'))), '新增 daemon 侧脚本与预设 JSON 保持 CRLF 换行');
+  const uniformEol = (b) => { const s = b.toString('binary'); const crlf = (s.match(/\r\n/g) || []).length; const lf = (s.match(/(?<!\r)\n/g) || []).length; const cr = (s.match(/\r(?!\n)/g) || []).length; return cr === 0 && ((crlf > 0 && lf === 0) || (lf > 0 && crlf === 0)); };
+  ok(newFilesBuf.every(uniformEol), '新增 daemon 侧脚本与预设 JSON 行尾纯一（跨平台 checkout 不混用 CRLF/LF）');
 
   console.log('test-self-repair-automation: ' + pass + ' passed, ' + failed + ' failed');
   if (failed) process.exit(1);

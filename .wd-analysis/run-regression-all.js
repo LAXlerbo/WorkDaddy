@@ -73,6 +73,8 @@ const SUITES = [
   ['test-memory-paths.js', 27],  // 两处体检的账号目录、档案范围及旧版兼容
   ['test-memory-governance.js', 106],
   ['test-sentry-frames.js', 12],
+  ['test-sentry-crash-hardening.js', 14],
+  ['test-model-limit-dedupe.js', 6],
   ['test-session-db-busy.js', 14],
   ['test-account-pref-sync.js', 17],
   ['test-fast-switch-nav.js', 18],

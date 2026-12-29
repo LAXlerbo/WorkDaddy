@@ -131,9 +131,9 @@ async function mountEnv(opts = {}) {
   // D. 静态构建与 CSS 纪律
   const built = fs.readFileSync(path.join(ROOT, 'scripts/inject.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'panel-src/ui/20-shell-automation.css'), 'utf8');
-  const cssLines = css.split('\n').filter((l) => l.includes('.wbs-self-repair-'));
+  const cssLines = css.split(/\r?\n/).filter((l) => l.includes('.wbs-self-repair-'));
   ok(built.includes('wbs.selfRepairIntro.seen.v1') && built.includes('wbs-self-repair-intro'), 'inject.js 已包含新引导代码与横幅');
-  ok(cssLines.length > 5 && cssLines.every((l) => l.endsWith('}') && !l.includes("'") && !l.includes('\\')), '新增横幅 CSS 全部符合构建器单行无单引号/反斜杠约束');
+  ok(cssLines.length > 5 && cssLines.every((l) => l.trimEnd().endsWith('}') && !l.includes("'") && !l.includes('\\')), '新增横幅 CSS 全部符合构建器单行无单引号/反斜杠约束');
 
   console.log('test-self-repair-onboarding: ' + pass + ' passed, ' + failed + ' failed');
   env.dom.window.close(); env2.dom.window.close(); env3.dom.window.close();

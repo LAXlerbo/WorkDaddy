@@ -235,6 +235,7 @@ const {
 const {
   captureException,
   captureMessage,
+  redactText,
   setTelemetryEnabled,
   telemetryEnabled,
   telemetryEnvironmentOverride,
@@ -883,7 +884,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 //         CIM 查询加 -Filter 服务端过滤、周期性刷新 5s→15s）与 **1.2.41 失效卷保护**（会话工作目录巡检
 //         跳过卷已不存在的 cwd，同卷根只提示一次）；1.2.42–1.2.46 的「同步个性化」（persona 共享）
 //         **明确不吸纳**（用户判定对自己没用）。
-const DAEMON_VERSION = '2.0.5';
+const DAEMON_VERSION = '2.0.6';
 // 上游源码用内部构建号（1.2.42/1.2.59 这类），安装包在打包时改写成宣传版本号（1.2.5）。
 // 本机 fork 用自己的修改版版本号（当前 1.8.x = 上游 1.2.6 基线 + 本地增强），否则更新检查会误判。
 // 1.5.0-b：省 token 专项批次 —— 账号页通用折叠卡片（自动切换 / 换号续跑 / 上下文体检三卡默认收起，
@@ -898,7 +899,7 @@ const DAEMON_VERSION = '2.0.5';
 //         删不存在的 id 不抛异常、返回 undefined（原先抛 4002 conversation not found；detail 仍抛）。
 //         ⇒ summarizePurgeRun().deleted 的口径是「云端接受的删除请求数」，不是「确实删掉的条数」；
 //         真实调用方只喂已探测为 exists 的 id（plan.current）或走 all:true 重算，故用户可达路径上计数准确。
-const DAEMON_BUILD_ID = 'release-2.0.5-20261227-win-auth-wmclose-ci-r1';
+const DAEMON_BUILD_ID = 'release-2.0.6-20261229-switch-sync-limit-r1';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
@@ -12839,9 +12840,44 @@ function readWorkbuddySettings() {
   }
 }
 
+// Windows 上新旧版本并存或安全软件介入时，recursive mkdir 可能瞬时失败；
+// 目录已存在（EEXIST 且确为目录）直接视为成功，避免把无害竞态误报成崩溃。
+function ensureSettingsDirectory(dir) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      return;
+    } catch (error) {
+      lastError = error;
+      if (error && error.code === 'EEXIST') {
+        try { if (fs.statSync(dir).isDirectory()) return; } catch (_) {}
+      }
+    }
+  }
+  throw lastError;
+}
+// 上报纯状态布尔 + 脱敏后的原始错误消息，绝不携带用户主目录或凭据。
+function settingsDirState(dir, error) {
+  const state = {
+    errorName: String(error && error.name || 'Error').slice(0, 80),
+    errorCode: String(error && error.code || 'unknown').slice(0, 80),
+    syscall: String(error && error.syscall || 'unknown').slice(0, 80),
+    errorMessage: redactText(error && error.message || '').slice(0, 300),
+  };
+  try { state.exists = fs.existsSync(dir); } catch (_) { state.exists = null; }
+  try { state.isDir = fs.statSync(dir).isDirectory(); } catch (_) { state.isDir = false; }
+  try {
+    const parent = path.dirname(dir);
+    state.parentExists = fs.existsSync(parent);
+    state.parentIsDir = fs.statSync(parent).isDirectory();
+  } catch (_) { state.parentExists = false; state.parentIsDir = false; }
+  try { fs.accessSync(dir, fs.constants.W_OK); state.writable = true; } catch (_) { state.writable = false; }
+  return state;
+}
 function writeWorkbuddySettings(settings) {
   const file = workbuddySettingsPath();
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+  ensureSettingsDirectory(path.dirname(file));
   replaceFileWithRetry(file, JSON.stringify(settings, null, 2) + '\n');
 }
 
@@ -13333,9 +13369,7 @@ function readSessionState() {
           extra: {
             platform: process.platform,
             settingsWrite: 'first-run-session-seed',
-            errorName: String(error && error.name || 'Error').slice(0, 80),
-            errorCode: String(error && error.code || 'unknown').slice(0, 80),
-            syscall: String(error && error.syscall || 'unknown').slice(0, 80),
+            ...settingsDirState(path.dirname(workbuddySettingsPath()), error),
           },
         }).catch(() => {});
       }

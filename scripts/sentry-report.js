@@ -158,6 +158,8 @@ function readVersion() {
 function redactText(value) {
   return String(value == null ? '' : value)
     .replaceAll(HOME, '<HOME>')
+    .replace(/[A-Za-z]:\\Users\\[^\\\s"']+/gi, 'C:\\Users\\<USER>')
+    .replace(/\/Users\/[^/\s"']+/g, '/Users/<USER>')
     .replace(/(authorization\s*[:=]\s*bearer\s+)[^\s"']+/ig, '$1<redacted>')
     .replace(/(["']?(?:accessToken|refreshToken|idToken|token|cookie|password|secret|apiKey|authorization)["']?\s*[:=]\s*["']?)[^"'\s,}]+/ig, '$1<redacted>')
     .replace(/(https?:\/\/[^\s"']+)[?&](?:token|access_token|refresh_token)=[^&\s"']+/ig, '$1<redacted>')
@@ -399,6 +401,7 @@ async function cli() {
 module.exports = {
   persistentInstallationId,
   parseStackFrames,
+  redactText,
   captureMessage,
   captureException,
   flushOutbox,

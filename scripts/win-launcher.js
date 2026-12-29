@@ -47,7 +47,7 @@ if (process.platform === 'win32') {
     process.exit(5);
   }
 }
-const { captureMessage, captureException } = require('./sentry-report.js');
+const { captureMessage, captureException, redactText } = require('./sentry-report.js');
 const { getProfile, profileDataDir } = require('./profiles.js');
 const { isTargetForProfile } = require('./cdp-targets.js');
 const { replaceFileWithRetry } = require('./atomic-file-write.js');
@@ -129,6 +129,19 @@ function log(...args) {
 
 // ---------- 小工具 ----------
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+// 仅从客户端路径解析版本号/文件名，不把用户目录带进 Sentry。
+function clientBinaryVersion(binary) {
+  const m = String(binary || '').match(/(?:app|WorkBuddy|CodeBuddy)[-_ ]?v?(\d+\.\d+\.\d+(?:\.\d+)?)/i);
+  return m ? m[1] : '';
+}
+// 采集 launcher.log 尾部作为客户端启动崩溃的归因线索（脱敏 + 限长）。
+function startupLogTail(maxBytes = 4000, maxLines = 24) {
+  try {
+    const buf = fs.readFileSync(path.join(DATA_DIR, 'launcher.log'));
+    const text = buf.slice(Math.max(0, buf.length - maxBytes)).toString('utf8');
+    return redactText(text.split(/\r?\n/).filter(Boolean).slice(-maxLines).join('\n')).slice(0, 2000);
+  } catch (_) { return ''; }
+}
 
 function readApiToken() {
   try {
@@ -1782,6 +1795,8 @@ async function ensureDaemonNative(nodeBin) {
 
 async function waitForWorkBuddyCdpNative(binary) {
   let restartedAfterHandoff = false;
+  let directRelaunchAttempted = false;
+  let firstFailedLaunch = null;
   let launchStartedAt = 0;
   const start = () => {
     nativeLaunchState = launchWorkBuddy(binary);
@@ -1812,12 +1827,30 @@ async function waitForWorkBuddyCdpNative(binary) {
         start();
         continue;
       }
+      // 进程已彻底退出（0xC0000409 / 9 等启动期崩溃）：没有可接管的残留实例，
+      // 直接重启一次客户端；仍失败才上报，避免瞬时崩溃误报成启动失败。
+      if (!directRelaunchAttempted && nativeLaunchState.errorCode == null &&
+          Number.isInteger(nativeLaunchState.exitCode)) {
+        directRelaunchAttempted = true;
+        if (!firstFailedLaunch) firstFailedLaunch = { ...nativeLaunchState };
+        log('WorkBuddy 启动进程异常退出且无残留进程（退出码 ' + nativeLaunchState.exitCode + '），直接重启一次');
+        await sleep(1500);
+        start();
+        continue;
+      }
       const error = new Error('WorkBuddy 启动进程异常退出' +
         (nativeLaunchState.errorCode ? '（' + nativeLaunchState.errorCode + '）' : '（退出码 ' + nativeLaunchState.exitCode + '）'));
       error.sentryStage = 'windows-native-launcher-workbuddy-exit';
       error.sentryExtra = {
         cdpPort: CDP_PORT,
         launch: { ...nativeLaunchState },
+        initialLaunch: firstFailedLaunch,
+        exitCodeHex: Number.isInteger(nativeLaunchState.exitCode)
+          ? '0x' + (nativeLaunchState.exitCode >>> 0).toString(16).toUpperCase() : null,
+        relaunchAttempted: directRelaunchAttempted,
+        clientVersion: clientBinaryVersion(binary),
+        clientBinary: String(binary || '').split(/[\\/]/).pop(),
+        startupLogTail: startupLogTail(),
         processes: nativeWorkBuddyProcessSummary(),
         discovery: nativeWorkBuddyDiscoverySummary(),
       };
