@@ -1,0 +1,17 @@
+#wbs-switch-flow-mask .wbs-flow-card{transition:transform .18s ease,opacity .16s ease}
+.wbs-panel .wbs-switch .wbs-switch-slider{background:color-mix(in srgb,var(--wb-icon-secondary,#667085) 24%,var(--wbx-surface,#fff));box-shadow:none}
+.wbs-panel .wbs-switch .wbs-switch-slider:before{background:var(--wbx-surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.22)}
+.wbs-panel .wbs-switch input:checked + .wbs-switch-slider{background:var(--wb-button-primary-bg,var(--wbx-accent-strong,#166534));box-shadow:none}
+.wbs-panel .wbs-switch input:checked + .wbs-switch-slider:before{background:var(--wb-button-primary-fg,var(--wbx-surface,#fff))}
+.wbs-panel [data-pane="models"] .wbs-sess-bbtn,.wbs-panel [data-pane="models"] select{border-color:var(--wbx-hairline,#e5e5e5)}
+.wbs-panel details.wbs-auto-tools:not([open]) > .wbs-auto-tools-panel{display:none}
+.wbs-panel .wbs-auto-tools-panel .wbs-sess-bbtn{border-color:var(--wbx-hairline,#e5e5e5);background:var(--wbx-surface)}
+.wbs-panel .wbs-space-sec-head,.wbs-panel .wbs-space-row{grid-template-columns:minmax(0,1fr) minmax(88px,auto) minmax(62px,auto)}
+.wbs-panel .wbs-space-sec-head > :nth-child(2),.wbs-panel .wbs-space-sec-head > :nth-child(3){justify-self:end;text-align:right}
+.wbs-panel .wbs-space-caret{position:static;display:inline-block;margin:0 0 0 3px;font-size:10px;opacity:.75}
+.wbs-panel .wbs-sess-summary-auto{gap:4px}
+#wbs-cloud-card .wbs-cloud-body{padding:4px 12px 8px}
+#wbs-cloud-card .wbs-cloud-btn{border-color:var(--wbx-hairline,#e5e5e5);background:var(--wbx-surface)}
+.wbs-panel .wbs-password-field input:focus,.wbs-panel .wbs-login-modal input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--wb-button-primary-bg,#166534) 12%,transparent)}
+.wbs-token-stats-modal .wbs-modal-actions .wbs-modal-btn,.wbs-usage-board-modal .wbs-modal-actions .wbs-modal-btn{min-width:72px;padding:7px 16px;border:1px solid var(--wb-border-default,#d0d5dd);border-radius:8px;background:var(--wbx-surface,#fff);color:var(--wbx-text,#1f2328);justify-content:center;display:inline-flex;align-items:center}
+.wbs-sess-tools-panel .wbs-sess-bbtn,.wbs-sess-filter-panel .wbs-sess-bbtn{min-width:0;flex:0 1 auto}

@@ -1,11 +1,10 @@
 'use strict';
-// 统一悬浮提示回归：真实构建产物，隔离 DOM，不发网络请求。
-// jsdom 是可选测试依赖：CI / 干净环境未必安装，缺失时整体跳过（与 test-gateway-health.js 同口径），
-// 不算发版失败；装了 jsdom 的环境仍照常跑全部 23 项。
+// 原生 title 悬浮提示守卫（2026-12-29）：停用全局自定义 title 劫持浮层后，纯文本提示只走系统原生 title。
+// jsdom 是可选测试依赖：缺失时整体跳过（与 test-gateway-health.js 同口径），不算发版失败。
 let JSDOM, VirtualConsole;
 try { ({ JSDOM, VirtualConsole } = require('jsdom')); }
 catch (e) {
-  console.log('\n⊘ 未安装 jsdom，本套件整体跳过（可选依赖，不算失败）。');
+  console.log('⊘ 未安装 jsdom，本套件整体跳过（可选依赖，不算失败）。');
   console.log('\n结果：0 通过 / 0 失败（已跳过）');
   process.exit(0);
 }
@@ -22,7 +21,6 @@ vc.on('jsdomError', e => errors.push(e.message.slice(0, 200)));
 const dom = new JSDOM('<html><head></head><body></body></html>', { url: 'https://panel.invalid/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc });
 const w = dom.window;
 const $ = s => w.document.querySelector(s);
-const $$ = s => Array.from(w.document.querySelectorAll(s));
 const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
 const accounts = [{ uid: 'alpha', nickname: 'Work', credits: 850, checkin: { ok: true } }];
 w.fetch = async (url, opts = {}) => {
@@ -59,77 +57,51 @@ function pointer(el, type) {
   w.eval(read('toast-runtime.js'));
   w.eval(read('workbuddy-compat.js'));
   w.eval(code);
-  await waitFor(() => $('.wbs-card.cur') && $('.wbs-title-tip'));
+  await waitFor(() => $('.wbs-card.cur') && $('.wbs-btn-close'));
 
-  const tip = $('.wbs-title-tip');
-  ok(tip && tip.hidden, '浮层初始存在且隐藏');
-  ok(tip.getAttribute('role') === 'tooltip', '浮层有 tooltip 语义');
+  ok(code.indexOf('wbs-title-tip') < 0 && code.indexOf('initTitleTips') < 0, 'inject.js 已不含全局 title 劫持模块');
+  ok(code.indexOf('data-wbs-tip-hold') < 0, 'inject.js 不含旧悬停占位标记逻辑');
+  ok($('.wbs-title-tip') === null, '面板挂载后不创建 .wbs-title-tip 自定义浮层节点');
 
-  // 选一个带 title 的控件：关闭按钮 title="关闭面板"
   const btn = $('.wbs-btn-close');
-  ok(btn && btn.getAttribute('title'), '目标控件有原生 title');
   const original = btn.getAttribute('title');
+  ok(!!original, '关闭按钮具有原生 title');
+
+  let titleMutations = 0;
+  const mo = new w.MutationObserver((records) => { titleMutations += records.length; });
+  mo.observe(btn, { attributes: true, attributeFilter: ['title'] });
 
   pointer(btn, 'pointerover');
   await tick();
-  ok(!tip.hidden, 'pointerover 后浮层显示');
-  ok(tip.textContent === original, '浮层文案等于 title', tip.textContent);
-  ok(btn.getAttribute('title') === null, '悬停期间 title 被临时移除');
-  ok(btn.getAttribute('data-wbs-tip-hold') === '1', '悬停期间控件被标记');
-  ok(btn.getAttribute('aria-describedby') === 'wbs-title-tip', '悬停期间建立 aria 关联');
+  ok(btn.getAttribute('title') === original, '悬停时原生 title 不被移除或改写（杜绝原生双浮层）');
+  ok(!btn.hasAttribute('data-wbs-tip-hold'), '悬停时不再写 data-wbs-tip-hold');
+  ok(!btn.hasAttribute('aria-describedby'), '悬停时不再写入 aria-describedby 关联自定义浮层');
+  ok($('.wbs-title-tip') === null, '悬停时不生成自定义浮层 DOM');
 
   pointer(btn, 'pointerout');
   await tick();
-  ok(tip.hidden, 'pointerout 后浮层隐藏');
-  ok(btn.getAttribute('title') === original, '离开后 title 原样还原', btn.getAttribute('title'));
-  ok(!btn.hasAttribute('data-wbs-tip-hold'), '离开后清除标记');
-  ok(!btn.hasAttribute('aria-describedby'), '离开后移除 aria 关联');
+  await new Promise(r => setTimeout(r, 10));
+  mo.disconnect();
+  ok(btn.getAttribute('title') === original, '移开后 title 保持原样');
+  ok(titleMutations === 0, '整个悬停/移开周期 title 属性变更次数为 0（不触发 MutationObserver/i18n 重扫）');
 
-  // 有专属浮层的控件（data-tip）跳过
   const seg = $('.wbs-credit-segment[data-tip]');
+  ok(seg && seg.getAttribute('title') === seg.getAttribute('data-tip') && seg.getAttribute('title').length > 0, '积分分段同时具备原生 title 且与说明内容一致');
   if (seg) {
     pointer(seg, 'pointerover');
     await tick();
-    ok(tip.hidden, 'data-tip 控件不触发通用浮层');
-    ok(seg.getAttribute('title') === null || seg.getAttribute('data-tip'), 'data-tip 控件 title 未被改动');
+    ok(seg.getAttribute('aria-describedby') !== 'wbs-status-popover' && !$('.wbs-status-popover.is-credit:not([hidden])'), '悬停积分分段不再弹自定义 status popover，由原生 title 展示');
   }
 
-  // Esc 关闭
-  pointer(btn, 'pointerover');
-  await tick();
-  ok(!tip.hidden, 'Esc 测试前浮层显示');
-  btn.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-  await tick();
-  ok(tip.hidden, 'Esc 关闭浮层');
-  ok(btn.getAttribute('title') === original, 'Esc 后 title 还原');
-
-  // 切页事件收起
-  pointer(btn, 'pointerover');
-  await tick();
-  w.document.dispatchEvent(new w.Event('workdaddy:pane-change'));
-  await tick();
-  ok(tip.hidden, '切页事件收起浮层');
-
-  // 语言切换后文案随翻译
   w.__wbsWidget.setLanguage('en');
   await waitFor(() => $('.wbs-btn-close').getAttribute('title') === 'Close panel');
   const enBtn = $('.wbs-btn-close');
   pointer(enBtn, 'pointerover');
   await tick();
-  ok(tip.textContent === 'Close panel', '英文下浮层显示译文', tip.textContent);
+  ok(enBtn.getAttribute('title') === 'Close panel' && $('.wbs-title-tip') === null, '英文切换后原生 title 正常显示译文且无自定义浮层');
   pointer(enBtn, 'pointerout');
   await tick();
-  ok(enBtn.getAttribute('title') === 'Close panel', '英文下离开还原译文 title');
-
-  // 滚动收起
-  pointer(enBtn, 'pointerover');
-  await tick();
-  ok(!tip.hidden, '滚动测试前浮层显示');
-  $('.wbs-body').dispatchEvent(new w.Event('scroll', { bubbles: true }));
-  await tick();
-  ok(tip.hidden, '滚动收起浮层');
-
-  ok(errors.length === 0, '无 DOM 错误', errors.join(';'));
+  ok(errors.length === 0, '无 DOM 运行时错误', errors.join(';'));
   console.log(`test-tooltip: ${pass} passed, ${fail} failed`);
   w.close();
   process.exit(fail ? 1 : 0);

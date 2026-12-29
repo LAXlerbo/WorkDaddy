@@ -34,7 +34,7 @@
     '没有可导出的会话': 'No sessions to export', '未选择会话': 'No session selected', '导入文件中没有会话数据': 'No session data found in the import file',
     'WorkBuddy 通知组件未就绪': 'WorkBuddy notification component is not ready',
     '通知组件未加载': 'Notification component not loaded', '通知组件已关闭': 'Notification component closed',
-    '暂不支持 iframe 内的输入或点击，请使用主页面定位器': 'Input and clicks inside iframes are unsupported; use a main-page locator', 'HTTP 响应超过 1 MiB': 'HTTP response exceeds 1 MiB', '任务不兼容': 'Incompatible task', '任务与当前 WorkDaddy 不兼容，请升级或使用适配版本': 'This task is incompatible with this WorkDaddy. Update or use a compatible version.', '排队中': 'Queued', '页面加载': 'Page load', '账号切换后': 'After account switch', '让 WorkBuddy 帮我创建': 'Create with WorkBuddy', '自动化需求': 'Automation requirements', '描述触发时机和需要执行的操作，WorkBuddy 会生成任务并添加到自动化列表。': 'Describe when to trigger and what to do. WorkBuddy will create the task in your automation list.', '例如：每次打开面板时，显示一条欢迎提示。': 'For example: show a welcome notification whenever the panel opens.', '将在新的 WorkBuddy 会话中创建': 'Creates in a new WorkBuddy conversation', '自动化需求必须是 1–6000 字的文本': 'Automation requirements must contain 1–6000 characters',
+    '暂不支持 iframe 内的输入或点击，请使用主页面定位器': 'Input and clicks inside iframes are unsupported; use a main-page locator', 'HTTP 响应超过 1 MiB': 'HTTP response exceeds 1 MiB', '任务不兼容': 'Incompatible task', '任务与当前 WorkDaddy 不兼容，请升级或使用适配版本': 'This task is incompatible with this WorkDaddy. Update or use a compatible version.', '排队中': 'Queued', '页面加载': 'Page load', '账号切换后': 'After account switch', '让 WorkBuddy 帮我创建': 'Create with WorkBuddy', '插件自查修复': 'Plugin Self-Repair', '新功能：Agent 插件自动修复': 'New: Agent Plugin Auto-Repair', '插件异常（如面板丢失、后台卡死、功能无响应）时，现在可一键交给 Agent 自动排查并做无损修复。后台也已新增自动巡检与恢复引导，任务默认排在第一位。': 'When the plugin acts up (missing panel, stuck backend, unresponsive features), hand diagnosis and safe repair to the Agent with one click. Automatic health checks and recovery guidance are also built in, and the task is pinned first.', '知道了': 'Got it', '立即体验 Agent 自查修复': 'Try Agent Self-Repair Now', '新增「Agent 插件自动修复」：遇到插件异常可交给 Agent 自查修复。打开左侧「自动化」tab 查看详情。': 'New: Agent Plugin Auto-Repair. Let the Agent diagnose and fix plugin issues. Open the Automation tab on the left to learn more.', 'Agent 自查修复': 'Agent Self-Repair', '交给 Agent 自查修复': 'Hand Off to Agent', '复制提示词': 'Copy Prompt', '已复制': 'Copied', '复制失败': 'Copy failed', '当插件出现面板打不开、悬浮球消失或功能异常且无法自行恢复时，把排障交给 WorkBuddy Agent，在新的会话里自动检查并修复。': 'When the plugin fails to open its panel, loses its floating button, or stops working and cannot recover on its own, hand diagnostics to the WorkBuddy Agent in a new conversation.', '先只读检查后台状态、CDP 连接和 daemon.log 近期报错': 'First checks daemon status, CDP connection and recent daemon.log errors read-only', '面板丢失时自动重新注入；后台卡死时只重启后台服务': 'Re-injects a missing panel, or restarts only the stuck backend service', '涉及重启客户端或修改文件前会先征求你的同意': 'Asks for your consent before restarting the client or modifying files', '不打印令牌、不删除账号与会话数据，结尾附脱敏反馈总结': 'Never prints tokens or deletes account/session data, and ends with a redacted summary ready to share', '将在新的 WorkBuddy 会话中执行；若调试连接已断开，可点「复制提示词」手动发给 Agent。': 'Runs in a new WorkBuddy conversation; if the debug connection is down, click Copy Prompt to send it manually.', '已启动 Agent 自查修复，请在新的排障会话中查看进展': 'Agent self-repair started. Check progress in the new troubleshooting conversation', '插件健康自检与 Agent 修复引导': 'Plugin health check and Agent repair guide', '每 30 分钟及打开面板时检查后台接口与面板悬浮球注入；异常时先自动无损重注入，恢复失败则提示你一键交给 Agent 自查修复（不切号、不发消息、不消耗积分）。': 'Checks the backend API and FAB injection every 30 minutes and when the panel opens; tries a safe re-injection first, and if recovery fails prompts you to hand off self-check to the Agent (no account switch, no auto-sent messages, no credit cost).', '自动化需求': 'Automation requirements', '描述触发时机和需要执行的操作，WorkBuddy 会生成任务并添加到自动化列表。': 'Describe when to trigger and what to do. WorkBuddy will create the task in your automation list.', '例如：每次打开面板时，显示一条欢迎提示。': 'For example: show a welcome notification whenever the panel opens.', '将在新的 WorkBuddy 会话中创建': 'Creates in a new WorkBuddy conversation', '自动化需求必须是 1–6000 字的文本': 'Automation requirements must contain 1–6000 characters',
     '一键创建': 'Quick create', '主账号': 'Primary', '设为主账号': 'Set as primary account', '已设为主账号，自动化任务可据此识别主账号': 'Primary account set. Automations can use it to identify your primary account.',
     '账号自动切换': 'Account auto-switch', '闲置后自动切回主账号': 'Switch back to primary when idle',
     '闲置多久算不用了': 'Idle threshold', '分钟': 'min', '未指定': 'Not set',
@@ -368,6 +368,14 @@
           "当前账号被限流时，自动切到另一个账号、保持同一个模型、把同一条任务续跑下去。注意：这与 WorkBuddy 官方内置的「切模型 + 续跑」不是一回事 —— 官方换的是模型，这里换的是账号，模型保持不变。限流提示只出现在输入框上方的横幅里（.rate-limit-info-banner / .cb-input-banner--error 等），不在消息流中，所以探测落在横幅上。快路由 renderer 侧 MutationObserver 侦测到横幅后直接 POST /api/limit-failover/trigger 触发本任务；本任务的 1 分钟定时只作兜底。续跑内容优先取变量 prompt，为空则取当前会话里最后一条用户消息原样重发。被判定限流的账号 10 分钟内不再被选为接管方，交接成功后记录自动清除；所有账号都接管不了则回退原账号并提示。",
           "当前账号被限流时，自动切到另一个账号、保持同一个模型、把同一条任务续跑下去。注意：这与 WorkBuddy 官方内置的「切模型 + 续跑」不是一回事 —— 官方换的是模型，这里换的是账号，模型保持不变。限流提示只出现在输入框上方的横幅里（.rate-limit-info-banner / .cb-input-banner--error 等），不在消息流中，所以探测落在横幅上。快路由 renderer 侧 MutationObserver 侦测到横幅后直接 POST /api/limit-failover/trigger 触发本任务；本任务的 1 分钟定时只作兜底。续跑内容优先取变量 prompt，为空则取当前会话里最后一条用户消息原样重发。被判定限流的账号 10 分钟内不再被选为接管方，交接成功后记录自动清除；所有账号都接管不了则回退原账号并提示。续跑跑完后会自动把账号切回主账号（阈值/开关见面板「账号」页），并在桌面留一份大白话日志。",
           "当前账号被限流时，自动切到另一个账号、保持同一个模型、把同一条任务续跑下去。注意：这与 WorkBuddy 官方内置的「切模型 + 续跑」不是一回事 —— 官方换的是模型，这里换的是账号，模型保持不变。限流提示只出现在输入框上方的横幅里（.rate-limit-info-banner / .cb-input-banner--error 等），不在消息流中，所以探测落在横幅上。快路由 renderer 侧 MutationObserver 侦测到横幅后直接 POST /api/limit-failover/trigger 触发本任务；本任务的 1 分钟定时只作兜底。续跑优先等会话同步完成、在原会话的副本里继续：先核对内容确实同步完整，再只发一句「继续」顺着已有上下文接着做，不会把已完成的部分重干一遍、白烧 token；副本没就绪或内容没验过则降级新建任务、重发全文（变量 prompt 优先，为空则取最后一条用户消息）。被判定限流的账号 10 分钟内不再被选为接管方；所有账号都接管不了则回退原账号并提示。续跑跑完后自动切回主账号（阈值/开关见面板「账号」页），并在桌面留一份大白话日志。"
+        ]
+      },
+      "plugin-self-repair": {
+        "name": [
+          "插件健康自检与 Agent 修复引导"
+        ],
+        "description": [
+          "每 30 分钟及打开面板时检查后台接口与面板悬浮球注入；异常时先自动无损重注入，恢复失败则提示你一键交给 Agent 自查修复（不切号、不发消息、不消耗积分）。"
         ]
       },
       "daily-account-checkin": {
@@ -1160,6 +1168,7 @@
     //    按钮是灰的、再点会被 `if (switchFlowCancelling) return` 直接吃掉 ⇒ 用户以为按钮坏了。
     //    ⇒ 3 秒仍未被收尾就解禁并改成「再点一次强制关闭」。
     var switchFlowCancelTimer = null;
+    var switchFlowHideTimer = null;
 
     function switchFlowAccountLabel(uid, name) {
       var label = String(name || '');
@@ -1171,29 +1180,65 @@
 
     function switchFlowMaskEl() { return document.getElementById('wbs-switch-flow-mask'); }
 
+    function setFlowText(el, value) {
+      var next = String(value == null ? '' : value);
+      if (el && el.textContent !== next) el.textContent = next;
+    }
+    function setFlowAttr(el, name, value) {
+      if (!el) return;
+      if (value == null) { if (el.hasAttribute(name)) el.removeAttribute(name); return; }
+      var next = String(value);
+      if (el.getAttribute(name) !== next) el.setAttribute(name, next);
+    }
+    function setFlowDisabled(el, want) {
+      if (el && el.disabled !== want) el.disabled = want;
+    }
+
     function buildSwitchFlowMask() {
       var mask = document.createElement('div');
       mask.id = 'wbs-switch-flow-mask';
       mask.className = 'wbs-modal-mask';
       mask.setAttribute('data-wbs-i18n-skip', '');
+      mask.setAttribute('role', 'dialog');
+      mask.setAttribute('aria-modal', 'true');
+      var lbl = escAttr(panelText('切号进度', 'Account switch progress'));
       mask.innerHTML =
-        '<div class="wbs-modal" style="width:420px;max-width:92vw">' +
-        '<div class="wbs-modal-title" id="wbs-switch-flow-title">' + wbsTranslateString('正在同步会话 · 请勿操作', WBS_LANGUAGE) + '</div>' +
-        '<div class="wbs-sess-copy-progress" id="wbs-switch-flow-progress" style="margin:4px 0 10px">' +
-        '<div class="wbs-sess-copy-head"><span class="wbs-sess-copy-count" id="wbs-switch-flow-count"></span></div>' +
-        '<div class="wbs-sess-copy-detail" id="wbs-switch-flow-detail">' + wbsTranslateString('请勿操作', WBS_LANGUAGE) + '</div>' +
-        '<div class="wbs-sess-copy-track" role="progressbar" aria-label="' + escAttr(wbsTranslateString('切号进度', WBS_LANGUAGE)) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="wbs-sess-copy-fill" id="wbs-switch-flow-fill"></span></div>' +
+        '<div class="wbs-modal wbs-flow-card">' +
+        '<div class="wbs-flow-head"><span class="wbs-flow-spin" aria-hidden="true"></span>' +
+        '<div class="wbs-modal-title wbs-flow-title" id="wbs-switch-flow-title">' + panelText('正在同步会话', 'Syncing conversations') + '</div></div>' +
+        '<div class="wbs-flow-steps" id="wbs-switch-flow-steps">' +
+        '<span class="wbs-flow-step is-active" data-step="0">' + panelText('同步会话', 'Sync') + '</span>' +
+        '<span class="wbs-flow-step" data-step="1">' + panelText('切换账号', 'Switch') + '</span>' +
+        '<span class="wbs-flow-step" data-step="2">' + panelText('续发任务', 'Resume') + '</span>' +
         '</div>' +
-        '<div class="wbs-modal-actions">' +
-        '<button class="wbs-modal-btn wbs-modal-ok" type="button" id="wbs-switch-flow-close">' + wbsTranslateString('关闭并中止', WBS_LANGUAGE) + '</button>' +
+        '<div class="wbs-flow-route" id="wbs-switch-flow-route"></div>' +
+        '<div class="wbs-sess-copy-progress" id="wbs-switch-flow-progress" style="all:unset;display:block">' +
+        '<div class="wbs-flow-track" id="wbs-switch-flow-track" role="progressbar" aria-label="' + lbl + '" aria-valuemin="0" aria-valuemax="100">' +
+        '<span class="wbs-flow-fill" id="wbs-switch-flow-fill"></span></div></div>' +
+        '<div class="wbs-flow-meta"><span class="wbs-flow-count" id="wbs-switch-flow-count"></span><span class="wbs-flow-pct" id="wbs-switch-flow-pct"></span></div>' +
+        '<div class="wbs-flow-detail" id="wbs-switch-flow-detail"></div>' +
+        '<div class="wbs-modal-actions wbs-flow-actions">' +
+        '<button class="wbs-modal-btn wbs-flow-btn" type="button" id="wbs-switch-flow-close">' + panelText('关闭并中止', 'Close & abort') + '</button>' +
         '</div>' +
         '</div>';
-      // 阻断操作：冒泡阶段拦掉指针/键盘 —— ⚠️ **不含 click**，否则关闭按钮自己也点不到
-      // （既有 mask 都是这个写法：截 pointerdown 就够，click 是独立事件）。
-      ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'keyup', 'keypress', 'wheel', 'touchstart', 'touchmove']
-        .forEach(function (type) {
-          mask.addEventListener(type, function (ev) { ev.stopPropagation(); });
-        });
+      // 仅阻止冒泡到背景层：滚动/touch 监听器标 passive 避免阻塞合成器滚动线程；不拦 click 保证自身按钮可用。
+      ['pointerdown', 'mousedown', 'keydown'].forEach(function (type) {
+        mask.addEventListener(type, function (ev) { ev.stopPropagation(); });
+      });
+      ['wheel', 'touchmove'].forEach(function (type) {
+        mask.addEventListener(type, function (ev) { ev.stopPropagation(); }, { passive: true });
+      });
+      mask.__flowRefs = {
+        title: mask.querySelector('#wbs-switch-flow-title'),
+        steps: Array.prototype.slice.call(mask.querySelectorAll('.wbs-flow-step')),
+        route: mask.querySelector('#wbs-switch-flow-route'),
+        track: mask.querySelector('#wbs-switch-flow-track'),
+        fill: mask.querySelector('#wbs-switch-flow-fill'),
+        count: mask.querySelector('#wbs-switch-flow-count'),
+        pct: mask.querySelector('#wbs-switch-flow-pct'),
+        detail: mask.querySelector('#wbs-switch-flow-detail'),
+        close: mask.querySelector('#wbs-switch-flow-close')
+      };
       mask.querySelector('#wbs-switch-flow-close').addEventListener('click', function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1221,81 +1266,103 @@
       var mask = switchFlowMaskEl();
       if (!active) {
         observedCopy = null;
-        // done / failed / cancelled / 从未开始 ⇒ 收掉弹窗（幂等）
-        if (mask && mask.parentNode) mask.parentNode.removeChild(mask);
         switchFlowCancelling = false;
+        // 收窗走 170ms 淡出过渡；期间若新流程启动则取消收窗并原样复用节点，避免快速连切闪烁。
+        if (mask && mask.parentNode && !mask.classList.contains('is-leaving')) {
+          mask.classList.add('is-leaving');
+          if (switchFlowHideTimer) clearTimeout(switchFlowHideTimer);
+          switchFlowHideTimer = setTimeout(function () {
+            switchFlowHideTimer = null;
+            var cur = switchFlowMaskEl();
+            if (cur && cur.parentNode) cur.parentNode.removeChild(cur);
+          }, 170);
+        }
         return;
       }
+      if (switchFlowHideTimer) { clearTimeout(switchFlowHideTimer); switchFlowHideTimer = null; }
       if (!mask) {
         mask = buildSwitchFlowMask();
-        // 优先挂 .wbs-root：这样既有的 .wbs-modal / .wbs-sess-copy-* 样式与主题变量全都继承得到
-        // （.wbs-modal-mask 自己是 position:fixed;inset:0，不依赖祖先定位，挂哪都是全屏）。
         var host = document.querySelector('.wbs-root') || document.body || document.documentElement;
         host.appendChild(mask);
+      } else if (mask.classList.contains('is-leaving')) {
+        mask.classList.remove('is-leaving');
       }
+      var refs = mask.__flowRefs;
+      var closeBtn = refs.close;
       var phase = String(flow.phase || 'syncing');
-      var titleEl = mask.querySelector('#wbs-switch-flow-title');
-      var countEl = mask.querySelector('#wbs-switch-flow-count');
-      var detailEl = mask.querySelector('#wbs-switch-flow-detail');
-      var fillEl = mask.querySelector('#wbs-switch-flow-fill');
-      var track = mask.querySelector('.wbs-sess-copy-track');
-      var closeBtn = mask.querySelector('#wbs-switch-flow-close');
       var from = switchFlowAccountLabel(flow.sourceUid, flow.sourceName);
       var to = switchFlowAccountLabel(flow.targetUid, flow.targetName);
-      var percent = 0;
-      if (phase === 'syncing') {
-        // 只等「会话正文（meta 阶段）」就先切号，所以进度条可能停在中间就跳到「切号中」——
-        // 这是**设计如此**（产物搬运让它后台继续），文案上不承诺 100%。
-        var total = copyJob ? Number(copyJob.total) || 0 : 0;
-        var processed = copyJob ? Number(copyJob.processed) || 0 : 0;
-        percent = total ? Math.round(processed / total * 100) : 0;
-        // ⭐ 2026-09-30：`judge='content'` 判据下「计划阶段」要跑 60 秒以上、期间**没有任何
-        // 进度信号**（total 一直是 0）⇒ 必须显示「在动」，否则用户看到的就是"卡住了"。
-        var waitedSec = flow.startedAt ? Math.max(0, Math.round((Date.now() - flow.startedAt) / 1000)) : 0;
-        titleEl.textContent = wbsTranslateString('正在同步会话 · 请勿操作', WBS_LANGUAGE);
-        countEl.textContent = total
-          ? (processed + ' / ' + total + ' · ' + wbsTranslateString('已等待 ' + waitedSec + ' 秒', WBS_LANGUAGE))
-          : wbsTranslateString('正在扫描会话差异 · 已等待 ' + waitedSec + ' 秒', WBS_LANGUAGE);
-        detailEl.textContent = from + ' → ' + to +
-          (copyJob && copyJob.phase === 'planning' ? wbsTranslateString(' · 正在比对内容差异（这一步较慢，请稍候）', WBS_LANGUAGE) : '') +
-          (copyJob && copyJob.currentLabel ? wbsTranslateString(' · 正在复制 ', WBS_LANGUAGE) + copyJob.currentLabel : '');
-      } else if (phase === 'switching') {
-        percent = 100;
-        titleEl.textContent = wbsTranslateString('切号中 · 请勿操作', WBS_LANGUAGE);
-        countEl.textContent = '';
-        detailEl.textContent = from + ' → ' + to;
-      } else {
-        percent = 100;
-        titleEl.textContent = wbsTranslateString('续发中 · 请勿操作', WBS_LANGUAGE);
-        countEl.textContent = '';
-        detailEl.textContent = wbsTranslateString('正在 ' + to + ' 的副本会话里继续任务', WBS_LANGUAGE);
+      setFlowText(refs.route, from + ' → ' + to);
+      setFlowAttr(refs.route, 'title', from + ' → ' + to);
+
+      var stepIdx = phase === 'syncing' ? 0 : (phase === 'switching' ? 1 : 2);
+      if (mask.__flowStepIdx !== stepIdx) {
+        mask.__flowStepIdx = stepIdx;
+        for (var s = 0; s < refs.steps.length; s++) {
+          var cls = 'wbs-flow-step' + (s < stepIdx ? ' is-done' : (s === stepIdx ? ' is-active' : ''));
+          if (refs.steps[s].className !== cls) refs.steps[s].className = cls;
+        }
       }
+
+      var total = copyJob ? Number(copyJob.total) || 0 : 0;
+      var processed = copyJob ? Number(copyJob.processed) || 0 : 0;
       var measurable = phase === 'syncing' && total > 0;
-      var note = measurable ? copyProgressNote(copyJob, Date.now()) : '';
-      if (note) countEl.textContent += ' · ' + note;
-      if (phase === 'syncing' && !copyJob) countEl.textContent = panelText('正在获取同步进度…', 'Waiting for progress…');
-      track.hidden = !measurable;
-      if (measurable) track.setAttribute('aria-valuenow', String(Math.min(100, percent)));
-      else track.removeAttribute('aria-valuenow');
-      track.setAttribute('aria-valuetext', titleEl.textContent + ' ' + countEl.textContent);
-      fillEl.style.width = Math.min(100, percent) + '%';
-      // ⚠️ 按钮文案必须**如实**（最容易被做错的一处）：
-      //   · switching —— Page.reload 已发出、**不可撤销**，点关闭也停不住切号本身（停的只是其后的续发）；
-      //     写成「已中止」是假的，用户会以为号没切过去。所以置灰 + 说明。
-      //   · resuming  —— 续发那句若已发出，任务就在模型侧跑，插件停不掉（要停得用官方停止按钮）。
-      if (switchFlowCancelling) {
-        closeBtn.disabled = true;
-        closeBtn.textContent = wbsTranslateString(phase === 'syncing' ? '正在中止同步…' : '正在停止后续步骤…', WBS_LANGUAGE);
-      } else if (phase === 'switching') {
-        closeBtn.disabled = true;
-        closeBtn.textContent = wbsTranslateString('切号已开始，无法中止', WBS_LANGUAGE);
-      } else if (phase === 'resuming') {
-        closeBtn.disabled = false;
-        closeBtn.textContent = wbsTranslateString('不再等待响应', WBS_LANGUAGE);
-      } else {
-        closeBtn.disabled = false;
-        closeBtn.textContent = wbsTranslateString('关闭并中止', WBS_LANGUAGE);
+      var percent = measurable ? Math.min(100, Math.max(0, Math.round(processed / total * 100))) : (phase === 'syncing' ? 0 : 100);
+      var wantIndet = phase === 'syncing' && !measurable;
+
+      // 进度条固定高度常驻：不定态用纯 CSS transform 动画，切到确定态只改 scaleX（合成器属性，不触发重排）。
+      if (refs.track.classList.contains('is-indeterminate') !== wantIndet) {
+        refs.track.classList.toggle('is-indeterminate', wantIndet);
       }
+      if (mask.__flowPct !== percent) {
+        mask.__flowPct = percent;
+        refs.fill.style.transform = 'scaleX(' + (percent / 100).toFixed(3) + ')';
+        setFlowAttr(refs.track, 'aria-valuenow', String(percent));
+      }
+      setFlowAttr(refs.track, 'aria-valuetext', wantIndet ? panelText('正在准备同步', 'Preparing sync') : (percent + '%'));
+
+      var detailText = '';
+      if (phase === 'syncing') {
+        setFlowText(refs.title, panelText('正在同步会话', 'Syncing conversations'));
+        setFlowText(refs.count, measurable
+          ? panelText('已同步 ' + processed + ' / ' + total + ' 个会话', 'Synced ' + processed + ' of ' + total)
+          : (copyJob ? panelText('正在准备会话同步…', 'Preparing sync…') : panelText('正在获取同步进度…', 'Loading progress…')));
+        setFlowText(refs.pct, measurable ? (percent + '%') : '');
+        var note = measurable ? copyProgressNote(copyJob, Date.now()) : '';
+        if (note) detailText = note;
+        else if (copyJob && copyJob.currentLabel) detailText = panelText('当前：', 'Current: ') + copyJob.currentLabel;
+        else if (copyJob && copyJob.phase === 'planning') detailText = panelText('正在比对会话差异', 'Comparing session changes');
+        else detailText = panelText('同步期间请勿操作客户端', 'Please avoid using the app while switching');
+      } else if (phase === 'switching') {
+        setFlowText(refs.title, panelText('正在切换账号', 'Switching account'));
+        setFlowText(refs.count, panelText('正在应用新账号并恢复会话', 'Applying account and restoring session'));
+        setFlowText(refs.pct, '');
+        detailText = panelText('即将完成，请勿重复点击切换', 'Almost done. Please do not click switch again');
+      } else {
+        setFlowText(refs.title, panelText('续发任务中', 'Resuming task'));
+        setFlowText(refs.count, panelText('正在 ' + to + ' 的副本会话里继续任务', 'Continuing task in ' + to));
+        setFlowText(refs.pct, '');
+        detailText = panelText('完成后弹窗会自动关闭', 'This dialog closes automatically');
+      }
+      setFlowText(refs.detail, detailText);
+      setFlowAttr(refs.detail, 'title', detailText);
+
+      var closeLabel = '';
+      var closeEnabled = false;
+      if (switchFlowCancelling) {
+        closeLabel = panelText(phase === 'syncing' ? '正在中止同步…' : '正在停止后续步骤…', phase === 'syncing' ? 'Aborting sync…' : 'Stopping follow-up…');
+      } else if (phase === 'switching') {
+        closeLabel = wbsTranslateString('切号已开始，无法中止', WBS_LANGUAGE);
+      } else if (phase === 'resuming') {
+        closeEnabled = true;
+        closeLabel = wbsTranslateString('不再等待响应', WBS_LANGUAGE);
+      } else {
+        closeEnabled = true;
+        closeLabel = panelText('关闭并中止', 'Close & abort');
+      }
+      if (closeEnabled) closeBtn.disabled = false;
+      else closeBtn.disabled = true;
+      setFlowText(refs.close, closeLabel);
     }
 
     function cancelSwitchFlow() {
@@ -1331,33 +1398,30 @@
 
     function pollSwitchFlow() {
       switchFlowTimer = null;
-      api('/api/switch-flow').then(function (result) {
+      // /api/switch-flow 与进度明细并发请求，省掉原先后串行两次往返的等待时间；明细失败降级不影响主阶段显示。
+      Promise.all([
+        api('/api/switch-flow'),
+        api('/api/sessions/auto-copy/active').then(function (d) { return d && d.job ? d : { job: null }; }).catch(function () { return null; })
+      ]).then(function (pair) {
+        var result = pair[0];
         var flow = result && result.flow;
         if (!flow || !flow.active) {
           renderSwitchFlow(null, null);
-          scheduleSwitchFlowPoll(4000);   // 空闲低频：该接口只读一个内存对象，开销极小
+          scheduleSwitchFlowPoll(5000);
           return;
         }
-        if (String(flow.phase) === 'syncing') {
-          // 同步阶段另取进度明细（正在复制哪一条会话）—— 不重复造字段
-          api('/api/sessions/auto-copy/active').then(function (second) {
-            renderSwitchFlow(flow, second && second.job);
-            scheduleSwitchFlowPoll(700);
-          }).catch(function () {
-            renderSwitchFlow(flow, null);
-            scheduleSwitchFlowPoll(1200);
-          });
-          return;
-        }
-        renderSwitchFlow(flow, null);
-        scheduleSwitchFlowPoll(900);
+        var phase = String(flow.phase);
+        var job = (phase === 'syncing' && pair[1]) ? pair[1].job : null;
+        renderSwitchFlow(flow, job);
+        scheduleSwitchFlowPoll(phase === 'syncing' ? 650 : 850);
       }).catch(function () {
         var mask = switchFlowMaskEl();
-        if (mask) {
-          mask.querySelector('#wbs-switch-flow-count').textContent = panelText('暂时无法获取进度，5 秒后重试', 'Progress unavailable. Retrying in 5 s.');
-          mask.querySelector('.wbs-sess-copy-track').hidden = true;
+        var refs = mask && mask.__flowRefs;
+        if (refs) {
+          setFlowText(refs.count, panelText('暂时无法获取进度，稍后自动重试', 'Progress unavailable, retrying shortly'));
+          refs.track.classList.add('is-indeterminate');
         }
-        scheduleSwitchFlowPoll(5000);     // daemon 不可达时别空转
+        scheduleSwitchFlowPoll(4500);
       });
     }
 
@@ -1366,6 +1430,7 @@
     registerDisposer(function () {
       if (switchFlowTimer) clearTimeout(switchFlowTimer);
       if (switchFlowCancelTimer) clearTimeout(switchFlowCancelTimer);
+      if (switchFlowHideTimer) clearTimeout(switchFlowHideTimer);
     });
     pollSwitchFlow();
 
@@ -1852,5 +1917,4 @@
       if (sessionsTab) sessionsTab.classList.add('active');
       if (sessionsPane) sessionsPane.classList.add('active');
     }
-    // 统一悬浮提示：把原生 title 接到面板内主题浮层，离开还原。
-    try { initTitleTips(root, registerDisposer, wbsTranslateString); } catch (_) {}
+    // 悬浮提示统一走浏览器原生 title：不劫持/移除 title，避免自定义与系统双浮层及重排开销。

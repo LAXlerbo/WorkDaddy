@@ -153,3 +153,14 @@ html.cb-dark .wbs-gw-usage,html[data-theme="dark"] .wbs-gw-usage,html.cb-dark .w
 .wbs-gw-models-hint b{color:var(--wb-color-text-secondary,#555);font-weight:600}
 .wbs-gw-models-diff.warn{color:#b45309;font-weight:600}
 .wbs-gw-pool-note{margin:2px 0 4px;font-size:11px;line-height:1.5;color:#b45309;font-weight:600;overflow-wrap:anywhere}
+.wbs-self-repair-points{margin:0 0 4px;padding:10px 12px;border-radius:var(--wbx-r-control,8px);background:var(--wbx-surface-subtle,#f5f7f7);display:flex;flex-direction:column;gap:6px;color:var(--wb-color-text-secondary,#555);font-size:12px;line-height:1.5}
+.wbs-self-repair-points div::before{content:"✓";margin-right:6px;color:var(--wbx-accent-strong,#166534);font-weight:700}
+.wbs-self-repair-intro{flex:none;margin:0 0 8px;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--wbx-accent-strong,#166534) 38%,transparent);background:color-mix(in srgb,var(--wbx-accent-strong,#166534) 8%,var(--wbx-surface,#fff));box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.wbs-self-repair-intro-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}
+.wbs-self-repair-intro-head b{flex:1;min-width:0;font-size:13px;font-weight:650;color:var(--wbx-text,#1f2328)}
+.wbs-self-repair-new-badge{padding:1px 6px;border-radius:5px;background:var(--wb-button-primary-bg,var(--wbx-accent-strong,#166534));color:var(--wb-button-primary-fg,#fff);font-size:10px;font-weight:700;line-height:1.4;letter-spacing:.4px}
+.wbs-self-repair-intro-x{width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:16px;line-height:1;cursor:pointer;padding:0}
+.wbs-self-repair-intro-x:hover{background:color-mix(in srgb,var(--wb-icon-secondary,#666) 12%,transparent)}
+.wbs-self-repair-intro-body{margin:0 0 9px;font-size:12px;line-height:1.55;color:var(--wb-color-text-secondary,#555)}
+.wbs-self-repair-intro-actions{display:flex;justify-content:flex-end;gap:8px}
+.wbs-self-repair-intro-actions .wbs-modal-btn{padding:6px 12px}

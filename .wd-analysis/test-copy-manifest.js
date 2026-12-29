@@ -92,7 +92,7 @@ function makeFixture() {
   ok(/sessionBucketPaths[\s\S]{0,1200}?changes-detail[\s\S]{0,300}?file-tree-manifests/.test(DAEMON_SRC),
     'A8 现场测量口径补齐到与扫描器 KEYED_TOPS 一致（否则同一条会话两个数）');
   ok(DAEMON_SRC.indexOf('uid: options.uid,') >= 0
-    && DAEMON_SRC.indexOf('sortAutoCopyPlanBySize(await buildAutoCopyPlan(sourceUid, targetUid), wbHome, { uid: sourceUid })') >= 0,
+    && DAEMON_SRC.indexOf('sortAutoCopyPlanBySize(await buildAutoCopyPlan(sourceUid, targetUid), wbHome, { uid: sourceUid, skipMeasure: job.skipSizeMeasure === true })') >= 0,
     'A9 排序按源账号 uid 取清单条目（跨账号副本不能互相顶）');
   ok(/档位 \$\{sized\.tiers\[0\]/.test(DAEMON_SRC)
     && /清单命中 \$\{sized\.stats\.fromList\}\/\$\{sized\.stats\.total\}/.test(DAEMON_SRC),

@@ -1,768 +1,782 @@
 # 代码索引（自动生成，勿手改）
 
-> 由 `.wd-analysis/gen-code-index.js` 生成 · 2026-12-28 21:19:37
+> 由 `.wd-analysis/gen-code-index.js` 生成 · 2026-12-29 11:24:16
 > 用途：定位大文件里的函数，**替代「grep 整个文件」**（索引按需读，不常驻上下文）。
 > 查法：`node .wd-analysis/gen-code-index.js --grep <关键词>`
 
-## scripts/daemon.js  （22379 行 / 753 个函数）
+## scripts/daemon.js  （22763 行 / 767 个函数）
 
 | 行 | 函数 | 类型 | 摘要 |
 |---|---|---|---|
 | 67 | `resolveDaemonPrivilege` | fn |  |
-| 322 | `readAutomationsTolerant` | fn |  |
-| 397 | `dshOpsFindNodeExe` | fn | 探测 WorkBuddy 自带的 node（mcp.json 里 dsh-ops 条目需要绝对路径）。 |
-| 410 | `dshOpsInspectDir` | fn | 读某目录下的部署状态（不抛异常）。 |
-| 430 | `dshOpsReadMcp` | fn | 读 mcp.json（严格：存在但损坏时抛错，绝不覆盖用户配置）。 |
-| 440 | `dshOpsStatus` | fn | 综合状态：安装 / 注册 / 启用。 |
-| 469 | `dshOpsHttpGet` | fn | 下载（跟随重定向，120s 超时，200MB 上限）。 |
-| 497 | `dshOpsUntar` | fn | 最小 tar 解析（npm tarball 为 ustar；只取普通文件，其余跳过）。 |
-| 518 | `dshOpsVerifyIntegrity` | fn | sha512 完整性校验（integrity 形如 sha512-<base64>）。 |
-| 526 | `dshOpsRegister` | fn | 把 dir 写成 mcp.json 的 dsh-ops 一条（幂等，保留既有 disabled 状态；顺手清 0.3.0 残留的 fastctx）。 |
-| 540 | `dshOpsInstall` | fn | 安装：复用已有部署优先；否则从 npm 下载并校验后落盘。 |
-| 597 | `dshOpsToggle` | fn | 启用 / 停用（只改 mcp.json 两条的 disabled）。 |
-| 608 | `dshOpsUninstall` | fn | 从 mcp.json 注销；purge=true 时另删 WorkDaddy 自己装的目录（有 manifest 才删）。 |
-| 1016 | `persistScheduleLedger` | fn |  |
-| 1026 | `noteScheduleSlot` | fn | 槽位命中时登记「这一刻本该发生一次发送」（由 createScheduleTicker 的 onSlot 回调触发） |
-| 1046 | `recordScheduleSlotOutcome` | fn | 运行结束后回填结果。只有登记过的槽位才回填（手动/事件/interval 运行不带 slot） |
-| 1066 | `scheduleVerifyNotify` | fn |  |
-| 1076 | `runScheduleVerify` | fn | 一拍：找出「该发而没发成」的槽位 → 写桌面人话报告 + 弹一次汇总提示 + 标记已上报 |
-| 1083 | `nameOf` | const |  |
-| 1133 | `waitForManualCdpReady` | fn |  |
-| 1143 | `loadApiToken` | fn | 用 wx + 重读避免两个 watchdog 进程启动竞态时各自生成一枚 token。 |
-| 1144 | `valid` | const |  |
-| 1170 | `diagnosticsEnabled` | fn |  |
-| 1178 | `redactDiagnosticText` | fn |  |
-| 1191 | `shouldPersistBreadcrumb` | fn |  |
-| 1197 | `validCdpPort` | fn |  |
-| 1201 | `readCdpPortFile` | fn |  |
-| 1211 | `writeCdpPortFile` | fn |  |
-| 1226 | `readUiPortFile` | fn |  |
-| 1230 | `writeUiPortFile` | fn |  |
-| 1245 | `cdpPortCandidates` | fn |  |
-| 1247 | `add` | const |  |
-| 1255 | `isLocalPortAvailable` | fn |  |
-| 1259 | `finish` | const |  |
-| 1274 | `findAvailableCdpPort` | fn |  |
-| 1281 | `selectCdpPort` | fn |  |
-| 1339 | `updateBusy` | fn |  |
-| 1343 | `updateSnapshot` | fn |  |
-| 1351 | `sameUpdate` | fn |  |
-| 1355 | `reportUpdateError` | fn |  |
-| 1361 | `recoverUpdateAttempt` | fn |  |
-| 1385 | `updateSourceOrder` | fn | 源尝试顺序：粘性源优先，其余按 UPDATE_SOURCES 定义顺序补齐 |
-| 1390 | `updateDebug` | fn |  |
-| 1391 | `scrub` | const |  |
-| 1421 | `writeUpdateAttempt` | fn |  |
-| 1432 | `macWorkDaddyAppPath` | fn |  |
-| 1455 | `resolveApplyUpdateVbs` | fn |  |
-| 1474 | `semverCompare` | fn | 简单 semver 比较：a > b → 1，a < b → -1，相等 → 0（忽略预发布后缀） |
-| 1487 | `hardTimeout` | fn | 这里用独立定时器到点强制 destroy + reject，保证「检查更新」不会长时间挂着。返回取消函数。 |
-| 1499 | `httpsGet` | fn | 带超时的 HTTPS GET（返回 statusCode + body + headers） |
-| 1528 | `githubAuthHeaders` | fn |  |
-| 1538 | `latestTagViaHtml` | fn | 这条路径不消耗 GitHub API 配额，是 API 被限流时的兜底检测手段（拿不到资产名与 SHA-256）。 |
-| 1562 | `deterministicAssetURL` | fn | 用于 API 被限流、只剩「网页检测」时的下载兜底；URL 可用不代表有 SHA-256。 |
-| 1569 | `selectUpdateAsset` | fn |  |
-| 1577 | `validUpdateIdentity` | fn |  |
-| 1585 | `updateTargetPath` | fn |  |
-| 1591 | `shaFromReleasePage` | fn | 网页兜底专用：从 Release 页面正文取当前 profile 安装包的 SHA-256（不消耗 API 配额）。 |
-| 1603 | `parseSha256` | fn | 多渠道发布只接受与安装包名称绑定的摘要，展示文案长度不影响校验。 |
-| 1613 | `parseSha256Map` | fn | Gitee 镜像没有 asset.digest 字段，多资产发布必须在 notes 里逐文件给哈希。 |
-| 1623 | `normalizeAssetSha256` | fn |  |
-| 1628 | `expectedUpdateSha256` | fn |  |
-| 1633 | `checkUpdate` | fn | 仅检查阶段允许刷新元数据，安装就绪状态只对原目标有效。 |
-| 1646 | `checkUpdateOnce` | fn |  |
-| 1724 | `applyCache` | const | 二次兜底：读上次成功缓存。只认同一仓库的缓存，避免换源后读到旧数据。 |
-| 1791 | `versionCheckPayload` | fn | 「关于」页需要的版本汇总字段 |
-| 1814 | `updateDownloadCandidates` | fn |  |
-| 1820 | `updateDownloadChannel` | fn |  |
-| 1832 | `invalidUpdateResponse` | fn |  |
-| 1838 | `probeUpdateRoute` | fn | 每条线路共用一个截止时间，重定向不会延长测速。 |
-| 1842 | `cancel` | const |  |
-| 1855 | `visit` | fn |  |
-| 1889 | `rankUpdateRoutes` | fn |  |
-| 1910 | `preferFasterRoute` | fn |  |
-| 1916 | `downloadUpdate` | fn |  |
-| 1933 | `streamUpdateAsset` | fn | 单通道流式下载：跟随 302 但不覆写 updateState.dmgUrl（否则失败后无法回退其它候选） |
-| 1939 | `fail` | const |  |
-| 1950 | `armStall` | const |  |
-| 2010 | `downloadUpdateInternal` | fn |  |
-| 2066 | `tryCandidate` | const |  |
-| 2137 | `sha256File` | fn | 计算文件 SHA-256 |
-| 2141 | `inspectPackagedApp` | fn |  |
-| 2158 | `packagedAppVersionError` | fn |  |
-| 2172 | `validateUpdateArtifact` | fn | 和旧版残留文件都可能留下普通文件。hdiutil imageinfo 是 macOS UDIF 的确定性预检。 |
-| 2224 | `apiHostForAccount` | fn |  |
-| 2240 | `normTs` | fn | 时间戳归一化：秒/毫秒/字符串 → 毫秒；无效返回 null |
-| 2248 | `httpJson` | fn | 带超时的 JSON 请求（返回解析后的 JSON；解析失败回退 {code,message}） |
-| 2288 | `buildSeamlessAuthFile` | fn | （{account, auth, accounts, allAccounts}，与 lib.js switchTo 写回的格式一致） |
-| 2355 | `scheduleOAuthStateCleanup` | fn |  |
-| 2361 | `saveSeamlessAccount` | fn | 把无感登录采集到的账号写入 accounts/<uid>.info 备份（不触碰当前登录文件） |
-| 2382 | `oauthPollOnce` | fn | 轮询一次授权结果：未完成返回 {done:false}；完成则入库并返回账号信息 |
-| 2411 | `accData` | const |  |
-| 2423 | `extractAppFromDmg` | fn | 从 dmg 中解出 WorkDaddy.app 到 UPDATE_DIR（挂载→拷贝→卸载），返回 app 目录 |
-| 2472 | `applyUpdate` | fn | 由 Inno Setup 确认 WorkBuddy 已退出、替换文件并启动新版。 |
-| 2483 | `applyUpdateOnce` | fn |  |
-| 2509 | `markAttemptFailure` | const |  |
-| 2518 | `markSpawnFailure` | const |  |
-| 2632 | `rotateLogsIfNeeded` | fn | logWriteCount 声明在文件前部（模块初始化阶段也要能写日志，见那里的注释） |
-| 2647 | `log` | fn |  |
-| 2658 | `isLockPermissionError` | fn |  |
-| 2662 | `reportDaemonLockFallback` | fn |  |
-| 2672 | `isCurrentWindowsDaemonProcess` | fn |  |
-| 2707 | `acquireDaemonLock` | fn | Windows 数据目录锁不可写时，使用同一台机器用户临时目录中的哈希锁继续保证单实例。 |
-| 2764 | `releaseDaemonLock` | fn |  |
-| 2783 | `selectWorkBuddyAuthMode` | fn |  |
-| 2801 | `alignOfficialAuthStore` | fn |  |
-| 2837 | `scheduleBackup` | fn |  |
-| 2870 | `authWatchDirs` | fn | 兜底：登录文件本身变化（每次打开/刷新 WorkBuddy 都会重写该文件）。 |
-| 2872 | `add` | const |  |
-| 2882 | `handleAuthFsEvent` | fn |  |
-| 2906 | `refreshOfficialAuthWatch` | fn |  |
-| 2968 | `settlePendingReloadInjection` | fn |  |
-| 2980 | `armPendingReloadInjection` | fn |  |
-| 3002 | `runPendingReloadInjection` | fn |  |
-| 3029 | `findCdpEndpoint` | fn |  |
-| 3038 | `ports` | const | 不会退化成「只看标题」的猜测，也就不会误连兄弟端。 |
-| 3073 | `targetsBelongToProfile` | fn |  |
-| 3093 | `isWorkBuddyCdpTarget` | fn |  |
-| 3099 | `getPageTarget` | fn |  |
-| 3105 | `cleanupForeignInjectedTargets` | fn |  |
-| 3113 | `cleanupForeignInjectedTarget` | fn |  |
-| 3122 | `finish` | const |  |
-| 3167 | `cdpFocusDiagnostics` | fn |  |
-| 3181 | `cdpMouseClick` | fn |  |
-| 3205 | `cdpSend` | fn |  |
-| 3219 | `settle` | const |  |
-| 3246 | `cdpActivatePage` | fn | 激活页面（强制 lifecycle active + 置前），供 cdpSend 自动恢复与 devtools-proxy 保活复用 |
-| 3247 | `raw` | const |  |
-| 3259 | `connectCdp` | fn |  |
-| 3347 | `waitForPageReadyThenDispatch` | fn |  |
-| 3349 | `retry` | const |  |
-| 3362 | `dispatchAutomationEvent` | fn |  |
-| 3398 | `onCdpEvent` | fn |  |
-| 3406 | `url` | const |  |
-| 3496 | `resetClientDebugState` | fn |  |
-| 3506 | `updateClientDebugState` | fn | clientRunning: true=进程在跑 / false=没跑 / null=未知（探测失败时不计数，避免误报） |
-| 3531 | `readRecentSessionModelId` | fn | 从当前会话最新 jsonl 尾部读最后一次成功调用的模型 id（用于消息流限流兜底，绝不编造 unknown-model）。 |
-| 3570 | `readLimitMessage` | fn |  |
-| 3575 | `recordModelRateLimitFromMessage` | fn |  |
-| 3577 | `hits` | const |  |
-| 3611 | `recordModelRateLimitFromBanner` | fn |  |
-| 3619 | `hits` | const |  |
-| 3647 | `scanWorkBuddyTranscriptLimits` | fn |  |
-| 3673 | `safeClientRunning` | fn |  |
-| 3702 | `lightClientRunning` | fn | 本函数只回答「在不在跑」。 |
-| 3746 | `clientRunningRefreshDelay` | fn | 不提供 process，顶层读取会直接抛 ReferenceError。 |
-| 3754 | `refreshClientRunning` | fn |  |
-| 3776 | `startClientRunningMonitor` | fn | --probe-client-running 也会加载本文件，提前刷新会递归拉起探测子进程。 |
-| 3787 | `clientRecoveryBlocked` | fn |  |
-| 3795 | `quitForClientRecovery` | fn | 只用于 macOS 状态页恢复。取消退出、超时、进程状态未知均停止，不进入强杀路径。 |
-| 3802 | `clientStandby` | fn |  |
-| 3806 | `cdpLoop` | fn |  |
-| 3863 | `ideSend` | fn |  |
-| 3882 | `ideInjectPage` | fn |  |
-| 3929 | `ideConnectPage` | fn |  |
-| 3987 | `ideSyncScan` | fn |  |
-| 4020 | `reloadIdeWorkbenchWindows` | fn | 会触发 clearHistoryIndexCache。reload 后 loadEventFired 处理器会自动补注入。 |
-| 4039 | `plannedRelaunchDevMode` | fn | 计算「即将以调试端口拉起」的客户端登录模式：5.14.1+ 版本化主程序必为 dev（true），其余为 false/null。 |
-| 4053 | `restartWorkBuddyForAccountSwitch` | fn |  |
-| 4127 | `reloadWorkBuddyPage` | fn |  |
-| 4129 | `withTimeout` | const |  |
-| 4171 | `autoFocusSessionByTitle` | fn | 并自动展开折叠的分组；最长约 26s，找不到则静默放弃。 |
-| 4294 | `queryWindowsWorkBuddyProcesses` | fn |  |
-| 4308 | `resolveWorkBuddyBinary` | fn |  |
-| 4311 | `tryFile` | const |  |
-| 4323 | `psCmd` | const |  |
-| 4352 | `addCandidate` | const |  |
-| 4359 | `psQuote` | const |  |
-| 4437 | `runCommand` | fn |  |
-| 4444 | `finish` | const |  |
-| 4468 | `restoreWorkBuddyWindow` | fn | Windows 的 WorkBuddy 可能记住“最小化到托盘”状态；重启后显式恢复主窗口，避免只看到托盘图标。 |
-| 4523 | `restoreWorkBuddyWindowWhenReady` | fn |  |
-| 4532 | `verifiedWindowsWorkBuddyProcesses` | fn |  |
-| 4548 | `revalidateWindowsWorkBuddyProcess` | fn |  |
-| 4565 | `linuxWorkBuddyPids` | fn |  |
-| 4589 | `workBuddyRunning` | fn |  |
-| 4606 | `waitForWorkBuddyExit` | fn |  |
-| 4621 | `waitForWorkBuddyExitTolerant` | fn |  |
-| 4634 | `gracefulWindowCandidates` | fn | 只排除由原生参数明确标识的无窗口辅助进程；识别不出主进程时维持原流程。 |
-| 4646 | `quitWorkBuddy` | fn |  |
-| 4692 | `detail` | const |  |
-| 4724 | `findWorkDaddyApp` | fn | 探测 WorkDaddy.app 位置（macOS 专用：退出登录后打开它，由其 launcher 以 CDP 模式重启 WorkBuddy 并注入组件） |
-| 4750 | `resolveLauncherHome` | fn |  |
-| 4760 | `resolveLinuxLaunchTarget` | fn |  |
-| 4775 | `relaunchWorkBuddy` | fn | 重新启动 WorkBuddy：macOS 优先走 WorkDaddy.app launcher；Windows 直接带 CDP 参数重启 exe |
-| 4853 | `clickByText` | fn |  |
-| 4899 | `findByText` | fn |  |
-| 4928 | `CLAIM_TEXTS` | const | ================= 自动领取积分（轮询点击"立即领取"） ================= |
-| 4934 | `claimDebugFile` | fn | 临时调试日志：把领取查找过程写到 /tmp，方便排查"明明有按钮却识别不到" |
-| 4937 | `claimLog` | fn |  |
-| 4945 | `sleep` | fn |  |
-| 4950 | `waitPageLoaded` | fn | 等待页面加载完成（reload 后调用），超时返回 false |
-| 4997 | `automationStateFile` | const |  |
-| 4998 | `readAutomationState` | fn |  |
-| 5001 | `writeAutomationState` | fn |  |
-| 5007 | `automationAccountStatus` | fn |  |
-| 5041 | `automationDeepLocatorExpression` | fn |  |
-| 5056 | `first` | fn |  |
-| 5061 | `choose` | fn |  |
-| 5062 | `firstByAttribute` | fn |  |
-| 5072 | `automationDomAction` | fn |  |
-| 5073 | `assertActive` | const |  |
-| 5086 | `read` | const |  |
-| 5142 | `automationHttpRequest` | fn |  |
-| 5165 | `automationPublicRun` | fn |  |
-| 5173 | `automationPanelSetInputActive` | fn | 运行结束若运行前面板本是展开的，再走「点机器人按钮」同一条 setOpen(true) 恢复。全程可逆。 |
-| 5188 | `automationPanelSetOpen` | fn |  |
-| 5196 | `automationPanelIsOpen` | fn | 读当前面板是否展开（.wbs-panel 是否带 .show，且视觉可见） |
-| 5205 | `automationClearStaleHideTag` | fn | daemon 重启/运行中断可能残留，页面会一直面板不可见）。无 tag 时是 no-op，不影响面板开合状态。 |
-| 5218 | `automationMarkerProbeExpression` | fn | 返回值 { lastText, lastDone, rowCount } |
-| 5233 | `automationNotifyToast` | fn |  |
-| 5263 | `forceReleaseAccountSwitchGate` | fn | 强制释放陈旧闸门；返回是否真的释放了。 |
-| 5271 | `clearStaleAccountSwitchGate` | fn | 占用超硬上限即视为上一轮异常退出（只在新调用者进来时惰性判定，不起定时器）。 |
-| 5286 | `isAutoCopyJobSettled` | fn | 本地作业模型：status ∈ queued\|running\|done\|partial\|conflict\|error\|paused，没有完成 Promise。 |
-| 5287 | `assertAutoCopySucceeded` | fn |  |
-| 5293 | `recordAccountSyncResult` | fn |  |
-| 5305 | `switchGateLog` | fn |  |
-| 5312 | `assertAccountSwitchIdle` | fn |  |
-| 5340 | `automationSwitchProgress` | fn |  |
-| 5348 | `waitAutomationSyncBounded` | fn | 等入向同步「落定且成功」。被停止时立刻抛出（让上层走收尾），超时抛错而不是无限等。 |
-| 5365 | `drainAutoCopyJobBounded` | fn | 停止后仍要等正在写盘的作业落定再释放账号锁 —— 提前释放会让「还原账号」与文件提交撞车。 |
-| 5371 | `acquireAutomationAccountSwitch` | fn | 抢账号锁：忙碌时**有界等待**（上游是无限轮询），超时抛错。 |
-| 5419 | `limitFailoverManualPublic` | fn |  |
-| 5438 | `readLimitFailoverState` | fn |  |
-| 5447 | `writeLimitFailoverState` | fn |  |
-| 5458 | `limitFailoverAccounts` | fn | 全量账号（保证顺序）+ 已缓存的积分段（若该账号被查过积分）。 |
-| 5472 | `orderCheckinAccounts` | fn | 未知到期时间排最后；到期时间相同保持原顺序（稳定排序，同上游 accountCreditCache.order 语义）。 |
-| 5488 | `runCdpExpression` | fn |  |
-| 5500 | `readLimitBanner` | fn |  |
-| 5515 | `readStructuredError` | fn |  |
-| 5519 | `readLiveModel` | fn |  |
-| 5523 | `setLiveModel` | fn |  |
-| 5527 | `readLastUserTaskText` | fn |  |
-| 5535 | `readFailoverSnapshot` | fn |  |
-| 5551 | `pickWorkbuddyDaemonClient` | fn |  |
-| 5553 | `walk` | fn |  |
-| 5590 | `cloudAgentCallExpression` | fn | 拼一次「渲染层调用 daemonClient[method](params)」的自包含表达式。 |
-| 5605 | `cloudAgentCall` | fn | 调一次云侧能力，永不外抛 —— 失败以 `{ok:false,error}` 返回，便于上层分类。 |
-| 5622 | `edgeSyncMappingDbPath` | fn |  |
-| 5637 | `getEdgeSyncDb` | fn |  |
-| 5650 | `readEdgeSyncRows` | fn |  |
-| 5663 | `listLocalSessionIds` | fn | 本地仍存在的会话 id 集合（跨全部账号）——只有「本地已没了」的才算残留。 |
-| 5689 | `probeCloudConversations` | fn |  |
-| 5716 | `collectCloudGhosts` | fn |  |
-| 5754 | `purgeCloudConversations` | fn |  |
-| 5788 | `purgeCloudCopiesAfterLocalDelete` | fn |  |
-| 5805 | `waitCloudClientReady` | fn | 切号会让页面整页 reload，React 树随之重建 —— 等 daemon 客户端重新挂上再动手。 |
-| 5823 | `purgeCloudGhostsSwitching` | fn |  |
-| 5832 | `switchBack` | const |  |
-| 5873 | `limitReplyStartedExpression` | fn | 续跑是否已经"跑起来"：消息流里出现流式请求，或最后一条是 assistant。 |
-| 5883 | `limitReplyStarted` | fn |  |
-| 5888 | `taskHasFailoverStep` | fn | 找出启用中、且带 account.failoverContinue 步骤的任务（不写死 id，用户改名换 id 也能用）。 |
-| 5895 | `findLimitFailoverTask` | fn |  |
-| 5899 | `runningLimitFailoverRun` | fn |  |
-| 5903 | `waitLimitVerdict` | fn |  |
-| 5928 | `runLimitFailoverCore` | fn |  |
-| 5959 | `hits` | const |  |
-| 6248 | `buildLimitFailoverPorts` | fn |  |
-| 6333 | `limitFailoverDesktopLogDir` | fn |  |
-| 6342 | `writeAccountSwitchDesktopLog` | fn | 写桌面日志。**任何情况下都不抛**：日志写不出来不能影响切号本身。 |
-| 6356 | `limitFailoverNotify` | fn |  |
-| 6364 | `readLimitReplyIdle` | fn |  |
-| 6368 | `limitFailoverAccountByUid` | fn |  |
-| 6374 | `limitFailoverPrimaryUid` | fn |  |
-| 6382 | `limitFailoverBlockedUntil` | fn | 两处一旦口径分叉，「选备选账号」与「等主账号窗口」就会各按各的时间走。 |
-| 6388 | `limitFailoverLiveRole` | fn | 当前账号相对这次切号计划的状态：target(还在续跑账号) / primary(已经回到主账号) / other / unknown |
-| 6397 | `cancelLimitFailoverSwitchBack` | fn |  |
-| 6410 | `limitFailoverPlanCancelled` | fn |  |
-| 6414 | `finishLimitFailoverSwitchBack` | fn |  |
-| 6437 | `waitLimitFailoverChunks` | fn | 分片等待：期间随时可被「新一轮切号 / 手动切号 / 取消」打断 |
-| 6452 | `runLimitFailoverSwitchBack` | fn |  |
-| 6453 | `isCancelled` | const |  |
-| 6454 | `elapsedMs` | const |  |
-| 6455 | `stopIfUnsafe` | const |  |
-| 6575 | `scheduleLimitFailoverSwitchBack` | fn |  |
-| 6610 | `handleLimitFailoverOutcome` | fn | 注意 skip 不算「触发」，不写日志也不排切回。 |
-| 6672 | `idleSwitchbackBusy` | fn | 此刻是否「不该抢账号」：任何任务在跑、切号在飞、切回计划待执行都算 |
-| 6682 | `readSessionActivity` | fn |  |
-| 6687 | `idleSwitchbackPublicState` | fn |  |
-| 6720 | `runIdleSwitchBack` | fn | 真正执行一次「闲置切回」。切之前把所有前置条件再确认一遍（等待期间世界可能已经变了）。 |
-| 6798 | `idleSwitchbackTick` | fn |  |
-| 6857 | `startIdleSwitchbackTicker` | fn |  |
-| 6869 | `automationSwitchAccount` | fn |  |
-| 6928 | `readAutomationTurnState` | fn | ⚠️ hydration 不算「在飞」：历史还在加载时切号是安全的（v1.3.16 的教训）。 |
-| 6935 | `waitForAutomationReplySettle` | fn | 等「当前会话没有在生成的回合」，最长 maxMs。ok:false 表示等满预算仍在生成。 |
-| 6953 | `automationSwitchAccountWithSync` | fn | 行为与改动前完全一致 —— 闸门只加在「切完号要跑 steps」这一条路径上。 |
-| 6966 | `runSwitch` | const | 会把其它运行的 DOM/发送步骤一起堵死（withInput 是模块级共享闸门）。 |
-| 6989 | `automationRestoreAccountDeferring` | fn | 而硬切会掐死在跑的定时任务；代价不对等。 |
-| 7001 | `automationAccountSwitchGuarded` | fn |  |
-| 7023 | `automationNotificationNamespace` | fn |  |
-| 7029 | `startAutomationRun` | fn |  |
-| 7045 | `isCancelled` | const |  |
-| 7048 | `appendRunLog` | const |  |
-| 7063 | `panelPrepare` | const |  |
-| 7075 | `withInput` | const |  |
-| 7092 | `unconfirmedSendError` | const | ⚠️ 语义对齐 daemon.js 里那条既有政策：Do not retry an unconfirmed send. |
-| 7102 | `readSession` | const | 必须保持原语义，否则会波及后面的「发送是否被受理」判定）。 |
-| 7110 | `sessionAction` | const |  |
-| 7118 | `openedUid` | const |  |
-| 7149 | `accountUid` | const |  |
-| 7245 | `completionReport` | const |  |
-| 7272 | `publicAccounts` | const |  |
-| 7273 | `publicCurrent` | const |  |
-| 7276 | `sessionActionWithReceipt` | const | 定时任务核验台账把它当成 success 的凭据存起来（不改任何发送行为，只是旁路记录）。 |
-| 7351 | `resumeAutomationAfterNavigation` | fn |  |
-| 7362 | `todayStr` | fn |  |
-| 7364 | `z` | const |  |
-| 7368 | `loadCheckinCache` | fn |  |
-| 7375 | `saveCheckinCache` | fn |  |
-| 7400 | `accountBackupSignature` | fn | 备份文件的「指纹」（mtime+size）：文件换了，落盘的那份刷新时间就不再可信。 |
-| 7409 | `loadTokenRefreshState` | fn |  |
-| 7420 | `saveTokenRefreshState` | fn |  |
-| 7434 | `persistedTokenRefreshState` | fn | 只有「备份文件未变」时，落盘的那份刷新时间才可信（否则宁可当没刷过）。 |
-| 7440 | `rememberTokenRefreshSuccess` | fn |  |
-| 7457 | `listAccountsWithRuntimeTokenCache` | fn |  |
-| 7484 | `persistRefreshedAccount` | fn |  |
-| 7506 | `refreshAccountBackupToken` | fn | 账号备份刷新：同 uid 复用在途任务，读 → 刷 → 按原信封加密写回。 |
-| 7517 | `refreshAccountBackupTokenExecute` | fn |  |
-| 7588 | `refreshAllAccountTokensOnPanelOpen` | fn |  |
-| 7590 | `task` | const |  |
-| 7596 | `worker` | const |  |
-| 7629 | `isDefiniteAuthRefreshError` | fn | 刷新失败是否属于「服务端明确拒绝凭据」；网络/本地异常仅告警，不阻断切号。 |
-| 7640 | `precheckTargetCredentialsBeforeSwitch` | fn |  |
-| 7666 | `prepareLiveAuthBeforeSwitch` | fn | 切号前等在途刷新落盘，把当前实时登录态对齐备份，并预检目标账号凭据。 |
-| 7685 | `dailyCheckin` | fn |  |
-| 7734 | `claimDailyForUid` | fn |  |
-| 7743 | `performAccountCheckin` | fn |  |
-| 7791 | `injectWidget` | fn | 通过 CDP 把右下角组件注入到 WorkBuddy 渲染进程（幂等，可反复调用） |
-| 7857 | `desc` | const |  |
-| 7906 | `buildInjectScript` | fn |  |
-| 7948 | `html` | fn |  |
-| 7950 | `set` | method |  |
-| 7953 | `set` | method |  |
-| 7956 | `value` | method |  |
-| 8007 | `waitForCdpReady` | fn | c. 都不成才把原始错误交出去，由 launcher 按自己的节奏继续重试。 |
-| 8020 | `ideChannelMounted` | fn |  |
-| 8027 | `injectWidgetManual` | fn |  |
-| 8049 | `readCdpTargets` | fn |  |
-| 8060 | `readLogTail` | fn |  |
-| 8071 | `collectDiagnostics` | fn |  |
-| 8096 | `writeDiagnosticsSnapshot` | fn |  |
-| 8140 | `codeBuddyProfileOwnerIds` | fn | 认不出来的 owner 保留（可能是删掉的账号或旧安装留下的），宁可多算也不静默丢。 |
-| 8150 | `codeBuddyForeignOwnerIds` | fn |  |
-| 8161 | `assertCodeBuddySessionsIdle` | fn | 渲染层问不到。运行中的会话被改归属会丢正文，所以写入前必须先问一次。 |
-| 8164 | `sessions` | const |  |
-| 8170 | `sqliteRun` | fn |  |
-| 8173 | `sqliteQuery` | fn |  |
-| 8188 | `officialSlotOf` | fn | 本地时区槽位 `YYYY-MM-DDTHH:MM`（与 scheduled-send 的 localSlot 同格式）。 |
-| 8189 | `pad` | const |  |
-| 8206 | `readOfficialAutomations` | fn |  |
-| 8217 | `items` | const |  |
-| 8251 | `findOfficialSlotConflicts` | fn |  |
-| 8280 | `sessionPayloadExists` | fn | 会话载荷确实存在，并逐级拒绝符号链接/普通文件后再创建缺失目录。 |
-| 8299 | `createDirectoryNoFollow` | fn |  |
-| 8322 | `repairMissingSessionWorkspaces` | fn |  |
-| 8396 | `sessionRangeMs` | fn |  |
-| 8413 | `copySessionFiles` | fn | workspace/sessions/<id>/ 产物目录留到第二阶段单独复制，避免单条会话堵死整条串行队列。 |
-| 8417 | `copyOne` | const |  |
-| 8443 | `onlyCopyable` | const | 要拦的只有 socket / FIFO / 字符设备 / 块设备这类**根本无法复制**的特殊文件。 |
-| 8551 | `sessionBodyMtime` | fn |  |
-| 8568 | `sessionContentMtime` | fn |  |
-| 8572 | `visit` | const |  |
-| 8606 | `directoryStats` | fn |  |
-| 8635 | `measurePathBytes` | fn | 单条路径的体积：文件取 stat.size，目录递归求和。与 directoryStats 同口径（跳过符号链接）。 |
-| 8646 | `sessionBucketPaths` | fn | 会话的全部本地路径，供体积统计与产物复制复用。 |
-| 8672 | `sessionContentSize` | fn | 会话总体积 + 其中「产物目录」（workspace/sessions/<id>/）的体积。 |
-| 8687 | `formatByteSize` | fn | 人类可读体积，用于日志与进度提示。 |
-| 8698 | `autoCopySessionLabel` | fn | 会话展示名，用于进度条上「正在处理哪个会话」。 |
-| 8718 | `sortAutoCopyPlanBySize` | fn |  |
-| 8737 | `readCopyManifestCache` | fn |  |
-| 8748 | `invalidateCopyManifestCache` | fn | 让缓存失效（写完清单后必须调，否则下一次排序还会拿到旧解析结果）。 |
-| 8757 | `deriveCopyManifestFromCache` | fn |  |
-| 8784 | `workspaceLinkMode` | fn | 读取 meta.autoCopy.workspaceLinkMode（'link' \| 'copy'），缺省为 link。 |
-| 8795 | `detectWorkspaceLinkSupport` | fn | 一次性探测：当前卷是否支持硬链接。失败则本进程内永久回落复制。 |
-| 8817 | `emptyWorkspaceCounters` | fn |  |
-| 8825 | `transferWorkspaceTree` | fn |  |
-| 8833 | `copyFileAt` | const |  |
-| 8926 | `copySessionWorkspacePayload` | fn |  |
-| 8948 | `outcome` | const |  |
-| 8960 | `yieldAutoCopyToRenderer` | fn | reliable source of truth; choose the freshest on-disk snapshot first. |
-| 8981 | `syncAutoCopyLineage` | fn | 不变量 I-1：全表 status='archived' 的行只允许属于主账号。 |
-| 9115 | `changedSinceBaseline` | const | 若还让它拦在前面 return，内容判据永远走不到 —— 两条判据同时存在只会互相打架。 |
-| 9139 | `forcedSource` | const | content 模式那两道闸门用的是另一个独立布尔 forcePinnedSource（见上）。 |
-| 9151 | `trackPayload` | const |  |
-| 9209 | `sleepMs` | const |  |
-| 9320 | `autoCopyConflictSnapshot` | fn | 硬合会产出重复/错序的 tool_call 配对 —— 宁可让用户选一份，也不自动产出坏会话。 |
-| 9366 | `listAutoCopyConflicts` | fn |  |
-| 9379 | `dismissAutoCopyConflict` | fn | 只推进标尺、不碰会话内容 —— 这是「默认安全」的那一半：解掉自锁，数据一个字节都不动。 |
-| 9393 | `preferAutoCopyConflict` | fn | 「以某个账号为准覆盖其余」——会丢数据，只在用户显式选择时调用。 |
-| 9419 | `deleteSessionsCore` | fn | 删主账号的会话 → 向下级联，其他账号的同源副本一起删；删非主账号 → 只删本账号那一份。 |
-| 9519 | `readNativeDeleteSweep` | fn |  |
-| 9526 | `saveNativeDeleteSweep` | fn |  |
-| 9539 | `pendingNativeDeletes` | fn | 水位线之后的待处理软删（只读，供进度展示与 sweep 使用） |
-| 9546 | `sweepNativeSessionDeletes` | fn |  |
-| 9618 | `readArchiveIsolation` | fn |  |
-| 9625 | `saveArchiveIsolation` | fn |  |
-| 9639 | `archiveIsolationEnabled` | fn |  |
-| 9644 | `collectArchivedCopyState` | fn | 只读：全表 archived 活行 + 血缘登记索引（判定「这份副本在主账号那边还在不在」用） |
-| 9660 | `members` | const |  |
-| 9728 | `listArchivedCrossAccountCopies` | fn | 只读报告：主账号该留的 / 其他账号该清的 / 归类不明只上报的 |
-| 9777 | `purgeLocalSessionCopyCore` | fn |  |
-| 9809 | `purgeArchivedCrossAccountCopies` | fn |  |
-| 9860 | `sweepArchivedCopies` | fn | 常驻拍子：只在「当前登录账号 ≠ 主账号」时删该账号名下的归档行（判定链见段首注释） |
-| 9937 | `summarizeSessionImportErrors` | fn |  |
-| 9947 | `archiveRelativePath` | fn |  |
-| 9951 | `collectSessionArchiveFiles` | fn |  |
-| 9954 | `collect` | const |  |
-| 9994 | `ensureArchiveParentNoFollow` | fn |  |
-| 10013 | `restoreSessionArchiveFiles` | fn |  |
-| 10036 | `restoreStagedSessionArchiveFiles` | fn | from a JSON API payload or an unverified archive entry. |
-| 10067 | `getSessionSyncCache` | fn |  |
-| 10090 | `scheduleSessionSyncCacheSave` | fn | timer.unref() —— 缓存是尽力而为的，绝不允许它拖住 daemon 退出。 |
-| 10106 | `isTaskSessionRecord` | fn |  |
-| 10111 | `sqlPlaceholders` | fn |  |
-| 10115 | `insertCopiedSession` | fn |  |
-| 10145 | `createForkSession` | fn |  |
-| 10185 | `prepareSessionExport` | fn |  |
-| 10202 | `exportSessions` | fn |  |
-| 10216 | `validImportedSessionUid` | fn |  |
-| 10222 | `importSessions` | fn |  |
-| 10226 | `importSessionArchives` | fn |  |
-| 10274 | `adoptExistingCopyTarget` | fn |  |
-| 10318 | `copySessionRecord` | fn |  |
-| 10335 | `perform` | const |  |
-| 10346 | `finishAutoDirty` | const |  |
-| 10350 | `retain` | const |  |
-| 10489 | `getSessionDirtyIndex` | fn |  |
-| 10497 | `scheduleSessionDirtySave` | fn |  |
-| 10514 | `markSessionDirty` | fn | 记一条脏标记；**只有真变化才置脏**（同一时刻的重复通知不写盘）。 |
-| 10527 | `markSessionDirtyBaseline` | fn | renderer 建立基线（`body.ready`）。未建基线的账号一律 fail-open = 全当脏。 |
-| 10532 | `clearSessionDirty` | fn | 清一条脏标记；`expectedAt` 不匹配就不清（**并发到来的新事件不许被旧的在飞清理抹掉**）。 |
-| 10541 | `autoCopyDirtyFastpathEnabled` | fn | 批次 3 的开关：**默认关**（文件缺失 / 内容不是 {enabled:true} 都算关）。每次规划读一次。 |
-| 10557 | `isAutoCopyRowCleanByDirty` | fn |  |
-| 10562 | `lineageId` | const |  |
-| 10571 | `buildAutoCopyPlan` | fn |  |
-| 10654 | `isAutoCopyPausedError` | fn |  |
-| 10661 | `beginRendererReloadPriority` | fn |  |
-| 10676 | `hasPendingAutoCopyTo` | fn |  |
-| 10685 | `pruneAutoCopyJobs` | fn |  |
-| 10695 | `runAutoCopyQueue` | fn |  |
-| 10728 | `autoCopyAfterAccountSwitch` | fn | 三个调用点统一走这里，别再各写一份（写散了必然漏）。 |
-| 10795 | `enterSwitchFlowRunner` | fn | 进入一个切号流程；返回**幂等**的退出函数（重复调用不会把计数减成负）。 |
-| 10824 | `setSwitchFlowPhase` | fn |  |
-| 10830 | `terminal` | const |  |
-| 10865 | `readSwitchFlowState` | fn | 读状态（惰性过期：终态留 TTL 供渲染层读到，过期即清）。 |
-| 10877 | `requestSwitchFlowCancel` | fn | 「关闭弹窗」：置取消位 + 立刻请求中止复制（worker 在下个检查点收尾，不是硬停）。 |
-| 10935 | `waitPreSyncSettled` | fn |  |
-| 10989 | `preSyncBeforeSwitch` | fn |  |
-| 11065 | `sids` | const |  |
-| 11107 | `resolveSyncNowSources` | fn |  |
-| 11108 | `all` | const |  |
-| 11144 | `limitFailoverSyncWaitMs` | fn |  |
-| 11179 | `openConversationById` | fn |  |
-| 11203 | `fastExpr` | const |  |
-| 11288 | `sidebarProbe` | const |  |
-| 11458 | `prepareFailoverContinuation` | fn |  |
-| 11464 | `degrade` | const |  |
-| 11566 | `startAutoCopyJob` | fn |  |
-| 11639 | `run` | const |  |
-| 11647 | `finishPaused` | const | 任务（复制本身幂等：已完成的行按 mapping 判 skipped），重跑等于只搬剩下的。 |
-| 11931 | `activeAutoCopyJob` | fn |  |
-| 11944 | `publicAutoCopyJob` | fn |  |
-| 12029 | `publicSpaceScanJob` | fn |  |
-| 12053 | `buildSpaceScanResolvers` | fn |  |
-| 12099 | `readSpaceScanCache` | fn | 读缓存：面板打开时先用旧结果秒出，再决定要不要重扫。 |
-| 12111 | `startSpaceScanJob` | fn |  |
-| 12201 | `isValidSessionId` | fn |  |
-| 12210 | `matchedSessionIds` | fn |  |
-| 12215 | `resolveManagedSessionTarget` | fn |  |
-| 12228 | `isManagedDirectoryNoFollow` | fn |  |
-| 12252 | `removeSessionAppCache` | fn | app/sessions.json 是共享窗口缓存，只移除所选会话的条目，不删除整个文件或 app 目录。 |
-| 12286 | `deleteSessionFiles` | fn | tasks/<id>/、file-history/<id>/、artifact-index/<id>.json（全部按会话 id 精确删除，不可恢复） |
-| 12292 | `delOne` | const |  |
-| 12336 | `json` | fn |  |
-| 12367 | `isAllowedApiOrigin` | fn |  |
-| 12387 | `hasApiToken` | fn |  |
-| 12394 | `isApiRequestAuthorized` | fn |  |
-| 12403 | `isAllowedDevtoolsOrigin` | fn |  |
-| 12443 | `readBody` | fn |  |
-| 12448 | `ignoreLateError` | const |  |
-| 12449 | `cleanup` | const |  |
-| 12459 | `finish` | const |  |
-| 12465 | `fail` | fn |  |
-| 12471 | `onData` | fn |  |
-| 12484 | `onEnd` | fn |  |
-| 12495 | `onError` | fn |  |
-| 12498 | `onIncomplete` | fn |  |
-| 12530 | `workbuddySettingsPath` | fn |  |
-| 12534 | `readWorkbuddySettings` | fn |  |
-| 12542 | `writeWorkbuddySettings` | fn |  |
-| 12548 | `buildAskRuleBlock` | fn |  |
-| 12553 | `stripAskRule` | fn | 从 customPrompt 中移除 wbs 规则段（保留用户其它内容） |
-| 12563 | `getAskModeState` | fn |  |
-| 12565 | `customPrompt` | const |  |
-| 12578 | `setAskMode` | fn |  |
-| 12593 | `refreshAskModeIfEnabled` | fn | 启动时调用：如已启用决策弹窗，把旧的 ASK_MODE_RULE 替换为最新版本（用 ASK_MODE_TAG_START/END 精确识别） |
-| 12635 | `buildZhReasoningBlock` | fn |  |
-| 12640 | `stripZhReasoning` | fn | 从 customPrompt 中移除中文思考段（保留用户其它内容与决策弹窗段） |
-| 12650 | `getZhReasoningState` | fn |  |
-| 12652 | `customPrompt` | const |  |
-| 12668 | `setZhReasoning` | fn |  |
-| 12688 | `refreshZhReasoningIfEnabled` | fn | 启动时调用：如已启用中文思考，把旧的规则段替换为最新版本（用标记精确识别） |
-| 12713 | `readNoDisturbState` | fn |  |
-| 12716 | `state` | const |  |
-| 12738 | `readNoDisturbApplied` | fn |  |
-| 12742 | `hasAll` | const |  |
-| 12757 | `removeListItems` | fn |  |
-| 12763 | `ensureSandboxObj` | fn |  |
-| 12772 | `applyNoDisturbSwitch` | fn |  |
-| 12776 | `recordAndMerge` | const | 关闭：仅回滚「本次新增」，绝不删除用户原有项。 |
-| 12782 | `rollback` | const |  |
-| 12830 | `setNoDisturbSwitch` | fn | 读-改-写（整文件原子替换），并维护 wbs.noDisturb.state |
-| 12845 | `noDisturbAudit` | fn |  |
-| 12880 | `acAppConfigPath` | fn |  |
-| 12883 | `readAppConfig` | fn |  |
-| 12891 | `writeAppConfig` | fn | 原子写 app-config.json：目录自动创建、0644、临时文件 + rename，写后由调用方读回校验 |
-| 12896 | `acBlock` | fn |  |
-| 12903 | `stripACBlocks` | fn |  |
-| 12909 | `applyACBlock` | fn | 开启=追加（幂等：先剥离再追加，最终只保留一个最新 v1 块）；关闭=剥离 |
-| 12915 | `acCustomPromptPresent` | fn |  |
-| 12920 | `readAutoContinueState` | fn |  |
-| 12935 | `setAutoContinue` | fn | 开启：先写 app-config（指令块），再持久化开关状态；关闭：先删除指令块，再持久化关闭状态 |
-| 12952 | `refreshAutoContinueIfEnabled` | fn | 启动时调用：开关开启但指令块缺失/被外部改写 → 补写最新 v1 块；失败仅记录脱敏错误 |
-| 12966 | `acDispatchEnter` | fn | 且内容非空时 Slate 自动隐藏占位符（解决 execCommand 模拟输入导致的占位符重叠/事件不生效）。 |
-| 12983 | `acSendCurrentInput` | fn | 通过 CDP 直接发送「当前输入框已有内容」：仅聚焦 + 真实 Enter（不写入任何文字） |
-| 13003 | `sessBuild` | fn |  |
-| 13011 | `readSessionState` | fn |  |
-| 13013 | `ns` | const |  |
-| 13014 | `st` | const |  |
-| 13046 | `writeSessionState` | fn |  |
-| 13048 | `prior` | const |  |
-| 13057 | `setSessionSwitch` | fn |  |
-| 13065 | `addQuickPhrase` | fn |  |
-| 13077 | `updateQuickPhrase` | fn |  |
-| 13087 | `deleteQuickPhrases` | fn |  |
-| 13096 | `reorderQuickPhrases` | fn | 任一不满足直接抛错 ⇒ 面板刷新后重试，避免「顺序被半截写入」把短语弄丢。 |
-| 13114 | `insertQuickPhraseIntoComposer` | fn | 「替换并发送」语义 —— 用户可以先插入再自己改，不会误发。 |
-| 13122 | `normalizeQuickPhraseIds` | fn |  |
-| 13134 | `exportQuickPhrases` | fn |  |
-| 13150 | `importQuickPhrases` | fn |  |
-| 13175 | `acSendPhrase` | fn | 通过 CDP 发送指定短语：聚焦 composer → 全选 → 真实输入短语 → 真实 Enter（replace 式发送，多行短语按段落插入） |
-| 13184 | `selectAutomationModelById` | fn |  |
-| 13197 | `confirmAutomationModel` | fn |  |
-| 13205 | `restoreAutomationNewTaskPreference` | fn |  |
-| 13213 | `automationAgentSurfaceExpression` | fn |  |
-| 13215 | `visible` | fn |  |
-| 13216 | `isNewTask` | fn |  |
-| 13217 | `composerText` | fn |  |
-| 13244 | `readAutomationAgentSurface` | fn |  |
-| 13252 | `ensureAutomationNewTask` | fn |  |
-| 13312 | `openNewAutomationAgentTask` | fn |  |
-| 13331 | `checkIdentityOnConnect` | fn |  |
-| 13345 | `currentAccountWithPageCheck` | fn | 本地唯一配置决定面板当前项。页面只做交叉检查，不能把本地结果算作页面核实成功。 |
-| 13347 | `switching` | const |  |
-| 13351 | `finish` | fn |  |
-| 13410 | `memoryAuditAccount` | fn | 体检只传递已确认的账号标识及来源，不向报告传递账号资料。 |
-| 13418 | `memoryAuditAccount` | fn |  |
-| 13426 | `currentAccount` | fn |  |
-| 13432 | `a` | const |  |
-| 13461 | `readAccountHealth` | fn |  |
-| 13469 | `writeAccountHealth` | fn |  |
-| 13485 | `recordAccountHealth` | fn |  |
-| 13511 | `clearFailedCheckinCache` | fn |  |
-| 13532 | `recoverAccountHealthAfterReauth` | fn |  |
-| 13560 | `healthCheckinRecord` | fn |  |
-| 13569 | `healthCheckinCache` | fn | 同上，但一次性过滤整张签到缓存（供 /api/accounts 复用同一份口径）。 |
-| 13585 | `mergeLiveHealth` | fn |  |
-| 13605 | `accountHealthRecords` | fn | 它只保留「今天签到成功」的记录，签到失败的 401 会被投影成 null，健康判据就断了。 |
-| 13614 | `accountHealthBadges` | fn | 返回 `{ uid: 健康视图 }`。statusOnly=true 时去掉 uid 明细，只给状态接口用。 |
-| 13631 | `groupAccountHealth` | fn | 按 state 分组 + 计数（`/api/account-health` 与面板概览用）。 |
-| 13650 | `accountHealthSummary` | fn | 把健康视图投影成 /api/status 要的紧凑形状（**不带 uid 明细**）。 |
-| 13666 | `sweepAccountHealth` | fn |  |
-| 13685 | `buildFailoverHealthFilter` | fn |  |
-| 13713 | `accountHealthUidOf` | fn | A8 端点的入参校验（与其他路由同一条 uid 口径）。 |
-| 13723 | `accountHealthEcho` | fn |  |
-| 13736 | `accountBackupFile` | fn |  |
-| 13768 | `gatewayStatus` | fn |  |
-| 13776 | `accountPool` | const | missing = 本仓有但池里没有（用户加的账号没进池）；stale = 池里有但本仓已删。 |
-| 13822 | `gatewayCollectAccounts` | fn | 读本仓已登录的账号并解密（**复用 lib.js 的 [wd-compat] 解密器**，不另写一份帧格式）。 |
-| 13831 | `auth` | const |  |
-| 13832 | `account` | const |  |
-| 13863 | `gatewaySyncAccounts` | fn |  |
-| 13880 | `key` | const | 只在真的变了才写盘：本函数挂在每次账号备份之后，高频调用，无变化时不该碰磁盘。 |
-| 13888 | `uidOf` | const |  |
-| 13903 | `gatewaySyncAccountsQuiet` | fn | 同步后需要时给面板/日志一句话（安静版：只在真有变化时返回字符串）。 |
-| 13918 | `gatewayProbeHealth` | fn | 探活（/healthz 免鉴权）。null = 不可达。 |
-| 13937 | `gatewayFetchModels` | fn |  |
-| 13969 | `sameGatewayOrigin` | fn |  |
-| 13982 | `findGatewayModelEntry` | fn |  |
-| 13994 | `readWorkbuddyModels` | fn |  |
-| 14007 | `gatewayModelsOverview` | fn |  |
-| 14045 | `by` | const |  |
-| 14055 | `gatewayInstall` | fn | 下载 → SHA-256 校验 → 解压 → 凭证桥 → 生成 config。任一环节失败都不留半成品可用状态。 |
-| 14057 | `task` | const |  |
-| 14201 | `gatewayReadEnabled` | fn | 「用户是否启用」是 WorkDaddy 侧意图，与「装没装」分开记（沿用免打扰开关的记法）。 |
-| 14208 | `gatewaySetEnabled` | fn |  |
-| 14221 | `gatewayStart` | fn | 启动网关子进程（stdio 用 ['ignore','pipe','pipe']：本环境给子进程建 stdin 管道会 EBUSY）。 |
-| 14255 | `gatewayStop` | fn |  |
-| 14282 | `gatewayHealthSnapshot` | fn |  |
-| 14293 | `normalizeGatewayHealth` | fn | 把 /healthz 原始结果规范成面板要用的形状。 |
-| 14309 | `gatewayPoolSnapshot` | fn |  |
-| 14311 | `accounts` | const |  |
-| 14313 | `tu` | const |  |
-| 14335 | `realmTotals` | const |  |
-| 14349 | `gatewayFetchJson` | fn | 带鉴权地打网关自己的 HTTP 接口（本仓持有 api_key，前端不必知道它）。 |
-| 14374 | `gatewayFindPidByPort` | fn |  |
-| 14389 | `gatewayLogTail` | fn | 读网关日志尾部（面板排障用；只读最后 N 行，不整份加载）。 |
-| 14411 | `refreshGatewayIfEnabled` | fn |  |
-| 14450 | `tunnelPaths` | fn |  |
-| 14460 | `tunnelReadEnabled` | fn |  |
-| 14467 | `tunnelSetEnabled` | fn |  |
-| 14477 | `tunnelConfigInfo` | fn | 从 frpc.toml 取 admin API 口子与远端映射（配置是用户可改的，所以每次都读盘，不缓存）。 |
-| 14481 | `num` | const |  |
-| 14482 | `str` | const |  |
-| 14498 | `tunnelProbe` | fn |  |
-| 14532 | `tunnelStatus` | fn |  |
-| 14539 | `proxies` | const |  |
-| 14563 | `tunnelStart` | fn | 启动隧道子进程（stdio 用 ['ignore','pipe','pipe']：本环境给子进程建 stdin 管道会 EBUSY）。 |
-| 14605 | `tunnelScheduleRestart` | fn | 退避重拉：3s 起，每次 ×1.6，封顶 60s；连续 20 次仍失败就停手等人工。 |
-| 14630 | `tunnelStop` | fn |  |
-| 14660 | `tunnelLogTail` | fn | 读隧道日志尾部（面板排障用）。 |
-| 14680 | `refreshTunnelIfEnabled` | fn | 启动时：用户启用过就自动拉起（与网关 autoStart 同模式；未安装则静默跳过）。 |
-| 14717 | `stashDir` | fn | ================= 暂存提示词（stash）辅助 ================= |
-| 14722 | `safeKey` | fn | 与 /api/stash 写入时相同的 key 生成规则：safe(uid) + '__' + safe(conversationId) |
-| 14727 | `listStashRecords` | fn | 扫描 stash 目录，返回全部暂存记录（按 savedAt 倒序）及 uid -> nickname 映射 |
-| 14754 | `stashFilePath` | fn | key 文件名校验：替换非法字符但不截断（key 本身由 safe() 逐段限制长度，可能超过 80 字符） |
-| 14760 | `stashRecordByKey` | fn |  |
-| 14767 | `fetchConvNames` | fn | 通过 CDP 抓取侧边栏会话列表，返回 conversationId -> 会话名 映射（用于筛选下拉展示会话名而非 id） |
-| 14795 | `deleteStashRecord` | fn | 删除单条暂存记录（删文件 + 同步 stash-index.json） |
-| 14818 | `buildBusyExpr` | fn |  |
-| 14829 | `visibleIn` | fn | 误判空闲会在回复中输入，正文/图片回填容易失败，这是原设计刻意保守的原因。 |
-| 14856 | `waitAiIdle` | fn | 等待 AI 空闲；超时返回 false |
-| 14867 | `busy` | const |  |
-| 14898 | `resolveUsageBoardPython` | fn | 解析可用的 python：环境变量 → 托管 venv → 托管 base（版本目录）→ PATH 兜底。 |
-| 14920 | `latestUsageBoardHtml` | fn | usage-board 目录里最新一份看板 HTML 文件名；没有则返回 null。 |
-| 14931 | `latestUsageUnifiedHtml` | fn | 统一用量看板的产物：unified-board-<stamp>.html。 |
-| 14945 | `creditUsageQuery` | fn |  |
-| 14953 | `readUsageStatusJson` | fn |  |
-| 14958 | `runUsageStatusExtractor` | fn | 跑一次第三方抽取器（只为补充指标）。失败/超时都只返回 ok:false，绝不抛。 |
-| 14964 | `done` | const |  |
-| 14986 | `builtinAssetsDir` | fn |  |
-| 15002 | `builtinWallpaperSource` | fn |  |
-| 15011 | `initBuiltinAssets` | fn |  |
-| 15246 | `listThemes` | fn | 主题列表（内置 + 用户自定义；自定义文件与内置同名时以文件为准，不重复列出） |
-| 15273 | `getTheme` | fn | 取主题完整定义（含 colors）。优先读 themes/ 目录的自定义文件（可覆盖内置同名主题），否则回退内置 |
-| 15306 | `releaseThemeByCdp` | fn | 原生外观归 WorkBuddy 管理。切号不迁移偏好；重连只恢复已开启的插件样式。 |
-| 15312 | `restoreSavedTheme` | fn |  |
-| 15348 | `loadThemePatches` | fn |  |
-| 15364 | `themeExtrasCss` | fn | 主题附加样式：从 theme-patches.js 热加载，不硬编码在此 |
-| 15376 | `loadThemeVars` | fn |  |
-| 15392 | `themeVarsCss` | fn | 生成变量别名 CSS：isDark 时 darkOnly 条目加 html[data-theme="dark"] 前缀；浅色主题跳过 darkOnly 条目 |
-| 15396 | `declOf` | const |  |
-| 15407 | `lead` | const |  |
-| 15415 | `readBackgroundBlur` | fn |  |
-| 15427 | `themeMetaFile` | fn | 主题元数据文件位置：兼容 themes/<id>.json 与 themes/<id>/theme.json。 |
-| 15436 | `streamVideoBodyToFile` | fn | 流式落盘视频上传，保留文件头用于格式嗅探。 |
-| 15440 | `finish` | const |  |
-| 15473 | `applyVideoWallpaperByCdp` | fn | 把视频层装入渲染进程；key 未变时复用已加载的 blob。 |
-| 15497 | `disposeVideoWallpaperByCdp` | fn | 摘掉视频层（切回图片壁纸 / 移除视频 / 关闭接管）。 |
-| 15509 | `writeThemeVideoMeta` | fn |  |
-| 15518 | `handleThemeVideoUpload` | fn |  |
-| 15556 | `handleThemeVideoDelete` | fn |  |
-| 15575 | `applyThemeByCdp` | fn |  |
-| 15584 | `colors` | const |  |
-| 15701 | `captureView` | fn |  |
-| 15703 | `field` | fn |  |
-| 15706 | `attr` | fn |  |
-| 15820 | `clearComposerByCdp` | fn |  |
-| 15873 | `fnv1a32` | fn |  |
-| 15890 | `composerDraftHash` | fn |  |
-| 15907 | `composerDraftExpr` | fn |  |
-| 15943 | `codeBuddySubmitExpr` | fn |  |
-| 15972 | `composerDraftConsumed` | fn |  |
-| 16003 | `composerSendExpr` | const |  |
-| 16007 | `fiberOf` | fn |  |
-| 16015 | `isStore` | fn |  |
-| 16072 | `sendStashToComposer` | fn |  |
-| 16078 | `guardedSend` | const |  |
-| 16081 | `allItems` | const |  |
-| 16090 | `s` | const |  |
-| 16243 | `countBlocks` | const |  |
-| 16253 | `pasteAndVerify` | const | 通用「合成 paste 后轮询验证 contentblock 增加」 |
-| 16299 | `name` | const |  |
-| 16315 | `disp` | const |  |
-| 16347 | `visible` | fn |  |
-| 16420 | `probeSendButton` | const | React may need more than one frame to enable the official send button. |
-| 16434 | `readDraft` | const |  |
-| 16442 | `draftConsumed` | const |  |
-| 16445 | `awaitDraftConsumed` | const | 点击 / 接口调用之后统一的「草稿被吃掉了吗」等待（两条路径共用同一个判据）。 |
-| 16556 | `fetchResource` | fn |  |
-| 16590 | `data` | const |  |
-| 16593 | `accounts` | const |  |
-| 16625 | `fetchEnterpriseResource` | fn |  |
-| 16671 | `robustFetchEnterpriseResource` | fn |  |
-| 16694 | `resolveEnterpriseId` | fn |  |
-| 16722 | `retryDelay` | const |  |
-| 16726 | `robustFetchResource` | fn | 重试耗尽仍失败才抛出，由上层按现有错误路径处理。 |
-| 16759 | `fetchCredits` | fn |  |
-| 16818 | `refreshCreditRotationAccounts` | fn |  |
-| 16845 | `rememberCreditRotation` | fn |  |
-| 16857 | `cachedCreditRotationAccounts` | fn |  |
-| 16869 | `listDailyUsage` | fn |  |
-| 16875 | `syncCurrentCreditUsage` | fn |  |
-| 16878 | `task` | const |  |
-| 16924 | `exportSecretKey` | fn |  |
-| 16928 | `decryptLegacyExport` | fn |  |
-| 16946 | `activateAccountForGrowth` | fn |  |
-| 16982 | `handleApiRoute` | fn |  |
-| 17317 | `currentHealth` | const |  |
-| 17422 | `owned` | const |  |
-| 17459 | `owned` | const |  |
-| 18155 | `buildContextTiers` | const | 面板自己的 6 档预设不受影响（那是我们自己的下拉，不读这个数组）。 |
-| 18377 | `uid` | const |  |
-| 18445 | `d` | const |  |
-| 18519 | `html` | const |  |
-| 18623 | `runtimeScriptCompat` | fn |  |
-| 18625 | `read` | const |  |
-| 18927 | `uid` | const |  |
-| 19081 | `dayOf` | const | 积分窗口与 token 窗口取同一个区间：分子分母同区间，否则 credit/1k 会被拉偏。 |
-| 19139 | `finish` | const |  |
-| 19216 | `pad` | const |  |
-| 19224 | `prune` | const |  |
-| 19325 | `active` | const |  |
-| 19326 | `changed` | const |  |
-| 19414 | `worker` | const |  |
-| 19451 | `uid` | const |  |
-| 20118 | `probeModelEndpoint` | fn | 2xx/3xx/401/403/400/405 视为端点真实命中并立即返回；404/5xx/网络错误则继续尝试下一个候选。 |
-| 20482 | `run` | const |  |
-| 20733 | `targetUid` | const |  |
-| 20762 | `targetUid` | const |  |
-| 21113 | `id` | const |  |
-| 21402 | `uid` | const |  |
-| 21403 | `conv` | const |  |
-| 21404 | `safe` | const |  |
-| 21410 | `items` | const |  |
-| 21473 | `key` | const |  |
-| 21486 | `key` | const |  |
-| 21501 | `key` | const |  |
-| 21558 | `uid` | const |  |
-| 21789 | `handleApi` | fn |  |
-| 21790 | `failure` | const |  |
-| 21821 | `stopCaffeinate` | fn |  |
-| 21841 | `stopUserActivity` | fn | 停止防锁屏：清除续期定时器并杀掉 -u 进程（UserIsActive 断言随之释放） |
-| 21849 | `startUserActivityLoop` | fn | 无需辅助功能权限（-u 走系统 IOKit 用户活动断言）。 |
-| 21852 | `tick` | const |  |
-| 21864 | `startCaffeinate` | fn |  |
-| 21895 | `applySleepMode` | fn |  |
-| 21924 | `sleepNow` | fn |  |
-| 21945 | `restoreSleepMode` | fn |  |
-| 21956 | `startServer` | fn |  |
-| 22141 | `cleanup` | const |  |
-| 22158 | `tryListen` | const |  |
-| 22258 | `cleanupClientTmpOnce` | fn | 上游没有回收机制 ⇒ 这里启动跑一次 + 每 24h 一次，只删超过 7 天的条目。 |
-| 22310 | `runAutomationSchedules` | fn |  |
+| 324 | `readAutomationsTolerant` | fn |  |
+| 399 | `dshOpsFindNodeExe` | fn | 探测 WorkBuddy 自带的 node（mcp.json 里 dsh-ops 条目需要绝对路径）。 |
+| 412 | `dshOpsInspectDir` | fn | 读某目录下的部署状态（不抛异常）。 |
+| 432 | `dshOpsReadMcp` | fn | 读 mcp.json（严格：存在但损坏时抛错，绝不覆盖用户配置）。 |
+| 442 | `dshOpsStatus` | fn | 综合状态：安装 / 注册 / 启用。 |
+| 471 | `dshOpsHttpGet` | fn | 下载（跟随重定向，120s 超时，200MB 上限）。 |
+| 499 | `dshOpsUntar` | fn | 最小 tar 解析（npm tarball 为 ustar；只取普通文件，其余跳过）。 |
+| 520 | `dshOpsVerifyIntegrity` | fn | sha512 完整性校验（integrity 形如 sha512-<base64>）。 |
+| 528 | `dshOpsRegister` | fn | 把 dir 写成 mcp.json 的 dsh-ops 一条（幂等，保留既有 disabled 状态；顺手清 0.3.0 残留的 fastctx）。 |
+| 542 | `dshOpsInstall` | fn | 安装：复用已有部署优先；否则从 npm 下载并校验后落盘。 |
+| 599 | `dshOpsToggle` | fn | 启用 / 停用（只改 mcp.json 两条的 disabled）。 |
+| 610 | `dshOpsUninstall` | fn | 从 mcp.json 注销；purge=true 时另删 WorkDaddy 自己装的目录（有 manifest 才删）。 |
+| 1018 | `persistScheduleLedger` | fn |  |
+| 1028 | `noteScheduleSlot` | fn | 槽位命中时登记「这一刻本该发生一次发送」（由 createScheduleTicker 的 onSlot 回调触发） |
+| 1048 | `recordScheduleSlotOutcome` | fn | 运行结束后回填结果。只有登记过的槽位才回填（手动/事件/interval 运行不带 slot） |
+| 1068 | `scheduleVerifyNotify` | fn |  |
+| 1078 | `runScheduleVerify` | fn | 一拍：找出「该发而没发成」的槽位 → 写桌面人话报告 + 弹一次汇总提示 + 标记已上报 |
+| 1085 | `nameOf` | const |  |
+| 1135 | `waitForManualCdpReady` | fn |  |
+| 1145 | `loadApiToken` | fn | 用 wx + 重读避免两个 watchdog 进程启动竞态时各自生成一枚 token。 |
+| 1146 | `valid` | const |  |
+| 1172 | `diagnosticsEnabled` | fn |  |
+| 1180 | `redactDiagnosticText` | fn |  |
+| 1193 | `shouldPersistBreadcrumb` | fn |  |
+| 1199 | `validCdpPort` | fn |  |
+| 1203 | `readCdpPortFile` | fn |  |
+| 1213 | `writeCdpPortFile` | fn |  |
+| 1228 | `readUiPortFile` | fn |  |
+| 1232 | `writeUiPortFile` | fn |  |
+| 1247 | `cdpPortCandidates` | fn |  |
+| 1249 | `add` | const |  |
+| 1257 | `isLocalPortAvailable` | fn |  |
+| 1261 | `finish` | const |  |
+| 1276 | `findAvailableCdpPort` | fn |  |
+| 1283 | `selectCdpPort` | fn |  |
+| 1341 | `updateBusy` | fn |  |
+| 1345 | `updateSnapshot` | fn |  |
+| 1353 | `sameUpdate` | fn |  |
+| 1357 | `reportUpdateError` | fn |  |
+| 1363 | `recoverUpdateAttempt` | fn |  |
+| 1387 | `updateSourceOrder` | fn | 源尝试顺序：粘性源优先，其余按 UPDATE_SOURCES 定义顺序补齐 |
+| 1392 | `updateDebug` | fn |  |
+| 1393 | `scrub` | const |  |
+| 1423 | `writeUpdateAttempt` | fn |  |
+| 1434 | `macWorkDaddyAppPath` | fn |  |
+| 1457 | `resolveApplyUpdateVbs` | fn |  |
+| 1476 | `semverCompare` | fn | 简单 semver 比较：a > b → 1，a < b → -1，相等 → 0（忽略预发布后缀） |
+| 1489 | `hardTimeout` | fn | 这里用独立定时器到点强制 destroy + reject，保证「检查更新」不会长时间挂着。返回取消函数。 |
+| 1501 | `httpsGet` | fn | 带超时的 HTTPS GET（返回 statusCode + body + headers） |
+| 1530 | `githubAuthHeaders` | fn |  |
+| 1540 | `latestTagViaHtml` | fn | 这条路径不消耗 GitHub API 配额，是 API 被限流时的兜底检测手段（拿不到资产名与 SHA-256）。 |
+| 1564 | `deterministicAssetURL` | fn | 用于 API 被限流、只剩「网页检测」时的下载兜底；URL 可用不代表有 SHA-256。 |
+| 1571 | `selectUpdateAsset` | fn |  |
+| 1579 | `validUpdateIdentity` | fn |  |
+| 1587 | `updateTargetPath` | fn |  |
+| 1593 | `shaFromReleasePage` | fn | 网页兜底专用：从 Release 页面正文取当前 profile 安装包的 SHA-256（不消耗 API 配额）。 |
+| 1605 | `parseSha256` | fn | 多渠道发布只接受与安装包名称绑定的摘要，展示文案长度不影响校验。 |
+| 1615 | `parseSha256Map` | fn | Gitee 镜像没有 asset.digest 字段，多资产发布必须在 notes 里逐文件给哈希。 |
+| 1625 | `normalizeAssetSha256` | fn |  |
+| 1630 | `expectedUpdateSha256` | fn |  |
+| 1635 | `checkUpdate` | fn | 仅检查阶段允许刷新元数据，安装就绪状态只对原目标有效。 |
+| 1648 | `checkUpdateOnce` | fn |  |
+| 1726 | `applyCache` | const | 二次兜底：读上次成功缓存。只认同一仓库的缓存，避免换源后读到旧数据。 |
+| 1793 | `versionCheckPayload` | fn | 「关于」页需要的版本汇总字段 |
+| 1816 | `updateDownloadCandidates` | fn |  |
+| 1822 | `updateDownloadChannel` | fn |  |
+| 1834 | `invalidUpdateResponse` | fn |  |
+| 1840 | `probeUpdateRoute` | fn | 每条线路共用一个截止时间，重定向不会延长测速。 |
+| 1844 | `cancel` | const |  |
+| 1857 | `visit` | fn |  |
+| 1891 | `rankUpdateRoutes` | fn |  |
+| 1912 | `preferFasterRoute` | fn |  |
+| 1918 | `downloadUpdate` | fn |  |
+| 1935 | `streamUpdateAsset` | fn | 单通道流式下载：跟随 302 但不覆写 updateState.dmgUrl（否则失败后无法回退其它候选） |
+| 1941 | `fail` | const |  |
+| 1952 | `armStall` | const |  |
+| 2012 | `downloadUpdateInternal` | fn |  |
+| 2068 | `tryCandidate` | const |  |
+| 2139 | `sha256File` | fn | 计算文件 SHA-256 |
+| 2143 | `inspectPackagedApp` | fn |  |
+| 2160 | `packagedAppVersionError` | fn |  |
+| 2174 | `validateUpdateArtifact` | fn | 和旧版残留文件都可能留下普通文件。hdiutil imageinfo 是 macOS UDIF 的确定性预检。 |
+| 2226 | `apiHostForAccount` | fn |  |
+| 2242 | `normTs` | fn | 时间戳归一化：秒/毫秒/字符串 → 毫秒；无效返回 null |
+| 2250 | `httpJson` | fn | 带超时的 JSON 请求（返回解析后的 JSON；解析失败回退 {code,message}） |
+| 2290 | `buildSeamlessAuthFile` | fn | （{account, auth, accounts, allAccounts}，与 lib.js switchTo 写回的格式一致） |
+| 2357 | `scheduleOAuthStateCleanup` | fn |  |
+| 2363 | `saveSeamlessAccount` | fn | 把无感登录采集到的账号写入 accounts/<uid>.info 备份（不触碰当前登录文件） |
+| 2384 | `oauthPollOnce` | fn | 轮询一次授权结果：未完成返回 {done:false}；完成则入库并返回账号信息 |
+| 2413 | `accData` | const |  |
+| 2425 | `extractAppFromDmg` | fn | 从 dmg 中解出 WorkDaddy.app 到 UPDATE_DIR（挂载→拷贝→卸载），返回 app 目录 |
+| 2474 | `applyUpdate` | fn | 由 Inno Setup 确认 WorkBuddy 已退出、替换文件并启动新版。 |
+| 2485 | `applyUpdateOnce` | fn |  |
+| 2511 | `markAttemptFailure` | const |  |
+| 2520 | `markSpawnFailure` | const |  |
+| 2634 | `rotateLogsIfNeeded` | fn | logWriteCount 声明在文件前部（模块初始化阶段也要能写日志，见那里的注释） |
+| 2649 | `log` | fn |  |
+| 2660 | `isLockPermissionError` | fn |  |
+| 2664 | `reportDaemonLockFallback` | fn |  |
+| 2674 | `isCurrentWindowsDaemonProcess` | fn |  |
+| 2709 | `acquireDaemonLock` | fn | Windows 数据目录锁不可写时，使用同一台机器用户临时目录中的哈希锁继续保证单实例。 |
+| 2766 | `releaseDaemonLock` | fn |  |
+| 2785 | `selectWorkBuddyAuthMode` | fn |  |
+| 2803 | `alignOfficialAuthStore` | fn |  |
+| 2839 | `scheduleBackup` | fn |  |
+| 2872 | `authWatchDirs` | fn | 兜底：登录文件本身变化（每次打开/刷新 WorkBuddy 都会重写该文件）。 |
+| 2874 | `add` | const |  |
+| 2884 | `handleAuthFsEvent` | fn |  |
+| 2908 | `refreshOfficialAuthWatch` | fn |  |
+| 2970 | `settlePendingReloadInjection` | fn |  |
+| 2982 | `armPendingReloadInjection` | fn |  |
+| 3004 | `runPendingReloadInjection` | fn |  |
+| 3031 | `findCdpEndpoint` | fn |  |
+| 3040 | `ports` | const | 不会退化成「只看标题」的猜测，也就不会误连兄弟端。 |
+| 3075 | `targetsBelongToProfile` | fn |  |
+| 3095 | `isWorkBuddyCdpTarget` | fn |  |
+| 3101 | `getPageTarget` | fn |  |
+| 3107 | `cleanupForeignInjectedTargets` | fn |  |
+| 3115 | `cleanupForeignInjectedTarget` | fn |  |
+| 3124 | `finish` | const |  |
+| 3169 | `cdpFocusDiagnostics` | fn |  |
+| 3183 | `cdpMouseClick` | fn |  |
+| 3207 | `cdpSend` | fn |  |
+| 3221 | `settle` | const |  |
+| 3248 | `cdpActivatePage` | fn | 激活页面（强制 lifecycle active + 置前），供 cdpSend 自动恢复与 devtools-proxy 保活复用 |
+| 3249 | `raw` | const |  |
+| 3261 | `connectCdp` | fn |  |
+| 3349 | `waitForPageReadyThenDispatch` | fn |  |
+| 3351 | `retry` | const |  |
+| 3364 | `dispatchAutomationEvent` | fn |  |
+| 3400 | `onCdpEvent` | fn |  |
+| 3408 | `url` | const |  |
+| 3498 | `resetClientDebugState` | fn |  |
+| 3508 | `updateClientDebugState` | fn | clientRunning: true=进程在跑 / false=没跑 / null=未知（探测失败时不计数，避免误报） |
+| 3533 | `readRecentSessionModelId` | fn | 从当前会话最新 jsonl 尾部读最后一次成功调用的模型 id（用于消息流限流兜底，绝不编造 unknown-model）。 |
+| 3572 | `readLimitMessage` | fn |  |
+| 3577 | `recordModelRateLimitFromMessage` | fn |  |
+| 3579 | `hits` | const |  |
+| 3613 | `recordModelRateLimitFromBanner` | fn |  |
+| 3621 | `hits` | const |  |
+| 3649 | `scanWorkBuddyTranscriptLimits` | fn |  |
+| 3675 | `safeClientRunning` | fn |  |
+| 3704 | `lightClientRunning` | fn | 本函数只回答「在不在跑」。 |
+| 3748 | `clientRunningRefreshDelay` | fn | 不提供 process，顶层读取会直接抛 ReferenceError。 |
+| 3756 | `refreshClientRunning` | fn |  |
+| 3778 | `startClientRunningMonitor` | fn | --probe-client-running 也会加载本文件，提前刷新会递归拉起探测子进程。 |
+| 3789 | `clientRecoveryBlocked` | fn |  |
+| 3797 | `quitForClientRecovery` | fn | 只用于 macOS 状态页恢复。取消退出、超时、进程状态未知均停止，不进入强杀路径。 |
+| 3804 | `clientStandby` | fn |  |
+| 3808 | `cdpLoop` | fn |  |
+| 3865 | `ideSend` | fn |  |
+| 3884 | `ideInjectPage` | fn |  |
+| 3931 | `ideConnectPage` | fn |  |
+| 3989 | `ideSyncScan` | fn |  |
+| 4022 | `reloadIdeWorkbenchWindows` | fn | 会触发 clearHistoryIndexCache。reload 后 loadEventFired 处理器会自动补注入。 |
+| 4041 | `plannedRelaunchDevMode` | fn | 计算「即将以调试端口拉起」的客户端登录模式：5.14.1+ 版本化主程序必为 dev（true），其余为 false/null。 |
+| 4058 | `buildFastSwitchStopExpr` | fn | 可能在切到目标账号后继续往副本会话写文件（实测在 B 副本产生独有分支，触发 mtime 双向冲突自锁）。 |
+| 4079 | `stopActiveGenerationBeforeFastSwitch` | fn |  |
+| 4133 | `fastSwitchConfigPath` | fn | 并轮询页面内 wb.account.profile().uid 确认目标账号真的生效；超时或失败回退退出重启。 |
+| 4135 | `readFastSwitchConfig` | fn |  |
+| 4144 | `writeFastSwitchConfig` | fn |  |
+| 4150 | `buildTargetAccountSnapshotFromDisk` | fn |  |
+| 4170 | `buildRepairNavUrlExpression` | fn |  |
+| 4172 | `embed` | const |  |
+| 4178 | `fix` | fn |  |
+| 4197 | `navigateWorkBuddyForAccountSwitch` | fn |  |
+| 4252 | `restartWorkBuddyForAccountSwitch` | fn |  |
+| 4326 | `reloadWorkBuddyPage` | fn |  |
+| 4328 | `withTimeout` | const |  |
+| 4370 | `autoFocusSessionByTitle` | fn | 并自动展开折叠的分组；最长约 26s，找不到则静默放弃。 |
+| 4493 | `queryWindowsWorkBuddyProcesses` | fn |  |
+| 4507 | `resolveWorkBuddyBinary` | fn |  |
+| 4510 | `tryFile` | const |  |
+| 4522 | `psCmd` | const |  |
+| 4551 | `addCandidate` | const |  |
+| 4558 | `psQuote` | const |  |
+| 4636 | `runCommand` | fn |  |
+| 4643 | `finish` | const |  |
+| 4667 | `restoreWorkBuddyWindow` | fn | Windows 的 WorkBuddy 可能记住“最小化到托盘”状态；重启后显式恢复主窗口，避免只看到托盘图标。 |
+| 4722 | `restoreWorkBuddyWindowWhenReady` | fn |  |
+| 4731 | `verifiedWindowsWorkBuddyProcesses` | fn |  |
+| 4747 | `revalidateWindowsWorkBuddyProcess` | fn |  |
+| 4764 | `linuxWorkBuddyPids` | fn |  |
+| 4788 | `workBuddyRunning` | fn |  |
+| 4805 | `waitForWorkBuddyExit` | fn |  |
+| 4820 | `waitForWorkBuddyExitTolerant` | fn |  |
+| 4833 | `gracefulWindowCandidates` | fn | 只排除由原生参数明确标识的无窗口辅助进程；识别不出主进程时维持原流程。 |
+| 4845 | `quitWorkBuddy` | fn |  |
+| 4891 | `detail` | const |  |
+| 4923 | `findWorkDaddyApp` | fn | 探测 WorkDaddy.app 位置（macOS 专用：退出登录后打开它，由其 launcher 以 CDP 模式重启 WorkBuddy 并注入组件） |
+| 4949 | `resolveLauncherHome` | fn |  |
+| 4959 | `resolveLinuxLaunchTarget` | fn |  |
+| 4974 | `relaunchWorkBuddy` | fn | 重新启动 WorkBuddy：macOS 优先走 WorkDaddy.app launcher；Windows 直接带 CDP 参数重启 exe |
+| 5052 | `clickByText` | fn |  |
+| 5098 | `findByText` | fn |  |
+| 5127 | `CLAIM_TEXTS` | const | ================= 自动领取积分（轮询点击"立即领取"） ================= |
+| 5133 | `claimDebugFile` | fn | 临时调试日志：把领取查找过程写到 /tmp，方便排查"明明有按钮却识别不到" |
+| 5136 | `claimLog` | fn |  |
+| 5144 | `sleep` | fn |  |
+| 5149 | `waitPageLoaded` | fn | 等待页面加载完成（reload 后调用），超时返回 false |
+| 5196 | `automationStateFile` | const |  |
+| 5197 | `readAutomationState` | fn |  |
+| 5200 | `writeAutomationState` | fn |  |
+| 5206 | `automationAccountStatus` | fn |  |
+| 5240 | `automationDeepLocatorExpression` | fn |  |
+| 5255 | `first` | fn |  |
+| 5260 | `choose` | fn |  |
+| 5261 | `firstByAttribute` | fn |  |
+| 5271 | `automationDomAction` | fn |  |
+| 5272 | `assertActive` | const |  |
+| 5285 | `read` | const |  |
+| 5341 | `automationHttpRequest` | fn |  |
+| 5367 | `automationPublicRun` | fn |  |
+| 5375 | `automationPanelSetInputActive` | fn | 运行结束若运行前面板本是展开的，再走「点机器人按钮」同一条 setOpen(true) 恢复。全程可逆。 |
+| 5390 | `automationPanelSetOpen` | fn |  |
+| 5398 | `automationPanelIsOpen` | fn | 读当前面板是否展开（.wbs-panel 是否带 .show，且视觉可见） |
+| 5407 | `automationClearStaleHideTag` | fn | daemon 重启/运行中断可能残留，页面会一直面板不可见）。无 tag 时是 no-op，不影响面板开合状态。 |
+| 5420 | `automationMarkerProbeExpression` | fn | 返回值 { lastText, lastDone, rowCount } |
+| 5435 | `automationNotifyToast` | fn |  |
+| 5465 | `forceReleaseAccountSwitchGate` | fn | 强制释放陈旧闸门；返回是否真的释放了。 |
+| 5473 | `clearStaleAccountSwitchGate` | fn | 占用超硬上限即视为上一轮异常退出（只在新调用者进来时惰性判定，不起定时器）。 |
+| 5488 | `isAutoCopyJobSettled` | fn | 本地作业模型：status ∈ queued\|running\|done\|partial\|conflict\|error\|paused，没有完成 Promise。 |
+| 5489 | `assertAutoCopySucceeded` | fn |  |
+| 5495 | `recordAccountSyncResult` | fn |  |
+| 5507 | `switchGateLog` | fn |  |
+| 5514 | `assertAccountSwitchIdle` | fn |  |
+| 5542 | `automationSwitchProgress` | fn |  |
+| 5550 | `waitAutomationSyncBounded` | fn | 等入向同步「落定且成功」。被停止时立刻抛出（让上层走收尾），超时抛错而不是无限等。 |
+| 5567 | `drainAutoCopyJobBounded` | fn | 停止后仍要等正在写盘的作业落定再释放账号锁 —— 提前释放会让「还原账号」与文件提交撞车。 |
+| 5573 | `acquireAutomationAccountSwitch` | fn | 抢账号锁：忙碌时**有界等待**（上游是无限轮询），超时抛错。 |
+| 5621 | `limitFailoverManualPublic` | fn |  |
+| 5640 | `readLimitFailoverState` | fn |  |
+| 5649 | `writeLimitFailoverState` | fn |  |
+| 5660 | `limitFailoverAccounts` | fn | 全量账号（保证顺序）+ 已缓存的积分段（若该账号被查过积分）。 |
+| 5674 | `orderCheckinAccounts` | fn | 未知到期时间排最后；到期时间相同保持原顺序（稳定排序，同上游 accountCreditCache.order 语义）。 |
+| 5690 | `runCdpExpression` | fn |  |
+| 5702 | `readLimitBanner` | fn |  |
+| 5717 | `readStructuredError` | fn |  |
+| 5721 | `readLiveModel` | fn |  |
+| 5725 | `setLiveModel` | fn |  |
+| 5729 | `readLastUserTaskText` | fn |  |
+| 5737 | `readFailoverSnapshot` | fn |  |
+| 5753 | `pickWorkbuddyDaemonClient` | fn |  |
+| 5755 | `walk` | fn |  |
+| 5792 | `cloudAgentCallExpression` | fn | 拼一次「渲染层调用 daemonClient[method](params)」的自包含表达式。 |
+| 5807 | `cloudAgentCall` | fn | 调一次云侧能力，永不外抛 —— 失败以 `{ok:false,error}` 返回，便于上层分类。 |
+| 5824 | `edgeSyncMappingDbPath` | fn |  |
+| 5839 | `getEdgeSyncDb` | fn |  |
+| 5852 | `readEdgeSyncRows` | fn |  |
+| 5865 | `listLocalSessionIds` | fn | 本地仍存在的会话 id 集合（跨全部账号）——只有「本地已没了」的才算残留。 |
+| 5891 | `probeCloudConversations` | fn |  |
+| 5918 | `collectCloudGhosts` | fn |  |
+| 5956 | `purgeCloudConversations` | fn |  |
+| 5990 | `purgeCloudCopiesAfterLocalDelete` | fn |  |
+| 6007 | `waitCloudClientReady` | fn | 切号会让页面整页 reload，React 树随之重建 —— 等 daemon 客户端重新挂上再动手。 |
+| 6025 | `purgeCloudGhostsSwitching` | fn |  |
+| 6034 | `switchBack` | const |  |
+| 6075 | `limitReplyStartedExpression` | fn | 续跑是否已经"跑起来"：消息流里出现流式请求，或最后一条是 assistant。 |
+| 6085 | `limitReplyStarted` | fn |  |
+| 6090 | `taskHasFailoverStep` | fn | 找出启用中、且带 account.failoverContinue 步骤的任务（不写死 id，用户改名换 id 也能用）。 |
+| 6097 | `findLimitFailoverTask` | fn |  |
+| 6101 | `runningLimitFailoverRun` | fn |  |
+| 6105 | `waitLimitVerdict` | fn |  |
+| 6130 | `runLimitFailoverCore` | fn |  |
+| 6161 | `hits` | const |  |
+| 6450 | `buildLimitFailoverPorts` | fn |  |
+| 6535 | `limitFailoverDesktopLogDir` | fn |  |
+| 6544 | `writeAccountSwitchDesktopLog` | fn | 写桌面日志。**任何情况下都不抛**：日志写不出来不能影响切号本身。 |
+| 6558 | `limitFailoverNotify` | fn |  |
+| 6566 | `readLimitReplyIdle` | fn |  |
+| 6570 | `limitFailoverAccountByUid` | fn |  |
+| 6576 | `limitFailoverPrimaryUid` | fn |  |
+| 6584 | `limitFailoverBlockedUntil` | fn | 两处一旦口径分叉，「选备选账号」与「等主账号窗口」就会各按各的时间走。 |
+| 6590 | `limitFailoverLiveRole` | fn | 当前账号相对这次切号计划的状态：target(还在续跑账号) / primary(已经回到主账号) / other / unknown |
+| 6599 | `cancelLimitFailoverSwitchBack` | fn |  |
+| 6612 | `limitFailoverPlanCancelled` | fn |  |
+| 6616 | `finishLimitFailoverSwitchBack` | fn |  |
+| 6639 | `waitLimitFailoverChunks` | fn | 分片等待：期间随时可被「新一轮切号 / 手动切号 / 取消」打断 |
+| 6654 | `runLimitFailoverSwitchBack` | fn |  |
+| 6655 | `isCancelled` | const |  |
+| 6656 | `elapsedMs` | const |  |
+| 6657 | `stopIfUnsafe` | const |  |
+| 6777 | `scheduleLimitFailoverSwitchBack` | fn |  |
+| 6812 | `handleLimitFailoverOutcome` | fn | 注意 skip 不算「触发」，不写日志也不排切回。 |
+| 6874 | `idleSwitchbackBusy` | fn | 此刻是否「不该抢账号」：任何任务在跑、切号在飞、切回计划待执行都算 |
+| 6884 | `readSessionActivity` | fn |  |
+| 6889 | `idleSwitchbackPublicState` | fn |  |
+| 6922 | `runIdleSwitchBack` | fn | 真正执行一次「闲置切回」。切之前把所有前置条件再确认一遍（等待期间世界可能已经变了）。 |
+| 7000 | `idleSwitchbackTick` | fn |  |
+| 7059 | `startIdleSwitchbackTicker` | fn |  |
+| 7074 | `withAccountPrefTimeout` | fn |  |
+| 7083 | `captureAccountPrefSyncSnapshot` | fn |  |
+| 7125 | `applyAccountPrefSyncAfterSwitch` | fn |  |
+| 7152 | `automationSwitchAccount` | fn |  |
+| 7214 | `readAutomationTurnState` | fn | ⚠️ hydration 不算「在飞」：历史还在加载时切号是安全的（v1.3.16 的教训）。 |
+| 7221 | `waitForAutomationReplySettle` | fn | 等「当前会话没有在生成的回合」，最长 maxMs。ok:false 表示等满预算仍在生成。 |
+| 7239 | `automationSwitchAccountWithSync` | fn | 行为与改动前完全一致 —— 闸门只加在「切完号要跑 steps」这一条路径上。 |
+| 7252 | `runSwitch` | const | 会把其它运行的 DOM/发送步骤一起堵死（withInput 是模块级共享闸门）。 |
+| 7275 | `automationRestoreAccountDeferring` | fn | 而硬切会掐死在跑的定时任务；代价不对等。 |
+| 7287 | `automationAccountSwitchGuarded` | fn |  |
+| 7309 | `automationNotificationNamespace` | fn |  |
+| 7315 | `startAutomationRun` | fn |  |
+| 7331 | `isCancelled` | const |  |
+| 7334 | `appendRunLog` | const |  |
+| 7349 | `panelPrepare` | const |  |
+| 7361 | `withInput` | const |  |
+| 7378 | `unconfirmedSendError` | const | ⚠️ 语义对齐 daemon.js 里那条既有政策：Do not retry an unconfirmed send. |
+| 7388 | `readSession` | const | 必须保持原语义，否则会波及后面的「发送是否被受理」判定）。 |
+| 7396 | `sessionAction` | const |  |
+| 7404 | `openedUid` | const |  |
+| 7435 | `accountUid` | const |  |
+| 7531 | `completionReport` | const |  |
+| 7558 | `publicAccounts` | const |  |
+| 7559 | `publicCurrent` | const |  |
+| 7562 | `sessionActionWithReceipt` | const | 定时任务核验台账把它当成 success 的凭据存起来（不改任何发送行为，只是旁路记录）。 |
+| 7637 | `resumeAutomationAfterNavigation` | fn |  |
+| 7648 | `todayStr` | fn |  |
+| 7650 | `z` | const |  |
+| 7654 | `loadCheckinCache` | fn |  |
+| 7661 | `saveCheckinCache` | fn |  |
+| 7686 | `accountBackupSignature` | fn | 备份文件的「指纹」（mtime+size）：文件换了，落盘的那份刷新时间就不再可信。 |
+| 7695 | `loadTokenRefreshState` | fn |  |
+| 7706 | `saveTokenRefreshState` | fn |  |
+| 7720 | `persistedTokenRefreshState` | fn | 只有「备份文件未变」时，落盘的那份刷新时间才可信（否则宁可当没刷过）。 |
+| 7726 | `rememberTokenRefreshSuccess` | fn |  |
+| 7743 | `listAccountsWithRuntimeTokenCache` | fn |  |
+| 7770 | `persistRefreshedAccount` | fn |  |
+| 7792 | `refreshAccountBackupToken` | fn | 账号备份刷新：同 uid 复用在途任务，读 → 刷 → 按原信封加密写回。 |
+| 7803 | `refreshAccountBackupTokenExecute` | fn |  |
+| 7874 | `refreshAllAccountTokensOnPanelOpen` | fn |  |
+| 7876 | `task` | const |  |
+| 7882 | `worker` | const |  |
+| 7915 | `isDefiniteAuthRefreshError` | fn | 刷新失败是否属于「服务端明确拒绝凭据」；网络/本地异常仅告警，不阻断切号。 |
+| 7926 | `precheckTargetCredentialsBeforeSwitch` | fn |  |
+| 7952 | `prepareLiveAuthBeforeSwitch` | fn | 切号前等在途刷新落盘，把当前实时登录态对齐备份，并预检目标账号凭据。 |
+| 7971 | `dailyCheckin` | fn |  |
+| 8020 | `claimDailyForUid` | fn |  |
+| 8029 | `performAccountCheckin` | fn |  |
+| 8077 | `injectWidget` | fn | 通过 CDP 把右下角组件注入到 WorkBuddy 渲染进程（幂等，可反复调用） |
+| 8143 | `desc` | const |  |
+| 8192 | `buildInjectScript` | fn |  |
+| 8234 | `html` | fn |  |
+| 8236 | `set` | method |  |
+| 8239 | `set` | method |  |
+| 8242 | `value` | method |  |
+| 8293 | `waitForCdpReady` | fn | c. 都不成才把原始错误交出去，由 launcher 按自己的节奏继续重试。 |
+| 8306 | `ideChannelMounted` | fn |  |
+| 8313 | `injectWidgetManual` | fn |  |
+| 8335 | `readCdpTargets` | fn |  |
+| 8346 | `readLogTail` | fn |  |
+| 8357 | `collectDiagnostics` | fn |  |
+| 8382 | `writeDiagnosticsSnapshot` | fn |  |
+| 8426 | `codeBuddyProfileOwnerIds` | fn | 认不出来的 owner 保留（可能是删掉的账号或旧安装留下的），宁可多算也不静默丢。 |
+| 8436 | `codeBuddyForeignOwnerIds` | fn |  |
+| 8447 | `assertCodeBuddySessionsIdle` | fn | 渲染层问不到。运行中的会话被改归属会丢正文，所以写入前必须先问一次。 |
+| 8450 | `sessions` | const |  |
+| 8456 | `sqliteRun` | fn |  |
+| 8459 | `sqliteQuery` | fn |  |
+| 8474 | `officialSlotOf` | fn | 本地时区槽位 `YYYY-MM-DDTHH:MM`（与 scheduled-send 的 localSlot 同格式）。 |
+| 8475 | `pad` | const |  |
+| 8492 | `readOfficialAutomations` | fn |  |
+| 8503 | `items` | const |  |
+| 8537 | `findOfficialSlotConflicts` | fn |  |
+| 8566 | `sessionPayloadExists` | fn | 会话载荷确实存在，并逐级拒绝符号链接/普通文件后再创建缺失目录。 |
+| 8585 | `createDirectoryNoFollow` | fn |  |
+| 8608 | `repairMissingSessionWorkspaces` | fn |  |
+| 8682 | `sessionRangeMs` | fn |  |
+| 8693 | `isCopyableSessionEntry` | fn | 并跳过目标已是源的同 inode 硬链接（内容已物理同源），避免 fs.cp 抛 EINVAL 误记 failedFiles。 |
+| 8714 | `copySessionFiles` | fn | workspace/sessions/<id>/ 产物目录留到第二阶段单独复制，避免单条会话堵死整条串行队列。 |
+| 8718 | `copyOne` | const |  |
+| 8745 | `onlyCopyable` | const | 另外跳过已是同 inode 硬链接的目标文件（产物硬链接去重后的必然形态），防 fs.cp EINVAL。 |
+| 8848 | `sessionBodyMtime` | fn |  |
+| 8865 | `sessionContentMtime` | fn |  |
+| 8869 | `visit` | const |  |
+| 8903 | `directoryStats` | fn |  |
+| 8932 | `measurePathBytes` | fn | 单条路径的体积：文件取 stat.size，目录递归求和。与 directoryStats 同口径（跳过符号链接）。 |
+| 8943 | `sessionBucketPaths` | fn | 会话的全部本地路径，供体积统计与产物复制复用。 |
+| 8969 | `sessionContentSize` | fn | 会话总体积 + 其中「产物目录」（workspace/sessions/<id>/）的体积。 |
+| 8984 | `formatByteSize` | fn | 人类可读体积，用于日志与进度提示。 |
+| 8995 | `autoCopySessionLabel` | fn | 会话展示名，用于进度条上「正在处理哪个会话」。 |
+| 9015 | `sortAutoCopyPlanBySize` | fn |  |
+| 9035 | `readCopyManifestCache` | fn |  |
+| 9046 | `invalidateCopyManifestCache` | fn | 让缓存失效（写完清单后必须调，否则下一次排序还会拿到旧解析结果）。 |
+| 9055 | `deriveCopyManifestFromCache` | fn |  |
+| 9082 | `workspaceLinkMode` | fn | 读取 meta.autoCopy.workspaceLinkMode（'link' \| 'copy'），缺省为 link。 |
+| 9093 | `detectWorkspaceLinkSupport` | fn | 一次性探测：当前卷是否支持硬链接。失败则本进程内永久回落复制。 |
+| 9115 | `emptyWorkspaceCounters` | fn |  |
+| 9123 | `transferWorkspaceTree` | fn |  |
+| 9131 | `copyFileAt` | const |  |
+| 9224 | `copySessionWorkspacePayload` | fn |  |
+| 9246 | `outcome` | const |  |
+| 9258 | `yieldAutoCopyToRenderer` | fn | reliable source of truth; choose the freshest on-disk snapshot first. |
+| 9279 | `syncAutoCopyLineage` | fn | 不变量 I-1：全表 status='archived' 的行只允许属于主账号。 |
+| 9413 | `changedSinceBaseline` | const | 若还让它拦在前面 return，内容判据永远走不到 —— 两条判据同时存在只会互相打架。 |
+| 9437 | `forcedSource` | const | content 模式那两道闸门用的是另一个独立布尔 forcePinnedSource（见上）。 |
+| 9449 | `trackPayload` | const |  |
+| 9507 | `sleepMs` | const |  |
+| 9618 | `autoCopyConflictSnapshot` | fn | 硬合会产出重复/错序的 tool_call 配对 —— 宁可让用户选一份，也不自动产出坏会话。 |
+| 9664 | `listAutoCopyConflicts` | fn |  |
+| 9677 | `dismissAutoCopyConflict` | fn | 只推进标尺、不碰会话内容 —— 这是「默认安全」的那一半：解掉自锁，数据一个字节都不动。 |
+| 9691 | `preferAutoCopyConflict` | fn | 「以某个账号为准覆盖其余」——会丢数据，只在用户显式选择时调用。 |
+| 9717 | `deleteSessionsCore` | fn | 删主账号的会话 → 向下级联，其他账号的同源副本一起删；删非主账号 → 只删本账号那一份。 |
+| 9817 | `readNativeDeleteSweep` | fn |  |
+| 9824 | `saveNativeDeleteSweep` | fn |  |
+| 9837 | `pendingNativeDeletes` | fn | 水位线之后的待处理软删（只读，供进度展示与 sweep 使用） |
+| 9844 | `sweepNativeSessionDeletes` | fn |  |
+| 9916 | `readArchiveIsolation` | fn |  |
+| 9923 | `saveArchiveIsolation` | fn |  |
+| 9937 | `archiveIsolationEnabled` | fn |  |
+| 9942 | `collectArchivedCopyState` | fn | 只读：全表 archived 活行 + 血缘登记索引（判定「这份副本在主账号那边还在不在」用） |
+| 9958 | `members` | const |  |
+| 10026 | `listArchivedCrossAccountCopies` | fn | 只读报告：主账号该留的 / 其他账号该清的 / 归类不明只上报的 |
+| 10075 | `purgeLocalSessionCopyCore` | fn |  |
+| 10107 | `purgeArchivedCrossAccountCopies` | fn |  |
+| 10158 | `sweepArchivedCopies` | fn | 常驻拍子：只在「当前登录账号 ≠ 主账号」时删该账号名下的归档行（判定链见段首注释） |
+| 10235 | `summarizeSessionImportErrors` | fn |  |
+| 10245 | `archiveRelativePath` | fn |  |
+| 10249 | `collectSessionArchiveFiles` | fn |  |
+| 10252 | `collect` | const |  |
+| 10292 | `ensureArchiveParentNoFollow` | fn |  |
+| 10311 | `restoreSessionArchiveFiles` | fn |  |
+| 10334 | `restoreStagedSessionArchiveFiles` | fn | from a JSON API payload or an unverified archive entry. |
+| 10365 | `getSessionSyncCache` | fn |  |
+| 10388 | `scheduleSessionSyncCacheSave` | fn | timer.unref() —— 缓存是尽力而为的，绝不允许它拖住 daemon 退出。 |
+| 10404 | `isTaskSessionRecord` | fn |  |
+| 10409 | `sqlPlaceholders` | fn |  |
+| 10413 | `insertCopiedSession` | fn |  |
+| 10443 | `createForkSession` | fn |  |
+| 10483 | `prepareSessionExport` | fn |  |
+| 10500 | `exportSessions` | fn |  |
+| 10514 | `validImportedSessionUid` | fn |  |
+| 10520 | `importSessions` | fn |  |
+| 10524 | `importSessionArchives` | fn |  |
+| 10572 | `adoptExistingCopyTarget` | fn |  |
+| 10616 | `copySessionRecord` | fn |  |
+| 10633 | `perform` | const |  |
+| 10644 | `finishAutoDirty` | const |  |
+| 10648 | `retain` | const |  |
+| 10787 | `getSessionDirtyIndex` | fn |  |
+| 10795 | `scheduleSessionDirtySave` | fn |  |
+| 10812 | `markSessionDirty` | fn | 记一条脏标记；**只有真变化才置脏**（同一时刻的重复通知不写盘）。 |
+| 10825 | `markSessionDirtyBaseline` | fn | renderer 建立基线（`body.ready`）。未建基线的账号一律 fail-open = 全当脏。 |
+| 10830 | `clearSessionDirty` | fn | 清一条脏标记；`expectedAt` 不匹配就不清（**并发到来的新事件不许被旧的在飞清理抹掉**）。 |
+| 10839 | `autoCopyDirtyFastpathEnabled` | fn | 批次 3 的开关：**默认关**（文件缺失 / 内容不是 {enabled:true} 都算关）。每次规划读一次。 |
+| 10855 | `isAutoCopyRowCleanByDirty` | fn |  |
+| 10860 | `lineageId` | const |  |
+| 10869 | `buildAutoCopyPlan` | fn |  |
+| 10952 | `isAutoCopyPausedError` | fn |  |
+| 10959 | `beginRendererReloadPriority` | fn |  |
+| 10974 | `hasPendingAutoCopyTo` | fn |  |
+| 10983 | `pruneAutoCopyJobs` | fn |  |
+| 10993 | `runAutoCopyQueue` | fn |  |
+| 11026 | `autoCopyAfterAccountSwitch` | fn | 三个调用点统一走这里，别再各写一份（写散了必然漏）。 |
+| 11093 | `enterSwitchFlowRunner` | fn | 进入一个切号流程；返回**幂等**的退出函数（重复调用不会把计数减成负）。 |
+| 11122 | `setSwitchFlowPhase` | fn |  |
+| 11128 | `terminal` | const |  |
+| 11163 | `readSwitchFlowState` | fn | 读状态（惰性过期：终态留 TTL 供渲染层读到，过期即清）。 |
+| 11175 | `requestSwitchFlowCancel` | fn | 「关闭弹窗」：置取消位 + 立刻请求中止复制（worker 在下个检查点收尾，不是硬停）。 |
+| 11233 | `waitPreSyncSettled` | fn |  |
+| 11287 | `preSyncBeforeSwitch` | fn |  |
+| 11363 | `sids` | const |  |
+| 11405 | `resolveSyncNowSources` | fn |  |
+| 11406 | `all` | const |  |
+| 11442 | `limitFailoverSyncWaitMs` | fn |  |
+| 11477 | `openConversationById` | fn |  |
+| 11501 | `fastExpr` | const |  |
+| 11586 | `sidebarProbe` | const |  |
+| 11756 | `prepareFailoverContinuation` | fn |  |
+| 11762 | `degrade` | const |  |
+| 11864 | `startAutoCopyJob` | fn |  |
+| 11937 | `run` | const |  |
+| 11945 | `finishPaused` | const | 任务（复制本身幂等：已完成的行按 mapping 判 skipped），重跑等于只搬剩下的。 |
+| 12231 | `activeAutoCopyJob` | fn |  |
+| 12244 | `publicAutoCopyJob` | fn |  |
+| 12329 | `publicSpaceScanJob` | fn |  |
+| 12353 | `buildSpaceScanResolvers` | fn |  |
+| 12399 | `readSpaceScanCache` | fn | 读缓存：面板打开时先用旧结果秒出，再决定要不要重扫。 |
+| 12411 | `startSpaceScanJob` | fn |  |
+| 12501 | `isValidSessionId` | fn |  |
+| 12510 | `matchedSessionIds` | fn |  |
+| 12515 | `resolveManagedSessionTarget` | fn |  |
+| 12528 | `isManagedDirectoryNoFollow` | fn |  |
+| 12552 | `removeSessionAppCache` | fn | app/sessions.json 是共享窗口缓存，只移除所选会话的条目，不删除整个文件或 app 目录。 |
+| 12586 | `deleteSessionFiles` | fn | tasks/<id>/、file-history/<id>/、artifact-index/<id>.json（全部按会话 id 精确删除，不可恢复） |
+| 12592 | `delOne` | const |  |
+| 12636 | `json` | fn |  |
+| 12667 | `isAllowedApiOrigin` | fn |  |
+| 12687 | `hasApiToken` | fn |  |
+| 12694 | `isApiRequestAuthorized` | fn |  |
+| 12703 | `isAllowedDevtoolsOrigin` | fn |  |
+| 12743 | `readBody` | fn |  |
+| 12748 | `ignoreLateError` | const |  |
+| 12749 | `cleanup` | const |  |
+| 12759 | `finish` | const |  |
+| 12765 | `fail` | fn |  |
+| 12771 | `onData` | fn |  |
+| 12784 | `onEnd` | fn |  |
+| 12795 | `onError` | fn |  |
+| 12798 | `onIncomplete` | fn |  |
+| 12830 | `workbuddySettingsPath` | fn |  |
+| 12834 | `readWorkbuddySettings` | fn |  |
+| 12842 | `writeWorkbuddySettings` | fn |  |
+| 12848 | `buildAskRuleBlock` | fn |  |
+| 12853 | `stripAskRule` | fn | 从 customPrompt 中移除 wbs 规则段（保留用户其它内容） |
+| 12863 | `getAskModeState` | fn |  |
+| 12865 | `customPrompt` | const |  |
+| 12878 | `setAskMode` | fn |  |
+| 12893 | `refreshAskModeIfEnabled` | fn | 启动时调用：如已启用决策弹窗，把旧的 ASK_MODE_RULE 替换为最新版本（用 ASK_MODE_TAG_START/END 精确识别） |
+| 12935 | `buildZhReasoningBlock` | fn |  |
+| 12940 | `stripZhReasoning` | fn | 从 customPrompt 中移除中文思考段（保留用户其它内容与决策弹窗段） |
+| 12950 | `getZhReasoningState` | fn |  |
+| 12952 | `customPrompt` | const |  |
+| 12968 | `setZhReasoning` | fn |  |
+| 12988 | `refreshZhReasoningIfEnabled` | fn | 启动时调用：如已启用中文思考，把旧的规则段替换为最新版本（用标记精确识别） |
+| 13013 | `readNoDisturbState` | fn |  |
+| 13016 | `state` | const |  |
+| 13038 | `readNoDisturbApplied` | fn |  |
+| 13042 | `hasAll` | const |  |
+| 13057 | `removeListItems` | fn |  |
+| 13063 | `ensureSandboxObj` | fn |  |
+| 13072 | `applyNoDisturbSwitch` | fn |  |
+| 13076 | `recordAndMerge` | const | 关闭：仅回滚「本次新增」，绝不删除用户原有项。 |
+| 13082 | `rollback` | const |  |
+| 13130 | `setNoDisturbSwitch` | fn | 读-改-写（整文件原子替换），并维护 wbs.noDisturb.state |
+| 13145 | `noDisturbAudit` | fn |  |
+| 13180 | `acAppConfigPath` | fn |  |
+| 13183 | `readAppConfig` | fn |  |
+| 13191 | `writeAppConfig` | fn | 原子写 app-config.json：目录自动创建、0644、临时文件 + rename，写后由调用方读回校验 |
+| 13196 | `acBlock` | fn |  |
+| 13203 | `stripACBlocks` | fn |  |
+| 13209 | `applyACBlock` | fn | 开启=追加（幂等：先剥离再追加，最终只保留一个最新 v1 块）；关闭=剥离 |
+| 13215 | `acCustomPromptPresent` | fn |  |
+| 13220 | `readAutoContinueState` | fn |  |
+| 13235 | `setAutoContinue` | fn | 开启：先写 app-config（指令块），再持久化开关状态；关闭：先删除指令块，再持久化关闭状态 |
+| 13252 | `refreshAutoContinueIfEnabled` | fn | 启动时调用：开关开启但指令块缺失/被外部改写 → 补写最新 v1 块；失败仅记录脱敏错误 |
+| 13266 | `acDispatchEnter` | fn | 且内容非空时 Slate 自动隐藏占位符（解决 execCommand 模拟输入导致的占位符重叠/事件不生效）。 |
+| 13283 | `acSendCurrentInput` | fn | 通过 CDP 直接发送「当前输入框已有内容」：仅聚焦 + 真实 Enter（不写入任何文字） |
+| 13303 | `sessBuild` | fn |  |
+| 13311 | `readSessionState` | fn |  |
+| 13313 | `ns` | const |  |
+| 13314 | `st` | const |  |
+| 13346 | `writeSessionState` | fn |  |
+| 13348 | `prior` | const |  |
+| 13357 | `setSessionSwitch` | fn |  |
+| 13365 | `addQuickPhrase` | fn |  |
+| 13377 | `updateQuickPhrase` | fn |  |
+| 13387 | `deleteQuickPhrases` | fn |  |
+| 13396 | `reorderQuickPhrases` | fn | 任一不满足直接抛错 ⇒ 面板刷新后重试，避免「顺序被半截写入」把短语弄丢。 |
+| 13414 | `insertQuickPhraseIntoComposer` | fn | 「替换并发送」语义 —— 用户可以先插入再自己改，不会误发。 |
+| 13422 | `normalizeQuickPhraseIds` | fn |  |
+| 13434 | `exportQuickPhrases` | fn |  |
+| 13450 | `importQuickPhrases` | fn |  |
+| 13475 | `acSendPhrase` | fn | 通过 CDP 发送指定短语：聚焦 composer → 全选 → 真实输入短语 → 真实 Enter（replace 式发送，多行短语按段落插入） |
+| 13484 | `selectAutomationModelById` | fn |  |
+| 13497 | `confirmAutomationModel` | fn |  |
+| 13505 | `restoreAutomationNewTaskPreference` | fn |  |
+| 13513 | `automationAgentSurfaceExpression` | fn |  |
+| 13515 | `visible` | fn |  |
+| 13516 | `isNewTask` | fn |  |
+| 13517 | `composerText` | fn |  |
+| 13544 | `readAutomationAgentSurface` | fn |  |
+| 13552 | `ensureAutomationNewTask` | fn |  |
+| 13612 | `openNewAutomationAgentTask` | fn |  |
+| 13631 | `checkIdentityOnConnect` | fn |  |
+| 13645 | `currentAccountWithPageCheck` | fn | 本地唯一配置决定面板当前项。页面只做交叉检查，不能把本地结果算作页面核实成功。 |
+| 13647 | `switching` | const |  |
+| 13651 | `finish` | fn |  |
+| 13710 | `memoryAuditAccount` | fn | 体检只传递已确认的账号标识及来源，不向报告传递账号资料。 |
+| 13718 | `memoryAuditAccount` | fn |  |
+| 13726 | `currentAccount` | fn |  |
+| 13732 | `a` | const |  |
+| 13761 | `readAccountHealth` | fn |  |
+| 13769 | `writeAccountHealth` | fn |  |
+| 13785 | `recordAccountHealth` | fn |  |
+| 13811 | `clearFailedCheckinCache` | fn |  |
+| 13832 | `recoverAccountHealthAfterReauth` | fn |  |
+| 13860 | `healthCheckinRecord` | fn |  |
+| 13869 | `healthCheckinCache` | fn | 同上，但一次性过滤整张签到缓存（供 /api/accounts 复用同一份口径）。 |
+| 13885 | `mergeLiveHealth` | fn |  |
+| 13905 | `accountHealthRecords` | fn | 它只保留「今天签到成功」的记录，签到失败的 401 会被投影成 null，健康判据就断了。 |
+| 13914 | `accountHealthBadges` | fn | 返回 `{ uid: 健康视图 }`。statusOnly=true 时去掉 uid 明细，只给状态接口用。 |
+| 13931 | `groupAccountHealth` | fn | 按 state 分组 + 计数（`/api/account-health` 与面板概览用）。 |
+| 13950 | `accountHealthSummary` | fn | 把健康视图投影成 /api/status 要的紧凑形状（**不带 uid 明细**）。 |
+| 13966 | `sweepAccountHealth` | fn |  |
+| 13985 | `buildFailoverHealthFilter` | fn |  |
+| 14013 | `accountHealthUidOf` | fn | A8 端点的入参校验（与其他路由同一条 uid 口径）。 |
+| 14023 | `accountHealthEcho` | fn |  |
+| 14036 | `accountBackupFile` | fn |  |
+| 14068 | `gatewayStatus` | fn |  |
+| 14076 | `accountPool` | const | missing = 本仓有但池里没有（用户加的账号没进池）；stale = 池里有但本仓已删。 |
+| 14122 | `gatewayCollectAccounts` | fn | 读本仓已登录的账号并解密（**复用 lib.js 的 [wd-compat] 解密器**，不另写一份帧格式）。 |
+| 14131 | `auth` | const |  |
+| 14132 | `account` | const |  |
+| 14163 | `gatewaySyncAccounts` | fn |  |
+| 14180 | `key` | const | 只在真的变了才写盘：本函数挂在每次账号备份之后，高频调用，无变化时不该碰磁盘。 |
+| 14188 | `uidOf` | const |  |
+| 14203 | `gatewaySyncAccountsQuiet` | fn | 同步后需要时给面板/日志一句话（安静版：只在真有变化时返回字符串）。 |
+| 14218 | `gatewayProbeHealth` | fn | 探活（/healthz 免鉴权）。null = 不可达。 |
+| 14237 | `gatewayFetchModels` | fn |  |
+| 14269 | `sameGatewayOrigin` | fn |  |
+| 14282 | `findGatewayModelEntry` | fn |  |
+| 14294 | `readWorkbuddyModels` | fn |  |
+| 14307 | `gatewayModelsOverview` | fn |  |
+| 14345 | `by` | const |  |
+| 14355 | `gatewayInstall` | fn | 下载 → SHA-256 校验 → 解压 → 凭证桥 → 生成 config。任一环节失败都不留半成品可用状态。 |
+| 14357 | `task` | const |  |
+| 14501 | `gatewayReadEnabled` | fn | 「用户是否启用」是 WorkDaddy 侧意图，与「装没装」分开记（沿用免打扰开关的记法）。 |
+| 14508 | `gatewaySetEnabled` | fn |  |
+| 14521 | `gatewayStart` | fn | 启动网关子进程（stdio 用 ['ignore','pipe','pipe']：本环境给子进程建 stdin 管道会 EBUSY）。 |
+| 14555 | `gatewayStop` | fn |  |
+| 14582 | `gatewayHealthSnapshot` | fn |  |
+| 14593 | `normalizeGatewayHealth` | fn | 把 /healthz 原始结果规范成面板要用的形状。 |
+| 14609 | `gatewayPoolSnapshot` | fn |  |
+| 14611 | `accounts` | const |  |
+| 14613 | `tu` | const |  |
+| 14635 | `realmTotals` | const |  |
+| 14649 | `gatewayFetchJson` | fn | 带鉴权地打网关自己的 HTTP 接口（本仓持有 api_key，前端不必知道它）。 |
+| 14674 | `gatewayFindPidByPort` | fn |  |
+| 14689 | `gatewayLogTail` | fn | 读网关日志尾部（面板排障用；只读最后 N 行，不整份加载）。 |
+| 14711 | `refreshGatewayIfEnabled` | fn |  |
+| 14750 | `tunnelPaths` | fn |  |
+| 14760 | `tunnelReadEnabled` | fn |  |
+| 14767 | `tunnelSetEnabled` | fn |  |
+| 14777 | `tunnelConfigInfo` | fn | 从 frpc.toml 取 admin API 口子与远端映射（配置是用户可改的，所以每次都读盘，不缓存）。 |
+| 14781 | `num` | const |  |
+| 14782 | `str` | const |  |
+| 14798 | `tunnelProbe` | fn |  |
+| 14832 | `tunnelStatus` | fn |  |
+| 14839 | `proxies` | const |  |
+| 14863 | `tunnelStart` | fn | 启动隧道子进程（stdio 用 ['ignore','pipe','pipe']：本环境给子进程建 stdin 管道会 EBUSY）。 |
+| 14905 | `tunnelScheduleRestart` | fn | 退避重拉：3s 起，每次 ×1.6，封顶 60s；连续 20 次仍失败就停手等人工。 |
+| 14930 | `tunnelStop` | fn |  |
+| 14960 | `tunnelLogTail` | fn | 读隧道日志尾部（面板排障用）。 |
+| 14980 | `refreshTunnelIfEnabled` | fn | 启动时：用户启用过就自动拉起（与网关 autoStart 同模式；未安装则静默跳过）。 |
+| 15017 | `stashDir` | fn | ================= 暂存提示词（stash）辅助 ================= |
+| 15022 | `safeKey` | fn | 与 /api/stash 写入时相同的 key 生成规则：safe(uid) + '__' + safe(conversationId) |
+| 15027 | `listStashRecords` | fn | 扫描 stash 目录，返回全部暂存记录（按 savedAt 倒序）及 uid -> nickname 映射 |
+| 15054 | `stashFilePath` | fn | key 文件名校验：替换非法字符但不截断（key 本身由 safe() 逐段限制长度，可能超过 80 字符） |
+| 15060 | `stashRecordByKey` | fn |  |
+| 15067 | `fetchConvNames` | fn | 通过 CDP 抓取侧边栏会话列表，返回 conversationId -> 会话名 映射（用于筛选下拉展示会话名而非 id） |
+| 15095 | `deleteStashRecord` | fn | 删除单条暂存记录（删文件 + 同步 stash-index.json） |
+| 15118 | `buildBusyExpr` | fn |  |
+| 15129 | `visibleIn` | fn | 误判空闲会在回复中输入，正文/图片回填容易失败，这是原设计刻意保守的原因。 |
+| 15156 | `waitAiIdle` | fn | 等待 AI 空闲；超时返回 false |
+| 15167 | `busy` | const |  |
+| 15198 | `resolveUsageBoardPython` | fn | 解析可用的 python：环境变量 → 托管 venv → 托管 base（版本目录）→ PATH 兜底。 |
+| 15220 | `latestUsageBoardHtml` | fn | usage-board 目录里最新一份看板 HTML 文件名；没有则返回 null。 |
+| 15231 | `latestUsageUnifiedHtml` | fn | 统一用量看板的产物：unified-board-<stamp>.html。 |
+| 15245 | `creditUsageQuery` | fn |  |
+| 15253 | `readUsageStatusJson` | fn |  |
+| 15258 | `runUsageStatusExtractor` | fn | 跑一次第三方抽取器（只为补充指标）。失败/超时都只返回 ok:false，绝不抛。 |
+| 15264 | `done` | const |  |
+| 15286 | `builtinAssetsDir` | fn |  |
+| 15302 | `builtinWallpaperSource` | fn |  |
+| 15311 | `initBuiltinAssets` | fn |  |
+| 15546 | `listThemes` | fn | 主题列表（内置 + 用户自定义；自定义文件与内置同名时以文件为准，不重复列出） |
+| 15573 | `getTheme` | fn | 取主题完整定义（含 colors）。优先读 themes/ 目录的自定义文件（可覆盖内置同名主题），否则回退内置 |
+| 15606 | `releaseThemeByCdp` | fn | 原生外观归 WorkBuddy 管理。切号不迁移偏好；重连只恢复已开启的插件样式。 |
+| 15612 | `restoreSavedTheme` | fn |  |
+| 15648 | `loadThemePatches` | fn |  |
+| 15664 | `themeExtrasCss` | fn | 主题附加样式：从 theme-patches.js 热加载，不硬编码在此 |
+| 15676 | `loadThemeVars` | fn |  |
+| 15692 | `themeVarsCss` | fn | 生成变量别名 CSS：isDark 时 darkOnly 条目加 html[data-theme="dark"] 前缀；浅色主题跳过 darkOnly 条目 |
+| 15696 | `declOf` | const |  |
+| 15707 | `lead` | const |  |
+| 15715 | `readBackgroundBlur` | fn |  |
+| 15727 | `themeMetaFile` | fn | 主题元数据文件位置：兼容 themes/<id>.json 与 themes/<id>/theme.json。 |
+| 15736 | `streamVideoBodyToFile` | fn | 流式落盘视频上传，保留文件头用于格式嗅探。 |
+| 15740 | `finish` | const |  |
+| 15773 | `applyVideoWallpaperByCdp` | fn | 把视频层装入渲染进程；key 未变时复用已加载的 blob。 |
+| 15797 | `disposeVideoWallpaperByCdp` | fn | 摘掉视频层（切回图片壁纸 / 移除视频 / 关闭接管）。 |
+| 15809 | `writeThemeVideoMeta` | fn |  |
+| 15818 | `handleThemeVideoUpload` | fn |  |
+| 15856 | `handleThemeVideoDelete` | fn |  |
+| 15875 | `applyThemeByCdp` | fn |  |
+| 15884 | `colors` | const |  |
+| 16001 | `captureView` | fn |  |
+| 16003 | `field` | fn |  |
+| 16006 | `attr` | fn |  |
+| 16120 | `clearComposerByCdp` | fn |  |
+| 16173 | `fnv1a32` | fn |  |
+| 16190 | `composerDraftHash` | fn |  |
+| 16207 | `composerDraftExpr` | fn |  |
+| 16243 | `codeBuddySubmitExpr` | fn |  |
+| 16272 | `composerDraftConsumed` | fn |  |
+| 16303 | `composerSendExpr` | const |  |
+| 16307 | `fiberOf` | fn |  |
+| 16315 | `isStore` | fn |  |
+| 16372 | `sendStashToComposer` | fn |  |
+| 16378 | `guardedSend` | const |  |
+| 16381 | `allItems` | const |  |
+| 16390 | `s` | const |  |
+| 16543 | `countBlocks` | const |  |
+| 16553 | `pasteAndVerify` | const | 通用「合成 paste 后轮询验证 contentblock 增加」 |
+| 16599 | `name` | const |  |
+| 16615 | `disp` | const |  |
+| 16647 | `visible` | fn |  |
+| 16720 | `probeSendButton` | const | React may need more than one frame to enable the official send button. |
+| 16734 | `readDraft` | const |  |
+| 16742 | `draftConsumed` | const |  |
+| 16745 | `awaitDraftConsumed` | const | 点击 / 接口调用之后统一的「草稿被吃掉了吗」等待（两条路径共用同一个判据）。 |
+| 16856 | `fetchResource` | fn |  |
+| 16890 | `data` | const |  |
+| 16893 | `accounts` | const |  |
+| 16925 | `fetchEnterpriseResource` | fn |  |
+| 16971 | `robustFetchEnterpriseResource` | fn |  |
+| 16994 | `resolveEnterpriseId` | fn |  |
+| 17022 | `retryDelay` | const |  |
+| 17026 | `robustFetchResource` | fn | 重试耗尽仍失败才抛出，由上层按现有错误路径处理。 |
+| 17059 | `fetchCredits` | fn |  |
+| 17118 | `refreshCreditRotationAccounts` | fn |  |
+| 17145 | `rememberCreditRotation` | fn |  |
+| 17157 | `cachedCreditRotationAccounts` | fn |  |
+| 17169 | `listDailyUsage` | fn |  |
+| 17175 | `syncCurrentCreditUsage` | fn |  |
+| 17178 | `task` | const |  |
+| 17224 | `exportSecretKey` | fn |  |
+| 17228 | `decryptLegacyExport` | fn |  |
+| 17246 | `activateAccountForGrowth` | fn |  |
+| 17282 | `handleApiRoute` | fn |  |
+| 17643 | `currentHealth` | const |  |
+| 17748 | `owned` | const |  |
+| 17785 | `owned` | const |  |
+| 18513 | `buildContextTiers` | const | 面板自己的 6 档预设不受影响（那是我们自己的下拉，不读这个数组）。 |
+| 18735 | `uid` | const |  |
+| 18803 | `d` | const |  |
+| 18877 | `html` | const |  |
+| 18981 | `runtimeScriptCompat` | fn |  |
+| 18983 | `read` | const |  |
+| 19285 | `uid` | const |  |
+| 19439 | `dayOf` | const | 积分窗口与 token 窗口取同一个区间：分子分母同区间，否则 credit/1k 会被拉偏。 |
+| 19497 | `finish` | const |  |
+| 19574 | `pad` | const |  |
+| 19582 | `prune` | const |  |
+| 19683 | `active` | const |  |
+| 19684 | `changed` | const |  |
+| 19772 | `worker` | const |  |
+| 19809 | `uid` | const |  |
+| 20476 | `probeModelEndpoint` | fn | 2xx/3xx/401/403/400/405 视为端点真实命中并立即返回；404/5xx/网络错误则继续尝试下一个候选。 |
+| 20840 | `run` | const |  |
+| 21091 | `targetUid` | const |  |
+| 21120 | `targetUid` | const |  |
+| 21471 | `id` | const |  |
+| 21760 | `uid` | const |  |
+| 21761 | `conv` | const |  |
+| 21762 | `safe` | const |  |
+| 21768 | `items` | const |  |
+| 21831 | `key` | const |  |
+| 21844 | `key` | const |  |
+| 21859 | `key` | const |  |
+| 21916 | `uid` | const |  |
+| 22171 | `handleApi` | fn |  |
+| 22172 | `failure` | const |  |
+| 22203 | `stopCaffeinate` | fn |  |
+| 22223 | `stopUserActivity` | fn | 停止防锁屏：清除续期定时器并杀掉 -u 进程（UserIsActive 断言随之释放） |
+| 22231 | `startUserActivityLoop` | fn | 无需辅助功能权限（-u 走系统 IOKit 用户活动断言）。 |
+| 22234 | `tick` | const |  |
+| 22246 | `startCaffeinate` | fn |  |
+| 22277 | `applySleepMode` | fn |  |
+| 22306 | `sleepNow` | fn |  |
+| 22327 | `restoreSleepMode` | fn |  |
+| 22338 | `startServer` | fn |  |
+| 22523 | `cleanup` | const |  |
+| 22540 | `tryListen` | const |  |
+| 22640 | `cleanupClientTmpOnce` | fn | 上游没有回收机制 ⇒ 这里启动跑一次 + 每 24h 一次，只删超过 7 天的条目。 |
+| 22694 | `runAutomationSchedules` | fn |  |
 
-## scripts/inject.js  （27056 行 / 1142 个函数）
+## scripts/inject.js  （27529 行 / 1151 个函数）
 
 | 行 | 函数 | 类型 | 摘要 |
 |---|---|---|---|
@@ -838,1076 +852,1085 @@
 | 891 | `roleOf` | fn |  |
 | 897 | `blocksToMarkdown` | fn |  |
 | 899 | `visit` | fn |  |
-| 2114 | `wbsSystemLanguage` | fn |  |
-| 2118 | `wbsNormalizeLanguage` | fn |  |
-| 2123 | `escapeRegExp` | fn |  |
-| 2124 | `wbsI18nBuildMatchers` | fn |  |
-| 2161 | `wbsTranslateString` | fn |  |
-| 2217 | `wbsAutoHiddenInList` | fn |  |
-| 2221 | `wbsIsBuiltinAutomation` | fn |  |
-| 2231 | `wbsBuiltinAutomationText` | fn |  |
-| 2291 | `wbsAutomationText` | fn |  |
-| 2296 | `wbsAutomationEditedText` | fn |  |
-| 2318 | `wbsErrGate` | fn |  |
-| 2337 | `wbsReportErr` | fn |  |
-| 2381 | `wbsClientVersion` | fn |  |
-| 2521 | `isIdentityExpired` | fn | 今日签到状态展示：账号卡片底部与积分余额并列显示 |
-| 2538 | `accountHealthLocked` | fn | 那个看 tokenExpiresAt / 签到 401，这个看 daemon 下发的账号健康视图）。 |
-| 2543 | `esc` | fn |  |
-| 2544 | `escAttr` | fn |  |
-| 2548 | `summarizeCreditDays` | fn | 同一天可能由多个账号的额度凑成 —— 分桶时保留逐账号明细，悬浮时才能看出归属。 |
-| 2550 | `add` | fn |  |
-| 2583 | `creditOpacity` | fn |  |
-| 2592 | `createAvatarLibrary` | fn |  |
-| 2594 | `validImage` | fn |  |
-| 2610 | `snapshot` | fn |  |
-| 2611 | `commit` | fn |  |
-| 2618 | `select` | method |  |
-| 2622 | `add` | method |  |
-| 2629 | `remove` | method |  |
-| 2638 | `resolveAvatarChoice` | fn |  |
-| 2644 | `checkinHtml` | fn |  |
-| 2665 | `isGrowthActiveToday` | fn |  |
-| 2671 | `activityStreakHtml` | fn |  |
-| 2682 | `isKnownActivityStreak` | fn |  |
-| 2686 | `el` | fn |  |
-| 2693 | `maskPhone` | fn |  |
-| 2699 | `fmtTime` | fn |  |
-| 2709 | `initial` | fn |  |
-| 2715 | `api` | fn |  |
-| 2744 | `collectAll` | fn | 调试：递归收集所有元素（含 shadowRoot 与同域 iframe），用于抓取输入框内容 |
-| 2758 | `allElements` | fn |  |
-| 2771 | `captureComposer` | fn | 调试：抓取 WorkBuddy 输入框当前内容（文字/图片/附件/连接器/skill） |
-| 2830 | `findComposer` | fn |  |
-| 2840 | `findComposerRaw` | fn |  |
-| 2887 | `composerHasContent` | fn | composerTextFromTree 跳过这两类装饰子树。 |
-| 2895 | `getComposerContent` | fn | 干净地抓取输入框内容：只取 Slate 节点（不受页面装饰干扰） |
-| 2911 | `getConversationId` | fn | 尽量拿到当前会话 id（URL / 当前布局选中会话 / 标题兜底） |
-| 2926 | `build` | fn |  |
-| 2932 | `mountPersistentOverlay` | fn |  |
-| 2940 | `send` | method |  |
-| 2961 | `removeTimer` | fn |  |
-| 2965 | `setBuildTimeout` | fn |  |
-| 2973 | `setBuildInterval` | fn |  |
-| 2980 | `requestBuildFrame` | fn |  |
-| 2989 | `listen` | fn |  |
-| 2996 | `toast` | fn |  |
-| 3000 | `receiveToast` | fn |  |
-| 3034 | `switchFlowAccountLabel` | fn |  |
-| 3042 | `switchFlowMaskEl` | fn |  |
-| 3044 | `buildSwitchFlowMask` | fn |  |
-| 3077 | `copyProgressNote` | fn |  |
-| 3089 | `renderSwitchFlow` | fn |  |
-| 3171 | `cancelSwitchFlow` | fn |  |
-| 3197 | `scheduleSwitchFlowPoll` | fn |  |
-| 3202 | `pollSwitchFlow` | fn |  |
-| 3242 | `isVisibleHealthNode` | fn |  |
-| 3250 | `findBlockingPrompt` | fn |  |
-| 3279 | `findSessionError` | fn |  |
-| 3299 | `readAssistantHealth` | fn |  |
-| 3330 | `setSessionHealthResult` | fn |  |
-| 3353 | `scanSessionHealth` | fn |  |
-| 3430 | `summary` | method |  |
-| 3431 | `active` | method |  |
-| 3432 | `generation` | method |  |
-| 3433 | `root` | method |  |
-| 3437 | `summary` | method |  |
-| 3438 | `active` | method |  |
-| 3439 | `generation` | method |  |
-| 3440 | `root` | method |  |
-| 3445 | `isUsableThemeAuditRoot` | fn |  |
-| 3454 | `findThemeAuditRoot` | fn |  |
-| 3465 | `syncThemeAuditRoot` | fn |  |
-| 3487 | `applyI18n` | fn |  |
-| 3532 | `setLanguage` | fn |  |
-| 3561 | `applyInjectedI18n` | fn |  |
-| 3821 | `qpDiag` | fn | 面板关闭/重开：点击选项（发送/编辑/任意项）后关闭面板；重新进入按钮区恢复 hover 可展示 |
-| 3834 | `mountExplorePopover` | fn | keeps it above the usage summary even when the composer creates its own layer. |
-| 3840 | `listen` | fn |  |
-| 3844 | `cancelClose` | fn |  |
-| 3845 | `close` | fn |  |
-| 3846 | `open` | fn |  |
-| 3856 | `delayedClose` | fn |  |
-| 3879 | `acMenuClose` | fn |  |
-| 3894 | `readMessageNavigationEnabled` | fn |  |
-| 3897 | `writeMessageNavigationEnabled` | fn |  |
-| 3900 | `readSelectionQuoteEnabled` | fn |  |
-| 3903 | `writeSelectionQuoteEnabled` | fn |  |
-| 3906 | `readForkEnabled` | fn |  |
-| 3909 | `writeForkEnabled` | fn |  |
-| 3912 | `readComposerStatsEnabled` | fn |  |
-| 3915 | `writeComposerStatsEnabled` | fn |  |
-| 3935 | `sessionControlsState` | fn |  |
-| 3945 | `applySessionModule` | fn |  |
-| 3984 | `syncSessionModule` | fn |  |
-| 3997 | `setSessionSwitchWire` | fn | 开关切换：写 daemon 并回应用户界（设置失败回滚 UI 状态） |
-| 4030 | `selectionQuoteElement` | fn | WorkBuddy 的 selection-quote renderer 会通过 InputContextTag 自己渲染消息图标。 |
-| 4045 | `selectionQuoteBlock` | fn |  |
-| 4062 | `hideSelectionQuoteButton` | fn |  |
-| 4067 | `updateSelectionQuoteButton` | fn |  |
-| 4090 | `scheduleSelectionQuoteButton` | fn |  |
-| 4096 | `insertSelectionQuote` | fn |  |
-| 4116 | `setupSelectionQuote` | fn |  |
-| 4157 | `createQuickPhraseSorter` | fn | 返回一个 cleanup 函数：重建列表前调用，摘掉 document/window 级监听，防止处理器堆积。 |
-| 4160 | `listen` | fn |  |
-| 4164 | `rows` | fn |  |
-| 4165 | `cancelAnimations` | fn |  |
-| 4166 | `move` | fn |  |
-| 4185 | `preview` | fn |  |
-| 4197 | `stopScroll` | fn |  |
-| 4198 | `scrollStep` | fn |  |
-| 4208 | `finish` | fn |  |
-| 4213 | `restore` | fn |  |
-| 4214 | `cancel` | fn |  |
-| 4267 | `renderQpList` | fn | 增强页快捷短语列表渲染（含批量模式） |
-| 4362 | `renderExploreOptions` | fn | 发送按钮面板选项 = 快捷短语列表；点击项经 CDP 发送该短语（替换式，发完默认关面板） |
-| 4459 | `closePhraseDialogs` | fn |  |
-| 4465 | `setupQpDialogFocus` | fn |  |
-| 4472 | `close` | fn |  |
-| 4495 | `openQpEdit` | fn | 新增/编辑快捷短语弹窗（参考账号导出弹窗；textarea 最多 5 行 / 500 字） |
-| 4541 | `confirmQpDelete` | fn | 删除二次确认弹窗（支持单选/批量） |
-| 4559 | `closeQpDel` | fn |  |
-| 4587 | `findActionRow` | fn | 定位输入框操作栏（含 voice-mic-wrap 的父容器） |
-| 4617 | `findSendButton` | fn | 操作栏最右侧的「圆形可点击」元素才是发送按钮（左侧还可能有增强提示词/停止等圆形按钮） |
-| 4645 | `isSendDisabled` | fn | 发送按钮是否处于「禁用」态（输入框为空时官方会禁用它） |
-| 4656 | `insertStash` | fn | 新版或旧版内联工具栏存在时放进工具栏；带 voice-mic-wrap 的旧布局保持固定定位。 |
-| 4685 | `isComposerAnchorVisible` | fn |  |
-| 4694 | `positionExplore` | fn | 探索菜单按钮：位于暂存提示词按钮右侧（与暂存同款圆钮、发送图标，hover 悬浮菜单弹窗） |
-| 4702 | `syncNativeStashLabelWidth` | fn | CodeBuddy 原生按钮宽 24px、文字放大后会溢出：把量到的宽度写进自定义属性，CSS 用它做展开宽度。 |
-| 4710 | `applyThemeButtonColors` | fn |  |
-| 4717 | `positionStash` | fn |  |
-| 4784 | `removeStash` | fn |  |
-| 4789 | `isWelcomePage` | fn | 用户要求欢迎页不展示暂存提示词按钮（欢迎页输入框只是快速提问入口，不需要暂存）。 |
-| 4798 | `shouldShowStash` | fn | 欢迎页一律不显示。 |
-| 4811 | `sessionId` | fn |  |
-| 4815 | `currentStream` | fn |  |
-| 4820 | `draw` | fn |  |
-| 4898 | `toggle` | fn |  |
-| 4903 | `reset` | fn |  |
-| 4906 | `place` | fn |  |
-| 4931 | `readCost` | fn |  |
-| 4944 | `refresh` | fn |  |
-| 4945 | `tick` | fn |  |
-| 4956 | `setEnabled` | fn |  |
-| 4973 | `syncStash` | fn |  |
-| 5009 | `watchSend` | fn |  |
-| 5023 | `watchRow` | fn |  |
-| 5042 | `guardSessionChange` | fn | 标签同步只对当前会话生效（syncQueueTags 内按 sessionId 过滤），旧会话的标签由面板重渲染自然清除。 |
-| 5051 | `createMessageNavigation` | fn | 会话消息导航：完整索引来自 controller.messageStore，DOM 仅用于判断当前可见位置。 |
-| 5085 | `messageText` | fn | （换行、缩进、列表、代码块全靠空白表达），导致详情浮层里全挤成一坨。 |
-| 5106 | `ensureRoot` | fn |  |
-| 5150 | `position` | fn |  |
-| 5171 | `setActive` | fn |  |
-| 5182 | `hideTooltip` | fn |  |
-| 5193 | `showTooltip` | fn |  |
-| 5231 | `render` | fn |  |
-| 5249 | `updateActive` | fn |  |
-| 5284 | `scheduleActive` | fn |  |
-| 5301 | `refreshFromStore` | fn |  |
-| 5326 | `unbindStore` | fn |  |
-| 5339 | `bindAdapter` | fn |  |
-| 5356 | `sync` | fn |  |
-| 5406 | `setEnabled` | fn |  |
-| 5421 | `turnForButton` | fn |  |
-| 5426 | `navigateToTurn` | fn |  |
-| 5437 | `dragIndexAt` | fn |  |
-| 5448 | `onNavPointerDown` | fn |  |
-| 5460 | `onNavPointerMove` | fn |  |
-| 5468 | `finishNavDrag` | fn |  |
-| 5490 | `onNavPointerUp` | fn |  |
-| 5491 | `onNavPointerCancel` | fn |  |
-| 5492 | `onPointerOver` | fn |  |
-| 5497 | `onPointerOut` | fn |  |
-| 5503 | `onFocusIn` | fn |  |
-| 5507 | `onFocusOut` | fn |  |
-| 5511 | `onClick` | fn |  |
-| 5523 | `onKeyDown` | fn |  |
-| 5532 | `onWindowChange` | fn |  |
-| 5566 | `hideForkTooltip` | fn |  |
-| 5567 | `showForkTooltip` | fn |  |
-| 5585 | `syncForkButtons` | fn |  |
-| 5607 | `scheduleForkButtons` | fn |  |
-| 5693 | `wbsPanelShown` | fn | 因此：① 只在可见时做面板内的工作；② 只对「与注入功能相关」的 mutation 反应。 |
-| 5699 | `wbsTabActive` | fn |  |
-| 5705 | `wbsMutationsRelevant` | fn |  |
-| 5722 | `syncGlassComposerTriggerBackgrounds` | fn | 毛玻璃主题下按实际节点写入内联透明背景，并在节点重建时重新应用。 |
-| 5743 | `onDomChange` | fn |  |
-| 5759 | `onInputSync` | fn |  |
-| 5790 | `scheduleDomChange` | fn |  |
-| 5824 | `acLimitBannerPresent` | fn |  |
-| 5836 | `acLimitWatchTick` | fn |  |
-| 5873 | `readFabBottom` | fn |  |
-| 5880 | `clampFabBottom` | fn |  |
-| 5885 | `clampFabRight` | fn |  |
-| 5890 | `applyFabPosition` | fn |  |
-| 5903 | `scheduleFabPos` | fn |  |
-| 5911 | `positionFab` | fn |  |
-| 5929 | `fixWidgetIframeBg` | fn |  |
-| 5962 | `syncModernQueueSnapshot` | fn |  |
-| 6068 | `dropModernOptimisticItem` | fn |  |
-| 6082 | `getModernQueueSnapshot` | fn |  |
-| 6097 | `findWbsAdapter` | fn |  |
-| 6140 | `get` | method |  |
-| 6151 | `bootstrapModernQueueBridge` | fn |  |
-| 6176 | `waitForModernQueueAdapter` | fn | 第二次点击会得到两条。这里异步等待官方 adapter + 当前会话，不阻塞渲染主线程。 |
-| 6180 | `probe` | fn |  |
-| 6203 | `warmModernQueueAdapter` | fn | 后台预热只做只读查找，不触碰用户操作；点击路径随后直接复用缓存。 |
-| 6215 | `handleModernQueueActionClick` | fn |  |
-| 6246 | `stashSigs` | fn |  |
-| 6252 | `stashIds` | fn |  |
-| 6258 | `recordStashQueueItem` | fn |  |
-| 6287 | `isStashItem` | fn | 判断一个 queue item 是否为「暂存提示词」消息（按文本签名匹配，仅当前会话） |
-| 6300 | `syncQueueDomIds` | fn |  |
-| 6327 | `syncQueueTags` | fn | 同步标签（仅当前会话的暂存签名）。只做幂等 DOM 插入/移除，不改 React 属性。 |
-| 6358 | `watchQueueOrder` | fn |  |
-| 6374 | `stashOrderValid` | fn | 顺序合规判定：按 order 排序的 pending 项中，第一个不是暂存项（即普通项在最前） |
-| 6385 | `guardStashedPause` | fn |  |
-| 6534 | `enforceStashOrder` | fn |  |
-| 6576 | `wrapQueueReorder` | fn | 兼容旧调用点（onDomChange/onInputSync/setTimeout 仍调用旧函数名，改为内部转发） |
-| 6581 | `clearModernComposerDraft` | fn | 暂存会话完全一致的 store；持久化键删除是官方 store 更新未同步落盘时的窄兜底。 |
-| 6620 | `clearComposerViaOnChange` | fn | 直接清 store/onChange 有渲染进程风险——一律跳过（输入框留着内容，用户可见可清）。 |
-| 6707 | `saveAutomationDraft` | fn | rich blocks in the existing stash format; only status crosses CDP. |
-| 6725 | `withQueueTimeout` | fn | 队列操作超时包装：WorkBuddy 内部 Promise 可能永不 settle，超时后走本地暂存兜底，避免"卡死" |
-| 6740 | `enqueueToWorkBuddyQueue` | fn |  |
-| 6811 | `crumb` | fn |  |
-| 6898 | `robotDrawing` | fn |  |
-| 6903 | `robotSamples` | fn |  |
-| 6918 | `mountRobotFace` | fn | Only observe the visible composer control. A stop button disappearing is not a success sig |
-| 6925 | `isReplying` | fn |  |
-| 6928 | `paint` | fn |  |
-| 6953 | `readControl` | fn |  |
-| 6960 | `sync` | fn |  |
-| 6979 | `schedule` | fn |  |
-| 7042 | `bind` | fn |  |
-| 7049 | `visitUpdates` | fn |  |
-| 7067 | `findUsage` | fn |  |
-| 7085 | `blockText` | fn |  |
-| 7095 | `maxOf` | fn |  |
-| 7104 | `consume` | fn |  |
-| 7139 | `subscribe` | fn |  |
-| 7158 | `status` | fn |  |
-| 7192 | `destroy` | fn |  |
-| 7221 | `maxW` | fn |  |
-| 7222 | `maxH` | fn |  |
-| 7223 | `apply` | fn |  |
-| 7258 | `endDrag` | fn |  |
-| 7296 | `preloadAutomationDiscovery` | fn |  |
-| 7302 | `findCreditSegment` | fn |  |
-| 7311 | `ensureStatusPopover` | fn |  |
-| 7322 | `hideStatusPopover` | fn |  |
-| 7330 | `positionStatusPopover` | fn |  |
-| 7361 | `showStatusPopover` | fn |  |
-| 7374 | `creditPopoverHtml` | fn |  |
-| 7381 | `creditOwnersPopoverHtml` | fn |  |
-| 7392 | `hideCreditTooltip` | fn |  |
-| 7398 | `showCreditTooltip` | fn |  |
-| 7425 | `rotationReminderEnabled` | fn |  |
-| 7490 | `setupFoldCard` | fn | onChange(collapsed) 供调用方同步图标 / aria-label / 浮层；返回 setCollapsed 供程序化开合。 |
-| 7501 | `apply` | fn |  |
-| 7565 | `syncOpsDot` | fn |  |
-| 7571 | `setOpsFlag` | fn | 供 renderFailoverCard / renderContextAuditCard 回填（函数声明会提升，可以先用后定义） |
-| 7578 | `placeOpsPopover` | fn | 不用 fixed —— .wbs-panel 的 backdrop-filter 会把它降格成「相对面板」的绝对定位。 |
-| 7592 | `setOpsPopover` | fn |  |
-| 7638 | `idleMinutesText` | fn |  |
-| 7649 | `fillIdleSummary` | fn | （命中词条后还会吞掉紧随的空格）。标签走整句词条，账号名/数字放 skip 子树。 |
-| 7652 | `label` | fn |  |
-| 7657 | `data` | fn |  |
-| 7663 | `sep` | fn |  |
-| 7664 | `gap` | fn |  |
-| 7675 | `renderIdleCard` | fn |  |
-| 7721 | `refreshIdleCard` | fn |  |
-| 7729 | `saveIdleCard` | fn |  |
-| 7789 | `failoverClock` | fn |  |
-| 7794 | `failoverAccountLabel` | fn |  |
-| 7803 | `failoverReasonText` | fn | 后端 reason（英文码）→ 一句整句中文词条。半句不命中词典，会被短词撕开。 |
-| 7816 | `failoverDataRow` | fn | 拼在一起的账号名会被词典就地替换（「账号B」→「AccountB」，数据被当文案翻了）。 |
-| 7830 | `failoverWindowRows` | fn | 前端不自己算窗口（两个时钟会对不上）—— 只挑出还没到期的那些。 |
-| 7846 | `renderFailoverCard` | fn |  |
-| 7894 | `refreshFailoverCard` | fn |  |
-| 7956 | `caFindingRows` | fn | fix.kind 三态：auto=一键执行 / paste=复制指令粘给 AI / manual=只有建议文本。 |
-| 8014 | `runContextFix` | fn | auto 类：直接调路由落地。前端**只传 fixId**，路径由后端算（避免面板成为任意路径移动的入口）。 |
-| 8037 | `copyFixPrompt` | fn | paste 类：把 prompt 复制走 —— 老叶拿到直接粘给我就能执行，不用自己组织语言。 |
-| 8040 | `done` | fn |  |
-| 8045 | `fallback` | fn |  |
-| 8068 | `renderContextAuditCard` | fn |  |
-| 8118 | `loadContextAuditCard` | fn |  |
-| 8144 | `openHandoff` | fn | 先选择来源，确认草稿后才写剪贴板。切换来源需要重新打开，避免覆盖编辑中的草稿。 |
-| 8177 | `note` | fn |  |
-| 8178 | `selectAll` | fn |  |
-| 8179 | `close` | fn |  |
-| 8197 | `resetPreview` | fn |  |
-| 8310 | `openInheritance` | fn |  |
-| 8338 | `note` | fn |  |
-| 8339 | `close` | fn |  |
-| 8345 | `paintGlobal` | fn |  |
-| 8375 | `refresh` | fn |  |
-| 8441 | `openAccountOrderModal` | fn |  |
-| 8468 | `close` | fn |  |
-| 8473 | `drawRows` | fn |  |
-| 8482 | `move` | fn |  |
-| 8488 | `syncMode` | fn |  |
-| 8567 | `setupCreditSummary` | fn |  |
-| 8577 | `hide` | fn |  |
-| 8582 | `deferHide` | fn |  |
-| 8583 | `show` | fn |  |
-| 8642 | `openOfficialGrowthCenter` | fn |  |
-| 8648 | `confirmCurrentGrowthAccount` | fn |  |
-| 8659 | `setupAccountNotePopover` | fn |  |
-| 8676 | `trigger` | fn |  |
-| 8677 | `dirty` | fn |  |
-| 8678 | `update` | fn |  |
-| 8685 | `hide` | fn |  |
-| 8700 | `position` | fn |  |
-| 8712 | `show` | fn |  |
-| 8733 | `deferHide` | fn |  |
-| 8741 | `submit` | fn |  |
-| 8813 | `setupDailyProgressPopover` | fn |  |
-| 8820 | `findRing` | fn |  |
-| 8828 | `hide` | fn |  |
-| 8838 | `deferHide` | fn |  |
-| 8848 | `show` | fn |  |
-| 8866 | `updateDailyTravelCountdowns` | fn |  |
-| 8975 | `setupModelRateLimitPopover` | fn |  |
-| 8982 | `findBadge` | fn |  |
-| 8990 | `hide` | fn |  |
-| 9003 | `deferHide` | fn |  |
-| 9013 | `show` | fn |  |
-| 9025 | `showSummary` | fn |  |
-| 9108 | `closeSecureTransferModal` | fn |  |
-| 9112 | `openSecureTransferModal` | fn |  |
-| 9151 | `selectedIds` | fn |  |
-| 9152 | `syncSelection` | fn |  |
-| 9272 | `downloadTransfer` | fn |  |
-| 9289 | `readTransferFile` | fn |  |
-| 9298 | `copyPlainText` | fn |  |
-| 9318 | `onExportAccounts` | fn | 导出账号：密码必填，daemon 使用随机 salt 加密后触发浏览器下载。 |
-| 9334 | `onConfirm` | method |  |
-| 9347 | `onImportFile` | fn | 导入账号：读文件后输入密码；空密码仅对历史 workdaddy 格式有效。 |
-| 9371 | `openAccountImportChoice` | fn |  |
-| 9391 | `sync` | fn |  |
-| 9413 | `formatTokenCount` | fn |  |
-| 9422 | `usageTrendChartHtml` | fn |  |
-| 9430 | `usageTrendColors` | fn |  |
-| 9437 | `resolveUsageColor` | fn |  |
-| 9450 | `usagePieData` | fn |  |
-| 9465 | `usagePieHtml` | fn |  |
-| 9470 | `percent` | fn |  |
-| 9471 | `description` | fn |  |
-| 9472 | `legendRow` | fn |  |
-| 9499 | `wireUsagePies` | fn |  |
-| 9503 | `clear` | fn |  |
-| 9508 | `preview` | fn |  |
-| 9537 | `usageTrendGroups` | fn |  |
-| 9559 | `renderUsageBreakdown` | fn |  |
-| 9609 | `renderUsageTrendChart` | fn |  |
-| 9681 | `hideTooltip` | fn |  |
-| 9682 | `showTooltip` | fn |  |
-| 9723 | `usageTimeSegmentHtml` | fn |  |
-| 9731 | `onTokenStats` | fn |  |
-| 9753 | `closeStats` | fn |  |
-| 9782 | `usageDays` | fn |  |
-| 9799 | `renderCredits` | fn |  |
-| 9833 | `setCreditBusy` | fn |  |
-| 9840 | `creditQueryFailed` | fn |  |
-| 9847 | `showCreditJob` | fn |  |
-| 9867 | `pollCreditJob` | fn |  |
-| 9880 | `loadCredits` | fn |  |
-| 9930 | `load` | fn | 就失去了入口 ⇒ 死代码里的副本永远看不到，只会与真实现漂移，故摘掉。 |
-| 9987 | `shellIcon` | fn | including late-mounted extensions. No duplicate IDs or alternate routing. |
-| 9991 | `mountPanelShell` | fn |  |
-| 10012 | `label` | fn |  |
-| 10016 | `caption` | fn |  |
-| 10023 | `dismiss` | fn |  |
-| 10028 | `sync` | fn |  |
-| 10066 | `outside` | fn |  |
-| 10076 | `closeTaskLayers` | fn |  |
-| 10080 | `bindPanelLayer` | fn |  |
-| 10092 | `onKey` | fn |  |
-| 10106 | `release` | fn |  |
-| 10119 | `setDecisionTone` | fn |  |
-| 10132 | `decisionError` | fn |  |
-| 10153 | `perfTableHtml` | fn |  |
-| 10191 | `onThinkingPerf` | fn |  |
-| 10213 | `closePerf` | fn |  |
-| 10227 | `load` | fn | 首屏慢（要扫 traces，首次 3–8 秒）⇒ 先渲染骨架再异步填表，绝不阻塞面板。 |
-| 10261 | `wbsIsDarkTheme` | fn | 三维筛选（日期 × 账号 × 模型）与全部图表都在 HTML 内完成（数据内嵌 ⇒ 切筛选零延迟、断网可用）。 |
-| 10273 | `onUsageBoard` | fn |  |
-| 10306 | `boardUrl` | fn |  |
-| 10310 | `closeBoard` | fn |  |
-| 10324 | `showOverlay` | fn |  |
-| 10325 | `hideOverlay` | fn |  |
-| 10326 | `syncSrcBtn` | fn |  |
-| 10327 | `loadBoard` | fn |  |
-| 10340 | `fmtBoardTime` | fn |  |
-| 10343 | `p2` | fn |  |
-| 10346 | `generateBoard` | fn |  |
-| 10386 | `panelText` | fn |  |
-| 10387 | `updatePanelLabels` | fn |  |
-| 10392 | `setQuickView` | fn |  |
-| 10439 | `rememberTab` | fn |  |
-| 10442 | `readPanelTab` | fn |  |
-| 10454 | `restorePanelTab` | fn |  |
-| 10476 | `switchTab` | fn |  |
-| 10541 | `buildAutomationPane` | fn |  |
-| 10545 | `defaultTask` | fn |  |
-| 10548 | `triggerBadgesHtml` | fn |  |
-| 10568 | `autoSyncSuffix` | fn | 纯数字 + 斜杠语言无关、不需要入典；但必须**拼在整句 label 之后**，否则短词条会把句子撕开。 |
-| 10577 | `autoProtocolLabel` | fn |  |
-| 10581 | `taskStatusLabel` | fn |  |
-| 10593 | `lastRunLabel` | fn |  |
-| 10599 | `runFor` | fn |  |
-| 10600 | `selectedIds` | fn |  |
-| 10604 | `matchesTask` | fn |  |
-| 10612 | `taskFlag` | fn |  |
-| 10620 | `selectableTasks` | fn |  |
-| 10623 | `allSelected` | fn |  |
-| 10624 | `syncBatchControls` | fn |  |
-| 10632 | `render` | fn |  |
-| 10703 | `load` | fn |  |
-| 10706 | `renderExamples` | fn |  |
-| 10720 | `loadAgentInfo` | fn |  |
-| 10726 | `fuzzyTaskName` | fn |  |
-| 10737 | `discoverySourceLabel` | fn |  |
-| 10740 | `renderAutomationDiscovery` | fn |  |
-| 10785 | `showAutomationDiscoveryGuide` | fn |  |
-| 10795 | `showAutomationDiscovery` | fn |  |
-| 10833 | `loadAutomationDiscovery` | fn |  |
-| 10847 | `exampleById` | fn |  |
-| 10850 | `generateAgentTask` | fn |  |
-| 10868 | `finishSafetyReview` | fn |  |
-| 10877 | `pollSafetyReview` | fn |  |
-| 10892 | `startSafetyReview` | fn |  |
-| 10903 | `closePanelModal` | fn |  |
-| 10909 | `mountTaskLayer` | fn |  |
-| 10913 | `close` | fn |  |
-| 10918 | `showAutomationConfirm` | fn |  |
-| 10942 | `showAutomationLogs` | fn |  |
-| 10980 | `showEditor` | fn |  |
-| 11006 | `syncScheduleFields` | fn |  |
-| 11022 | `hideEditor` | fn |  |
-| 11023 | `saveEditor` | fn |  |
-| 11067 | `isScheduledSendTaskUI` | fn |  |
-| 11070 | `schedPad2` | fn |  |
-| 11071 | `schedLocalSlot` | fn |  |
-| 11074 | `schedDefaultOnceAt` | fn |  |
-| 11080 | `schedWhenLabel` | fn |  |
-| 11091 | `schedConversationLabel` | fn |  |
-| 11102 | `schedRequestFromTask` | fn | 任务被复制或改名后，meta.request 里的旧值不能回写到原任务。 |
-| 11112 | `hideScheduledSend` | fn |  |
-| 11114 | `showScheduledSend` | fn |  |
-| 11172 | `whenValue` | fn |  |
-| 11180 | `currentRequest` | fn |  |
-| 11195 | `syncSummary` | fn |  |
-| 11201 | `syncWhen` | fn |  |
-| 11208 | `setTarget` | fn |  |
-| 11221 | `fitConversationList` | fn | 行数按选项数取 2~6，选项少时不留一堆空行。 |
-| 11236 | `renderConversations` | fn |  |
-| 11250 | `loadConversations` | fn |  |
-| 11271 | `saveScheduledSend` | fn |  |
-| 11347 | `mountAutomationModal` | fn |  |
-| 11372 | `showCapabilities` | fn |  |
-| 11382 | `showExamples` | fn |  |
-| 11391 | `syncDraft` | fn |  |
-| 11403 | `exportAutomationTasks` | fn |  |
-| 11412 | `importIssueLabel` | fn |  |
-| 11422 | `showTaskImport` | fn |  |
-| 11438 | `selected` | fn |  |
-| 11439 | `syncSelection` | fn |  |
-| 11456 | `readAutomationImport` | fn |  |
-| 11471 | `startPicker` | fn |  |
-| 11490 | `filterTasks` | fn |  |
-| 11534 | `wbsOfficialEsc` | fn |  |
-| 11540 | `wbsOfficialCardHTML` | fn |  |
-| 11564 | `wbsOfficialEmpty` | fn |  |
-| 11568 | `wbsLoadOfficial` | fn |  |
-| 11702 | `isTaskSessionRecordUI` | fn |  |
-| 11707 | `canonicalWorkspaceUI` | fn |  |
-| 11724 | `sessionCopyAccountLabel` | fn |  |
-| 11730 | `renderSessionCopyProgress` | fn |  |
-| 11761 | `scheduleSessionCopyProgressPoll` | fn |  |
-| 11765 | `pollActiveSessionCopyJob` | fn |  |
-| 11784 | `fmtCostInt` | fn |  |
-| 11786 | `renderSessionCostCard` | fn |  |
-| 11815 | `metric` | fn |  |
-| 11836 | `copyCurrentConversation` | fn | 取会话控制器复用本地既有 acFindConversationController（与成本卡同一个「当前会话」口径）。 |
-| 11862 | `refreshSessionCost` | fn |  |
-| 11899 | `settleCostFetch` | fn |  |
-| 11911 | `startSessionCostPolling` | fn |  |
-| 11920 | `stopSessionCostPolling` | fn |  |
-| 11927 | `buildSessionsPane` | fn |  |
-| 12049 | `renderSessionExport` | fn |  |
-| 12071 | `renderExportReadFailure` | fn | 有限重试后给出明确出口：重试（重新轮询）/ 放弃（清空进度卡，恢复导出按钮）。 |
-| 12086 | `pollSessionExport` | fn |  |
-| 12115 | `cloudEls` | fn |  |
-| 12127 | `cloudAccountName` | fn |  |
-| 12135 | `renderCloudCard` | fn |  |
-| 12186 | `checkCloudGhosts` | fn |  |
-| 12208 | `runCloudPurge` | fn |  |
-| 12237 | `wireCloudCard` | fn |  |
-| 12257 | `loadSessionAccounts` | fn | 加载账号下拉（当前账号 + 全部备份账号 + 全部账号） |
-| 12290 | `sessSizeFiltered` | fn | 账号总量是**全量口径**，跟筛选无关，所以它只认 sessionsState.totalBytes。 |
-| 12304 | `sessMetaText` | fn | A10：每行「时间 · 体积」。体积读不出来的行**不显示**（不写成 0 B 冒充）。 |
-| 12312 | `canRefreshSessions` | fn | 有勾选、在批量模式、有弹窗打开、或页面不可见时，一律不做静默刷新。 |
-| 12321 | `refreshSessionsSilently` | fn |  |
-| 12326 | `clearSessionResults` | fn | 搜索和体积筛选只能从当前账号、当前时间范围派生。切换范围时立即撤下旧行。 |
-| 12337 | `loadSessions` | fn |  |
-| 12400 | `renderSessions` | fn | 按空间分组渲染：每个空间最多显示 INIT 条 + 展开按钮（每次 +STEP）。 |
-| 12416 | `canEditAutoCopy` | fn |  |
-| 12420 | `sessSyncButton` | fn | 闭包外的变量在切片里不可见，用外部常量会挂。 |
-| 12424 | `autoCopyButton` | fn |  |
-| 12506 | `activeAutoCopyCount` | fn |  |
-| 12512 | `updateSessFilterSummary` | fn |  |
-| 12540 | `updateSessionSummary` | fn |  |
-| 12552 | `updateAutoCopyAllButton` | fn |  |
-| 12560 | `toggleAutoCopyAll` | fn |  |
-| 12583 | `shortWs` | fn |  |
-| 12588 | `bindSessEvents` | fn | 会话列表内事件委托 |
-| 12644 | `toggleAutoCopyRule` | fn |  |
-| 12675 | `updateAutoCopyButtons` | fn |  |
-| 12703 | `updateSessCount` | fn |  |
-| 12722 | `syncCheckAllBtn` | fn | 全选按钮：根据当前是否全选切换图标（勾选框 空/勾选 两种状态）与文案 |
-| 12731 | `fmtHumanTime` | fn | 人性化时间：刚刚 / x 分钟前 / x 小时前 / 昨天 / x 天前 / 日期 |
-| 12751 | `setSessBatchBar` | fn | 关闭时恢复。批量按钮行与筛选行共用 toolbar，不再另起一行。 |
-| 12770 | `wireSessionsPane` | fn |  |
-| 12772 | `filterSessions` | fn |  |
-| 13063 | `openCopyModal` | fn | 复制弹窗：选目标账号（复制，非迁移——原会话保留） |
-| 13126 | `openAutoCopyConflictModal` | fn | 硬合会产出重复/错序的 tool_call 配对 —— 宁可让用户选一份，也不自动产出坏会话。 |
-| 13240 | `openSyncNowModal` | fn | 不切号、不刷新页面；复用后端同一个任务队列，因此进度条 / 暂停 / 继续 三个能力天然连通。 |
-| 13281 | `syncForceUi` | fn | 前端先拦一次，与服务端 resolveSyncNowSources 的拦截同源 —— 别等 400 回来才说。 |
-| 13331 | `pauseAutoCopy` | fn | 所以这里先提示，下一轮轮询就会拿到 paused 状态。 |
-| 13349 | `resumeAutoCopy` | fn | 复制本身幂等（已完成的行按 mapping 判 skipped），重跑等于只搬剩下的。 |
-| 13373 | `openDeleteModal` | fn | 否则界面说的和后端删的可能不是一回事。 |
-| 13461 | `selectedSessIds` | fn |  |
-| 13464 | `showSessModal` | fn |  |
-| 13488 | `sessionReadFailed` | fn |  |
-| 13496 | `sessionAccountLabel` | fn |  |
-| 13503 | `modelMatches` | fn |  |
-| 13509 | `modelHost` | fn |  |
-| 13512 | `modelVisibleIds` | fn |  |
-| 13515 | `resetModelFilter` | fn |  |
-| 13521 | `buildModelsPane` | fn |  |
-| 13553 | `maskModelKey` | fn | 前端脱敏：与后端 maskApiKey 一致。cell 列表展示短脱敏串，title 同样脱敏；编辑弹窗用明文原值 |
-| 13560 | `modelDetailsHtml` | fn |  |
-| 13573 | `modelReplacesExisting` | fn |  |
-| 13577 | `modelRowHtml` | fn |  |
-| 13611 | `loadModels` | fn |  |
-| 13635 | `updateModelCounts` | fn |  |
-| 13650 | `renderModels` | fn |  |
-| 13710 | `updateModelBatchState` | fn |  |
-| 13725 | `closeModelOverlays` | fn |  |
-| 13732 | `showModelDialog` | fn |  |
-| 13762 | `showModelConfirm` | fn |  |
-| 13791 | `closeThirdPartyMenu` | fn |  |
-| 13797 | `openThirdPartyModels` | fn |  |
-| 13922 | `wireModelsPane` | fn |  |
-| 13926 | `filterModels` | fn |  |
-| 14110 | `findModelBackup` | fn |  |
-| 14117 | `openModelEdit` | fn |  |
-| 14182 | `gwCtxLabel` | fn |  |
-| 14193 | `gwSetModelContext` | fn | 写一个模型的 maxInputTokens；value=0 表示删掉该字段（回落到客户端默认）。 |
-| 14215 | `gwCtxInlineEdit` | fn | 提交成功才调用 onCommit；取消 / 非法则原样复位下拉，不写盘。 |
-| 14240 | `close` | fn |  |
-| 14244 | `commit` | fn |  |
-| 14272 | `gwSetAllContexts` | fn | 批量：把同一档位应用到全部已注册条目。 |
-| 14296 | `gwCardEl` | fn |  |
-| 14297 | `gwDockEl` | fn |  |
-| 14298 | `gwEl` | fn |  |
-| 14300 | `gwSetDock` | fn | 折叠行 ↔ 大浮层：开 = 每次回到干净初始态（日志与模型面板收起）后刷新；关 = 复位到折叠行。 |
-| 14318 | `gwBindDockKey` | fn |  |
-| 14332 | `gwBtnEl` | fn |  |
-| 14340 | `gwFmtCredits` | fn |  |
-| 14345 | `gwFmtRel` | fn |  |
-| 14355 | `gwAction` | fn |  |
-| 14372 | `gwArm` | fn | 破坏性操作二次确认（armed 双点，替代风格突兀的 window.confirm）。 |
-| 14386 | `gwRenderPool` | fn |  |
-| 14437 | `gwRender` | fn |  |
-| 14546 | `gwFetchPool` | fn |  |
-| 14566 | `gwRenderTunnel` | fn |  |
-| 14605 | `gwRefresh` | fn |  |
-| 14615 | `gwCopyUsage` | fn |  |
-| 14627 | `gwToggleLog` | fn |  |
-| 14650 | `gwCreditsNum` | fn | 倍率 "x0.05" → 0.05（取不到时给个大值，排序时沉底）。 |
-| 14656 | `gwModelBadges` | fn | 一个模型的徽标（思考档位 / 只能思考 / 视觉 / 上下文 / 倍率）。 |
-| 14667 | `gwOpenModels` | fn | 打开「注册模型」选择面板：拉可取清单 → 渲染（默认只勾本插件已注册的）。 |
-| 14692 | `gwCloseModels` | fn |  |
-| 14700 | `gwRenderModels` | fn |  |
-| 14803 | `gwOnCtxChange` | fn | 上下文下拉的 change 委托：读值 → 自定义走行内输入 → 写盘。 |
-| 14818 | `gwUpdateModelsDiff` | fn | 差异预览：应用后会发生什么。基准 = 面板打开时的勾选快照（所以「只是打开」不算改动）。 |
-| 14845 | `gwSyncModelsChecks` | fn | 勾选状态回填到 DOM（工具按钮改完 sel 后调用）。 |
-| 14853 | `gwModelsTool` | fn |  |
-| 14871 | `gwApplyModels` | fn |  |
-| 14890 | `buildGatewayCard` | fn |  |
-| 15055 | `setOpen` | fn |  |
-| 15152 | `setupFabDrag` | fn |  |
-| 15187 | `finishFabDrag` | fn |  |
-| 15219 | `isDragging` | method |  |
-| 15255 | `closeLoginModal` | fn |  |
-| 15264 | `openLoginChoice` | fn |  |
-| 15293 | `startSeamlessLogin` | fn |  |
-| 15366 | `showEnhanceGroup` | fn | Keep controls mounted: changing groups must not reset edits or repeat setup requests. |
-| 15377 | `closeEnhanceDock` | fn |  |
-| 15383 | `resetPhraseSelection` | fn |  |
-| 15389 | `enhanceRead` | fn |  |
-| 15411 | `buildEnhancePane` | fn |  |
-| 15597 | `loadDshOps` | fn | dsh-ops 集成：状态 / 一键安装 / 启停 / 卸载（写 mcp.json 与磁盘，重启 WorkBuddy 生效）。 |
-| 15732 | `wireUpdatePolicy` | fn | 弹原生确认会静默返回 false，等于按钮永远点不动）。 |
-| 15740 | `paint` | fn |  |
-| 15749 | `sync` | fn |  |
-| 15811 | `wireModelSwitchGuard` | fn |  |
-| 15816 | `paint` | fn |  |
-| 15820 | `sync` | fn |  |
-| 15847 | `wireEnhancePane` | fn |  |
-| 15880 | `appearanceSwitch` | fn | Appearance: wallpaper controls depend on takeover; identity and motion do not. |
-| 15885 | `readPanelMode` | fn |  |
-| 15888 | `panelModeIsDark` | fn |  |
-| 15889 | `applyPanelMode` | fn |  |
-| 15899 | `wirePanelMode` | fn |  |
-| 15906 | `appearanceRange` | fn |  |
-| 15910 | `appearanceBackground` | fn |  |
-| 15941 | `panelSample` | fn | independent of the active theme. No user data is used for the preview. |
-| 15942 | `scene` | fn |  |
-| 15957 | `appearanceModes` | fn |  |
-| 15974 | `buildThemePane` | fn |  |
-| 16015 | `wireThemePane` | fn |  |
-| 16016 | `showView` | fn |  |
-| 16118 | `resetAppearanceDelete` | fn |  |
-| 16127 | `confirmAppearanceDelete` | fn |  |
-| 16138 | `syncAppearanceRead` | fn |  |
-| 16146 | `syncThemeTakeoverVisibility` | fn |  |
-| 16151 | `syncWallpaperCardVisibility` | fn |  |
-| 16156 | `loadWallpapers` | fn |  |
-| 16159 | `wireWallpaperEditor` | fn |  |
-| 16166 | `paint` | fn |  |
-| 16181 | `report` | fn |  |
-| 16190 | `flush` | fn | Serialize writes: each endpoint reapplies the same client theme. Coalesce drag events per  |
-| 16205 | `control` | fn |  |
-| 16235 | `readControls` | fn |  |
-| 16246 | `wireWallpaperLibrary` | fn |  |
-| 16253 | `release` | fn |  |
-| 16257 | `title` | fn |  |
-| 16271 | `display` | fn |  |
-| 16282 | `fetchImage` | fn | Electron file pages need blob URLs. Share the selected thumbnail with the preview and revo |
-| 16286 | `fail` | fn |  |
-| 16303 | `chooseSource` | fn |  |
-| 16312 | `select` | fn |  |
-| 16318 | `render` | fn |  |
-| 16351 | `run` | fn |  |
-| 16362 | `apply` | fn |  |
-| 16371 | `addImage` | fn |  |
-| 16410 | `showingVideo` | fn |  |
-| 16411 | `labelPlayback` | fn |  |
-| 16416 | `clearClip` | fn |  |
-| 16423 | `unavailable` | fn |  |
-| 16431 | `previewVisible` | fn |  |
-| 16435 | `previewClip` | fn |  |
-| 16453 | `refreshPreview` | fn |  |
-| 16481 | `syncPreviewVisibility` | fn |  |
-| 16503 | `pickVideo` | fn |  |
-| 16558 | `lockPanelHeight` | fn | 面板高度固定为主题页高度：防止切 tab 时高度忽高忽低（首次主题页壁纸渲染后锁定一次） |
-| 16578 | `buildPcPane` | fn |  |
-| 16611 | `sleepMismatch` | fn |  |
-| 16614 | `renderSleepState` | fn |  |
-| 16647 | `postSleepMode` | fn |  |
-| 16675 | `syncSleepState` | fn |  |
-| 16693 | `buildAboutPane` | fn |  |
-| 16761 | `wireTelemetrySettings` | fn |  |
-| 16765 | `feedback` | fn |  |
-| 16771 | `request` | fn |  |
-| 16800 | `checkForUpdate` | fn |  |
-| 16805 | `current` | fn |  |
-| 16806 | `finish` | fn |  |
-| 16830 | `notice` | fn |  |
-| 16871 | `updateLogTimestamp` | fn |  |
-| 16876 | `appendUpdateLog` | fn |  |
-| 16889 | `formatDownloadRate` | fn |  |
-| 16895 | `formatDownloadEta` | fn |  |
-| 16903 | `formatDownloadTransfer` | fn |  |
-| 16916 | `formatUpdateFailure` | fn |  |
-| 16929 | `startUpdate` | fn | Windows 打开可见安装向导；macOS 等待目标版本的服务就绪。 |
-| 16971 | `pollUpdateProgress` | fn |  |
-| 16975 | `finish` | fn |  |
-| 16987 | `renderRebootUi` | fn |  |
-| 17085 | `buildTokenPane` | fn |  |
-| 17132 | `setStatus` | fn |  |
-| 17136 | `loadConfigured` | fn |  |
-| 17143 | `renderModels` | fn |  |
-| 17153 | `postJson` | fn |  |
-| 17212 | `loadThemes` | fn |  |
-| 17219 | `applyTheme` | fn |  |
-| 17227 | `themeSelectValue` | fn | 当前主题 id（壁纸切换目标）：segmented 激活项；无则 nebula |
-| 17245 | `openWebsite` | method |  |
-| 17250 | `unlockDebug` | method |  |
-| 17273 | `getItem` | method |  |
-| 17274 | `setItem` | method |  |
-| 17275 | `removeItem` | method |  |
-| 17279 | `nativeAvatarSource` | fn |  |
-| 17288 | `updateAvatarPreview` | fn |  |
-| 17301 | `restoreAvatarDom` | fn |  |
-| 17308 | `syncSidebarAvatar` | fn |  |
-| 17341 | `applyAvatar` | fn |  |
-| 17374 | `hexOf` | fn | 上传按钮/文件输入位于主题 pane（构建后由 wireThemePane 事件委托处理） |
-| 17377 | `mixArr` | fn |  |
-| 17378 | `extractPalette` | fn |  |
-| 17412 | `imageToTheme` | fn |  |
-| 17501 | `syncAskSwitch` | fn |  |
-| 17549 | `ndEl` | fn |  |
-| 17552 | `ndRefreshCount` | fn |  |
-| 17562 | `ndSwitchEl` | fn |  |
-| 17567 | `wireNoDisturbPane` | fn | 免打扰开关绑定（wireEnhancePane 调用） |
-| 17607 | `bulkNoDisturb` | fn | 批量开/关：串行逐个应用（开需要已弹过确认；关直接执行） |
-| 17641 | `setNoDisturb` | fn | 统一开关设置入口：POST daemon → 回写 UI 状态 → 联动 autoApprove observer |
-| 17657 | `ndTitle` | fn |  |
-| 17664 | `showNoDisturbConfirm` | fn | 挂载到面板容器（.wbs-panel）内并 absolute 覆盖，弹窗居中于面板而不是整个 WorkBuddy 窗口 |
-| 17683 | `cleanup` | fn |  |
-| 17687 | `onClick` | fn |  |
-| 17700 | `syncNoDisturb` | fn | 从 daemon 拉开关状态并同步 UI（含自动点允许 observer 启停） |
-| 17707 | `applyNoDisturbState` | fn |  |
-| 17799 | `acLogLine` | fn |  |
-| 17804 | `acLog` | fn |  |
-| 17814 | `acLogR` | fn | 限频日志：同一 key 在窗口内最多打一条（流式 mutation 每帧都打会刷屏） |
-| 17823 | `acSessionTitle` | fn |  |
-| 17831 | `acMonitorLog` | fn |  |
-| 17838 | `acScheduleMonitorLogRender` | fn |  |
-| 17848 | `acResetState` | fn |  |
-| 17880 | `acShowStatus` | fn |  |
-| 17886 | `acHideStatus` | fn |  |
-| 17891 | `acStartStatusAnim` | fn |  |
-| 17892 | `acStopStatusAnim` | fn |  |
-| 17895 | `acWeak` | fn | 弱提示：复用卡片标题右侧的 wbs-ac-status 小字，4s 后自动清除；若状态常驻显示则暂停，提示结束恢复 |
-| 17908 | `acNotifyLimit` | fn |  |
-| 17929 | `acPickBodyBlock` | fn | 取正文块：内容容器直接子块中排除 widget/推理/元信息折叠，优先最后一段文本内容块（_assistantTextContent/markdown） |
-| 17946 | `acHasMarker` | fn | 匹配消息末尾的 [wbs-reply-done]: … 行（渲染不可见）。 |
-| 17956 | `acHasCompletionActions` | fn |  |
-| 17975 | `acSwitchConversationId` | fn | 读不到就返回空串 —— 不能为了「带上一个 id」把切换本身拖挂。 |
-| 17983 | `acHasErrorSignal` | fn |  |
-| 17997 | `acLooksTruncated` | fn |  |
-| 18005 | `acReplyDecision` | fn |  |
-| 18017 | `acIsBusyEl` | fn | 只认「可见 + 未隐藏 + 未禁用」的元素，避免把隐藏残留的停止按钮误判为忙碌 |
-| 18033 | `acIsBusy` | fn |  |
-| 18038 | `acFindComposer` | fn | 定位输入框：优先 textarea，其次 contenteditable；必须可见 |
-| 18046 | `acComposerText` | fn |  |
-| 18059 | `acFindSendButton` | fn | 定位发送按钮：最后一个可见、带 send/发送 语义的按钮 |
-| 18075 | `acSetValue` | fn | 写入输入框（React 合成事件需 native setter；contenteditable/Slate 用插入文本） |
-| 18096 | `acPressEnter` | fn |  |
-| 18105 | `acAssistantMsgId` | fn | 用于 baseline 解锁/切换识别——只认官方 ID，绝不回退文本签名（文本变化不得视为新回复） |
-| 18115 | `acMsgSignature` | fn | 消息稳定签名：正文规范化文本截断——DOM 虚拟列表重建后签名不变，可稳定判重（judgedMessages 用签名而非节点引用） |
-| 18132 | `acUserMsgSnapshot` | fn | 用户消息快照（发送前后对比，作为真实发送证据） |
-| 18154 | `acControllerComposerEmpty` | fn |  |
-| 18162 | `acSendViaController` | fn | 不依赖输入框 DOM 与 CDP。只有控制器缺失/调用失败时才回退旧发送链。 |
-| 18209 | `acSendContinue` | fn | 发送主流程：检测到异常中断先 toast 预告，记录发送前用户消息快照，然后发送固定文案 |
-| 18246 | `acDoSend` | fn | CDP 失败才兜底：按钮可用（存在且未禁用）则先写入固定文案再点按钮；最后手段为本地模拟填写+合成 Enter。 |
-| 18284 | `acVerifySent` | fn | 仅凭「输入框清空」不算成功（空输入框点发送=没发也清空）；证据缺失则重试，超时按失败汇报。 |
-| 18332 | `acUserCancelled` | fn | 该消息是否为「用户主动取消」：内容容器带 cb-user-cancelled-indicator → 不发送继续，仅记日志 |
-| 18338 | `acFindConversationController` | fn | WorkBuddy 与 WorkBuddy AI 若采用同一 controller 均走此路径。 |
-| 18387 | `acCaptureControllerError` | fn |  |
-| 18401 | `acRecordModelRateLimit` | fn |  |
-| 18429 | `acControllerSnapshot` | fn |  |
-| 18488 | `acControllerCheck` | fn |  |
-| 18562 | `acBindController` | fn |  |
-| 18595 | `acSettleCheck` | fn | 兜底：feedback 一直未出现（选择器失效）时，消息静默超 AC_IDLE_FALLBACK_MS 也判定一次 |
-| 18690 | `acScheduleSettle` | fn |  |
-| 18703 | `acActiveConversationId` | fn | 全部取不到返回 ''；绝不回退到任意会话、标题或文本（共享的 getConversationId 有任意会话兜底，本模块不用） |
-| 18737 | `acSessionSig` | fn | 取不到返回 '' → 调用方保守跳过判定（绝不回退任意会话/标题/文本） |
-| 18745 | `acSnapshot` | fn | 观察快照：最后一条助手消息「行」与内容容器 + 消息总数 |
-| 18758 | `acOnMutation` | fn | 计数增加或消息 key 变化 → 解除等待进入新回复流；feedback/文本变化仅在非等待期判定 |
-| 18857 | `acStartLegacyMonitor` | fn | 启动监控：优先绑定 ConversationController stores；旧客户端找不到 controller 时才挂 DOM observer。 |
-| 18913 | `acStopLegacyMonitor` | fn |  |
-| 18934 | `acMultiUpdateStatus` | fn |  |
-| 18948 | `acMultiCreateSession` | fn |  |
-| 18980 | `acMultiStatusFromResource` | fn |  |
-| 18985 | `acMultiHandleSessionResourceUpdate` | fn |  |
-| 19013 | `acMultiReconcileSidebar` | fn |  |
-| 19023 | `panelScenery` | fn |  |
-| 19030 | `mountSwitchPreferences` | fn | The footer stays put. Move the original controls once, retaining their handlers and fold p |
-| 19053 | `close` | fn |  |
-| 19061 | `lock` | fn |  |
-| 19095 | `mountAccountDashboard` | fn | account button: no alternate API path, confirmation timer or health policy. |
-| 19099 | `block` | fn |  |
-| 19106 | `button` | fn |  |
-| 19109 | `text` | fn |  |
-| 19110 | `html` | fn |  |
-| 19145 | `name` | fn |  |
-| 19146 | `amount` | fn |  |
-| 19147 | `label` | fn |  |
-| 19152 | `value` | fn |  |
-| 19153 | `balance` | fn |  |
-| 19154 | `usage` | fn |  |
-| 19158 | `activity` | fn |  |
-| 19171 | `analyze` | fn | Unknown dates and expired segments never count as future allocations. |
-| 19200 | `due` | fn |  |
-| 19210 | `monogram` | fn |  |
-| 19215 | `avatar` | fn |  |
-| 19221 | `paintQuick` | fn |  |
-| 19243 | `paintLedger` | fn |  |
-| 19272 | `visibleCards` | fn |  |
-| 19277 | `paint` | fn |  |
-| 19337 | `reset` | fn |  |
-| 19338 | `schedule` | fn |  |
-| 19395 | `spaceText` | fn |  |
-| 19396 | `localizeStorage` | fn |  |
-| 19400 | `spaceMatches` | fn |  |
-| 19407 | `spaceFocus` | fn |  |
-| 19412 | `spaceNum` | fn |  |
-| 19417 | `spaceShare` | fn |  |
-| 19425 | `spaceTimeText` | fn |  |
-| 19429 | `pad` | fn |  |
-| 19433 | `spaceBaseName` | fn |  |
-| 19438 | `spaceScanEls` | fn |  |
-| 19455 | `setSpaceScanBox` | fn | state: '' 跑动中 / 'ok' / 'err' / 'paused'，与 .wbs-sess-progress 的修饰类一致。 |
-| 19490 | `hideSpaceScanBox` | fn |  |
-| 19503 | `stopSpacePolling` | fn |  |
-| 19507 | `spaceJobSub` | fn |  |
-| 19515 | `renderSpaceJob` | fn |  |
-| 19535 | `spaceRowHtml` | fn |  |
-| 19546 | `spaceRestRow` | fn |  |
-| 19554 | `renderSpaceEmpty` | fn |  |
-| 19573 | `spaceConvLabel` | fn | 标题只在会话库里，扫描器已透传到 space.conversations，这里把它提为主标签、路径降为副标签。 |
-| 19581 | `spaceSubText` | fn |  |
-| 19600 | `spaceSortOf` | fn |  |
-| 19608 | `spaceSortClick` | fn | 第一下 = 从大到小 / 从多到少（用户要的默认），再点同一列才反过来；换一列 = 新列重新从大到小。 |
-| 19616 | `spaceSortName` | fn |  |
-| 19623 | `spaceSortList` | fn | 原地排序会让「默认顺序」在第二次渲染时已经无从恢复。 |
-| 19644 | `spaceSortHeadHtml` | fn | 文案保持中文原文，交给 i18n 扫描器整句替换（两条 tooltip 必须整句入词典，否则会被撕成中英混合）。 |
-| 19662 | `spaceSortRender` | fn | 用最近一次结果重渲染。数据没变、只是顺序变了 —— 不打 daemon、也不重新扫描。 |
-| 19669 | `onSpaceSortClick` | fn | 所以每次重渲染都不需要重新绑事件。 |
-| 19703 | `renderSpaceResult` | fn |  |
-| 19854 | `sharedHint` | fn | 共享项是 dataRoot 的直接子项，给几个高频的补一句人话解释，其余留空。 |
-| 19872 | `scheduleSpacePoll` | fn |  |
-| 19880 | `spaceReadError` | fn |  |
-| 19889 | `pollSpaceScan` | fn |  |
-| 19922 | `startSpaceScan` | fn |  |
-| 19945 | `cancelSpaceScan` | fn |  |
-| 19964 | `refreshSpaceScan` | fn | 进入空间页：正在跑就接管进度，否则用缓存结果秒出；没有缓存才提示扫描。 |
-| 19996 | `buildSpacesPane` | fn |  |
-| 20054 | `sessionDirtyResourceRecords` | fn |  |
-| 20065 | `bindSessionDirtyMonitor` | fn |  |
-| 20097 | `acMultiBindSessionResource` | fn |  |
-| 20110 | `acMultiUnbindSessionResource` | fn |  |
-| 20119 | `acMultiSchedule` | fn |  |
-| 20128 | `acMultiSend` | fn |  |
-| 20171 | `acMultiCheckSession` | fn |  |
-| 20270 | `acMultiBindController` | fn |  |
-| 20321 | `acMultiFinishSession` | fn |  |
-| 20330 | `acMultiDetachController` | fn |  |
-| 20339 | `acMultiProbeSidebarApproval` | fn |  |
-| 20396 | `acPendingItemSessionId` | fn | 解析侧栏待确认 .conversation-item → 官方会话 id（title 匹配 acMulti.sessions，key 需稳定 id） |
-| 20419 | `acCdpClick` | fn |  |
-| 20427 | `acAutoApproveClickItem` | fn |  |
-| 20446 | `acAutoApproveItemByTitle` | fn |  |
-| 20458 | `acAutoApprovePendingOnce` | fn |  |
-| 20596 | `acAutoApproveReleaseStale` | fn | 不依赖易滞留的 session.status（sidebar 途径可能残留 awaiting-approval）。只有仍待确认的会话才保留 episodes。 |
-| 20641 | `acAutoApproveFastStart` | fn |  |
-| 20651 | `acAutoApproveFastStop` | fn |  |
-| 20655 | `acMultiDiscover` | fn |  |
-| 20691 | `acStartMultiMonitor` | fn |  |
-| 20710 | `acStopMultiMonitor` | fn |  |
-| 20728 | `acStartMonitor` | fn |  |
-| 20733 | `acStopMonitor` | fn |  |
-| 20739 | `acRenderLog` | fn | 把已累积日志渲染进开发者工具卡片（buildEnhancePane 重建后恢复显示） |
-| 20750 | `acMonitorStatusLabel` | fn |  |
-| 20759 | `acMonitorSafeDetail` | fn |  |
-| 20771 | `acRenderMonitorLogModal` | fn |  |
-| 20823 | `wireAutoContinuePane` | fn |  |
-| 20856 | `wireSessionControls` | fn | 会话模块控件绑定：暂存提示词/消息索引/快捷短语开关 + 快捷短语列表。面板每次打开重建时重绑。 |
-| 20870 | `paintMdOptions` | fn |  |
-| 21013 | `syncAutoContinue` | fn |  |
-| 21017 | `applyAutoContinueState` | fn |  |
-| 21030 | `syncAutoContinueMonitor` | fn | 按 daemon 状态启动/停止监控（注入后、增强页构建时、开关切换时都会调用） |
-| 21040 | `ensureAutoContinueMonitor` | fn | 注入后无条件检查一次开关状态（不依赖打开增强页），根除"开关开着但监控没跑" |
-| 21046 | `acCheckPromptOnOpen` | fn | 每次打开面板时校验：开关开着但本地自定义指令块已丢失（外部重写/误删）→ 请求 daemon 补写（不弹 toast） |
-| 21080 | `startNoDisturbAutoApprove` | fn | —— 弹窗自动点允许（兜底，默认关）—— |
-| 21098 | `stopNoDisturbAutoApprove` | fn |  |
-| 21103 | `scheduleNdScan` | fn |  |
-| 21107 | `ndQueueScanRoot` | fn |  |
-| 21127 | `ndVisible` | fn | background cards are intentionally allowed through the structured gate. |
-| 21149 | `ndNormalizeLabel` | fn |  |
-| 21153 | `ndIsDecisionGroup` | fn | 容器是否构成「允许+拒绝」决策组：含 ≥2 个按钮，且其中一个是精确 once 允许选项 |
-| 21161 | `ndClassifyApprovalCandidate` | fn |  |
-| 21172 | `ndSessionIdForNode` | fn |  |
-| 21178 | `ndApprovalContext` | fn |  |
-| 21214 | `scanNoDisturbApproval` | fn |  |
-| 21244 | `toNdAudit` | fn |  |
-| 21255 | `isSessionBusy` | fn | 因此这里只保留兼容旧版 DOM 的最后降级分支。 |
-| 21287 | `discoverSleepSessionBusy` | fn |  |
-| 21318 | `isAnySessionBusy` | fn |  |
-| 21332 | `startUntilDoneCheck` | fn |  |
-| 21345 | `stopUntilDoneCheck` | fn |  |
-| 21353 | `fmtDateTime` | fn | 渲染账号列表 |
-| 21360 | `fmtDateTimeSeconds` | fn |  |
-| 21367 | `fmtCredits` | fn |  |
-| 21374 | `fmtCreditExpiry` | fn |  |
-| 21387 | `creditTip` | fn |  |
-| 21399 | `creditBarHtml` | fn |  |
-| 21416 | `todayUsageHtml` | fn |  |
-| 21424 | `accountStatusTagsHtml` | fn |  |
-| 21429 | `checkinBadgeHtml` | fn |  |
-| 21438 | `healthBadgeHtml` | fn | 而 title 不参与 i18n 文本节点走查，不用为它造一个带占位符的词条。 |
-| 21454 | `modelRateLimitTip` | fn |  |
-| 21463 | `modelRateLimitBadgeHtml` | fn |  |
-| 21475 | `modelRateLimitPopoverHtml` | fn |  |
-| 21492 | `modelRateLimitSummaryPopoverHtml` | fn |  |
-| 21514 | `accountActivityDetailHtml` | fn |  |
-| 21531 | `paintAccountDetailActivity` | fn |  |
-| 21536 | `creditDetailHtml` | fn |  |
-| 21540 | `creditBlockHtml` | fn |  |
-| 21561 | `creditExpiryHint` | fn |  |
-| 21574 | `nearestCreditExpiry` | fn |  |
-| 21586 | `sortAccountsByCreditExpiry` | fn |  |
-| 21606 | `reorderAccountCards` | fn |  |
-| 21619 | `mergeAccountSnapshot` | fn |  |
-| 21645 | `dailyProgressLabel` | fn |  |
-| 21671 | `dailyRingsSvg` | fn |  |
-| 21678 | `dailyRingsHtml` | fn |  |
-| 21687 | `formatDailyTravelCountdown` | fn |  |
-| 21698 | `dailyTravelCountdownText` | fn |  |
-| 21704 | `dailyCatDetail` | fn |  |
-| 21723 | `formatGrowthTaskDeadline` | fn |  |
-| 21731 | `sortGrowthTasks` | fn |  |
-| 21749 | `growthTaskActions` | fn |  |
-| 21754 | `ensureGrowthTaskActions` | fn | 动作表只取一次（静态、零网络代价；失败时静默降级为「全部走官网」而不是报错打断面板）。 |
-| 21766 | `growthAutoOf` | fn |  |
-| 21770 | `growthAutoActionFor` | fn |  |
-| 21779 | `startGrowthAuto` | fn |  |
-| 21807 | `pollGrowthAuto` | fn |  |
-| 21847 | `stopGrowthAutoPoll` | fn |  |
-| 21855 | `ensureGrowthAutoStatus` | fn | daemon 侧保留作业态，所以问一次就能接上）。 |
-| 21869 | `growthTaskRewardHtml` | fn |  |
-| 21881 | `dailyProgressPopoverHtml` | fn |  |
-| 22025 | `updateDailyProgressCells` | fn |  |
-| 22049 | `refreshDailyProgressAccount` | fn |  |
-| 22077 | `fetchDailyProgressForAccounts` | fn |  |
-| 22104 | `accountCardLayoutKey` | fn |  |
-| 22124 | `fmtBytes` | fn |  |
-| 22134 | `fmtDuration` | fn |  |
-| 22143 | `autoCopyTotalFailed` | fn |  |
-| 22154 | `autoCopyConflictCounts` | fn | 是两回事，标题必须分开，否则用户看不出「要不要自己动手」这个关键差别。 |
-| 22160 | `autoCopyConflictTitle` | fn |  |
-| 22166 | `autoCopyConflictDetail` | fn |  |
-| 22176 | `autoCopyMetricText` | fn | 片段各自是独立词条（值带尾随空格），拼进整句时不会被短词条撕成中英混合。 |
-| 22198 | `shouldShowAutoCopy` | fn | 30 分钟后回收），面板就应当显示它并提供「继续同步」。 |
-| 22204 | `autoCopyProgressEls` | fn |  |
-| 22217 | `hideAutoCopyProgress` | fn |  |
-| 22224 | `renderAutoCopyProgress` | fn | 保证 15/22 这样的比例在任何时刻含义都一致。 |
-| 22329 | `scheduleAutoCopyHide` | fn |  |
-| 22342 | `watchAutoCopyProgress` | fn | 观察当前活跃的复制任务。可在任何时刻重复调用（切号、打开面板、注入完成）。 |
-| 22409 | `pollAutoCopyJob` | fn |  |
-| 22416 | `tokenState` | fn | token 过期状态：< 7 天 / 已过期 -> 红字高亮 |
-| 22428 | `cancelAccountAction` | fn |  |
-| 22442 | `confirmAccountAction` | fn |  |
-| 22453 | `render` | fn |  |
-| 22599 | `maskAccountName` | fn |  |
-| 22607 | `maskAccountId` | fn |  |
-| 22618 | `applyAccountMask` | fn | 眼睛按钮 + 卡片文本联动：恢复上次选择，点击切换脱敏/明文 |
-| 22645 | `toggleAccountMask` | fn |  |
-| 22654 | `dailyOverview` | fn | 汇总只读已加载的账号状态；缺失/跨日的热力图不能计作已完成或未完成。 |
-| 22664 | `paintDailyOverview` | fn |  |
-| 22686 | `mountDailyOverview` | fn |  |
-| 22699 | `stopIdentityCheck` | fn |  |
-| 22708 | `identityView` | fn |  |
-| 22733 | `identityMarkup` | fn |  |
-| 22740 | `paintAccountIdentity` | fn |  |
-| 22758 | `applyIdentity` | fn |  |
-| 22787 | `checkIdentity` | fn |  |
-| 22811 | `showAccountStatus` | fn |  |
-| 22839 | `resumeIdentityCheck` | fn |  |
-| 22851 | `refresh` | fn |  |
-| 22892 | `updateAccountSummary` | fn |  |
-| 22917 | `rotationToday` | fn |  |
-| 22922 | `closeRotationNotice` | fn |  |
-| 22933 | `showRotationNotice` | fn |  |
-| 22959 | `place` | fn |  |
-| 23015 | `formatRotationEta` | fn |  |
-| 23024 | `formatRotationDuration` | fn |  |
-| 23035 | `checkCreditRotationAfterSession` | fn |  |
-| 23037 | `run` | fn |  |
-| 23059 | `updateCheckinCells` | fn |  |
-| 23149 | `fetchActivityForAccounts` | fn |  |
-| 23158 | `worker` | fn |  |
-| 23211 | `requestCredit` | fn |  |
-| 23237 | `updateCreditSummaryFromAccounts` | fn |  |
-| 23246 | `refreshCreditForAccount` | fn |  |
-| 23278 | `fetchCreditsForAccounts` | fn | 积分查询按 200ms 节奏发起，允许请求重叠，避免前一个账号的慢接口阻塞后续账号。 |
-| 23283 | `settleBatch` | fn |  |
-| 23293 | `queryAccount` | fn |  |
-| 23347 | `updateCreditCell` | fn |  |
-| 23393 | `updateDebugPanel` | fn |  |
-| 23413 | `onDebugKey` | fn |  |
-| 23422 | `markHealthGeneration` | fn |  |
-| 23431 | `isHealthStopControl` | fn |  |
-| 23436 | `isHealthSendControl` | fn |  |
-| 23613 | `mdqvT` | fn | 去重不用数组：直接在 tab 元素上打 __wbsAdoptSkip（随元素移除自动回收） |
-| 23615 | `mdqvReadEnabled` | fn |  |
-| 23618 | `mdqvWriteEnabled` | fn |  |
-| 23621 | `mdqvReadAdopt` | fn |  |
-| 23624 | `mdqvWriteAdopt` | fn |  |
-| 23629 | `mdqvFindPathByName` | fn | 用产物文件名在页面里反查绝对路径（正文产物卡 / 产物面板条目都带 data-dir）。 |
-| 23650 | `mdqvAdoptTick` | fn | 成本：一次 querySelector 实测 0.02 ms 级，600 ms 一次 ⇒ 可忽略。 |
-| 23670 | `mdqvAdoptStart` | fn |  |
-| 23684 | `mdqvFileUrl` | fn | 不编码会因空格/中文导致 fetch 失败；整体 encodeURI 又会把已有的 % 二次编码。 |
-| 23696 | `mdqvNormPath` | fn | 「未编码绝对路径」，否则会拼出 file:///file:///… 或中文二次编码。 |
-| 23708 | `mdqvShortPath` | fn | 完整路径仍放在 title 里可悬停查看。 |
-| 23719 | `mdqvRootRect` | fn | 面板要贴住的区域：整个应用的可见区（#root），拿不到就退回 window。 |
-| 23727 | `mdqvDefaultWidth` | fn | 默认宽度：对齐官方文档视图的观感（约内容区 1/3），并夹到可用范围。 |
-| 23735 | `mdqvReadWidth` | fn |  |
-| 23742 | `mdqvWriteWidth` | fn |  |
-| 23755 | `mdqvPlace` | fn |  |
-| 23766 | `mdqvDetachShellGuard` | fn |  |
-| 23772 | `mdqvReapply` | fn | 重算并写回让位量。观察者与窗口 resize 都走这里。 |
-| 23795 | `mdqvAttachShellGuard` | fn | 1936 ⇄ 2296 之间跳（连带把对话区右边缘推过我的面板左边缘）。两个节点都守。 |
-| 23811 | `mdqvApplyShift` | fn | 对话区会滑到面板底下。用父容器当前宽度反推，两种状态都自洽。 |
-| 23840 | `mdqvRestoreShift` | fn |  |
-| 23872 | `wbsHlClass` | fn |  |
-| 23881 | `wbsHighlight` | fn | 高亮入口：返回**已转义**的 HTML 片段。 |
-| 23914 | `wbsSafeImg` | fn | 其余属性一律丢弃 —— 防止 md 里塞 onerror 之类的注入面。 |
-| 23925 | `mdqvInline` | fn | &amp; 当 URL 二次转义」这类双重转义（URL 进属性位一律走 escAttr）。 |
-| 23966 | `mdqvRender` | fn | 分隔线 / 行内语法。**刻意不做**数学与 mermaid —— 遇到就给一行提示，不静默丢内容。 |
-| 23970 | `flushPara` | fn |  |
-| 23975 | `flushQuote` | fn |  |
-| 23980 | `flushList` | fn |  |
-| 23985 | `flushAll` | fn |  |
-| 23986 | `warn` | fn |  |
-| 23987 | `closeFence` | fn |  |
-| 24001 | `cellsOf` | fn |  |
-| 24007 | `alignsOf` | fn |  |
-| 24105 | `mdqvCopyText` | fn | 复制文本（面板内代码块的「复制」用；不依赖 mdqvOpen 内的 flash）。 |
-| 24133 | `mdqvBindCodeCopy` | fn | 给代码块顶栏的「复制」按钮接线（面板内走真实监听器；导出的离线页走内联脚本）。 |
-| 24148 | `mdqvClose` | fn |  |
-| 24163 | `mdqvOpen` | fn |  |
-| 24371 | `mdqvStandalone` | fn | 跟随系统深色偏好。样式刻意不复用注入页那份（那份依赖 --wb-* 变量，外部没有）。 |
-| 24430 | `mdqvInstall` | fn |  |
-| 24465 | `registerBuild` | fn |  |
-| 24489 | `wbsTapAdClose` | fn |  |
-| 24507 | `startSidebarAdGuard` | fn |  |
-| 24517 | `hideHost` | fn |  |
-| 24524 | `releaseHost` | fn |  |
-| 24532 | `scan` | fn |  |
-| 24561 | `onAdGuardVisible` | fn | 窗口重新可见时立刻扫一次：后台被节流期间冒出来的广告不该再等 1.5 秒。 |
-| 24574 | `stop` | method |  |
-| 24603 | `modelSwitchGuardHost` | fn |  |
-| 24608 | `modelSwitchGuardMessage` | fn |  |
-| 24620 | `modelSwitchGuardNotify` | fn |  |
-| 24635 | `pollModelSwitchGuard` | fn |  |
-| 24650 | `startModelSwitchGuard` | fn |  |
-| 24662 | `stop` | method |  |
-| 24678 | `start` | fn |  |
-| 24691 | `destroyWidget` | fn |  |
-| 24717 | `readPerfMode` | fn |  |
-| 24720 | `applyPerfMode` | fn |  |
-| 24745 | `initTitleTips` | fn | 滚动/切页/关面板立即收起。 |
-| 24759 | `label` | fn |  |
-| 24762 | `skip` | fn |  |
-| 24770 | `textOf` | fn |  |
-| 24774 | `place` | fn |  |
-| 24788 | `show` | fn |  |
-| 24807 | `hide` | fn |  |
-| 24820 | `target` | fn |  |
-| 24826 | `onOver` | fn |  |
-| 24833 | `onOut` | fn |  |
-| 24840 | `onKey` | fn |  |
-| 24841 | `onScroll` | fn |  |
-| 27049 | `refresh` | method |  |
-| 27051 | `getLanguage` | method |  |
-| 27052 | `setLanguage` | method |  |
+| 2115 | `wbsSystemLanguage` | fn |  |
+| 2119 | `wbsNormalizeLanguage` | fn |  |
+| 2124 | `escapeRegExp` | fn |  |
+| 2125 | `wbsI18nBuildMatchers` | fn |  |
+| 2162 | `wbsTranslateString` | fn |  |
+| 2218 | `wbsAutoHiddenInList` | fn |  |
+| 2222 | `wbsIsBuiltinAutomation` | fn |  |
+| 2232 | `wbsBuiltinAutomationText` | fn |  |
+| 2300 | `wbsAutomationText` | fn |  |
+| 2305 | `wbsAutomationEditedText` | fn |  |
+| 2327 | `wbsErrGate` | fn |  |
+| 2346 | `wbsReportErr` | fn |  |
+| 2390 | `wbsClientVersion` | fn |  |
+| 2530 | `isIdentityExpired` | fn | 今日签到状态展示：账号卡片底部与积分余额并列显示 |
+| 2547 | `accountHealthLocked` | fn | 那个看 tokenExpiresAt / 签到 401，这个看 daemon 下发的账号健康视图）。 |
+| 2552 | `esc` | fn |  |
+| 2553 | `escAttr` | fn |  |
+| 2557 | `summarizeCreditDays` | fn | 同一天可能由多个账号的额度凑成 —— 分桶时保留逐账号明细，悬浮时才能看出归属。 |
+| 2559 | `add` | fn |  |
+| 2592 | `creditOpacity` | fn |  |
+| 2601 | `createAvatarLibrary` | fn |  |
+| 2603 | `validImage` | fn |  |
+| 2619 | `snapshot` | fn |  |
+| 2620 | `commit` | fn |  |
+| 2627 | `select` | method |  |
+| 2631 | `add` | method |  |
+| 2638 | `remove` | method |  |
+| 2647 | `resolveAvatarChoice` | fn |  |
+| 2653 | `checkinHtml` | fn |  |
+| 2674 | `isGrowthActiveToday` | fn |  |
+| 2680 | `activityStreakHtml` | fn |  |
+| 2691 | `isKnownActivityStreak` | fn |  |
+| 2695 | `el` | fn |  |
+| 2702 | `maskPhone` | fn |  |
+| 2708 | `fmtTime` | fn |  |
+| 2718 | `initial` | fn |  |
+| 2724 | `api` | fn |  |
+| 2753 | `collectAll` | fn | 调试：递归收集所有元素（含 shadowRoot 与同域 iframe），用于抓取输入框内容 |
+| 2767 | `allElements` | fn |  |
+| 2780 | `captureComposer` | fn | 调试：抓取 WorkBuddy 输入框当前内容（文字/图片/附件/连接器/skill） |
+| 2839 | `findComposer` | fn |  |
+| 2849 | `findComposerRaw` | fn |  |
+| 2896 | `composerHasContent` | fn | composerTextFromTree 跳过这两类装饰子树。 |
+| 2904 | `getComposerContent` | fn | 干净地抓取输入框内容：只取 Slate 节点（不受页面装饰干扰） |
+| 2920 | `getConversationId` | fn | 尽量拿到当前会话 id（URL / 当前布局选中会话 / 标题兜底） |
+| 2935 | `build` | fn |  |
+| 2941 | `mountPersistentOverlay` | fn |  |
+| 2949 | `send` | method |  |
+| 2970 | `removeTimer` | fn |  |
+| 2974 | `setBuildTimeout` | fn |  |
+| 2982 | `setBuildInterval` | fn |  |
+| 2989 | `requestBuildFrame` | fn |  |
+| 2998 | `listen` | fn |  |
+| 3005 | `toast` | fn |  |
+| 3009 | `receiveToast` | fn |  |
+| 3044 | `switchFlowAccountLabel` | fn |  |
+| 3052 | `switchFlowMaskEl` | fn |  |
+| 3054 | `setFlowText` | fn |  |
+| 3058 | `setFlowAttr` | fn |  |
+| 3064 | `setFlowDisabled` | fn |  |
+| 3068 | `buildSwitchFlowMask` | fn |  |
+| 3123 | `copyProgressNote` | fn |  |
+| 3135 | `renderSwitchFlow` | fn |  |
+| 3239 | `cancelSwitchFlow` | fn |  |
+| 3265 | `scheduleSwitchFlowPoll` | fn |  |
+| 3270 | `pollSwitchFlow` | fn |  |
+| 3308 | `isVisibleHealthNode` | fn |  |
+| 3316 | `findBlockingPrompt` | fn |  |
+| 3345 | `findSessionError` | fn |  |
+| 3365 | `readAssistantHealth` | fn |  |
+| 3396 | `setSessionHealthResult` | fn |  |
+| 3419 | `scanSessionHealth` | fn |  |
+| 3496 | `summary` | method |  |
+| 3497 | `active` | method |  |
+| 3498 | `generation` | method |  |
+| 3499 | `root` | method |  |
+| 3503 | `summary` | method |  |
+| 3504 | `active` | method |  |
+| 3505 | `generation` | method |  |
+| 3506 | `root` | method |  |
+| 3511 | `isUsableThemeAuditRoot` | fn |  |
+| 3520 | `findThemeAuditRoot` | fn |  |
+| 3531 | `syncThemeAuditRoot` | fn |  |
+| 3553 | `applyI18n` | fn |  |
+| 3598 | `setLanguage` | fn |  |
+| 3627 | `applyInjectedI18n` | fn |  |
+| 3886 | `qpDiag` | fn | 面板关闭/重开：点击选项（发送/编辑/任意项）后关闭面板；重新进入按钮区恢复 hover 可展示 |
+| 3899 | `mountExplorePopover` | fn | keeps it above the usage summary even when the composer creates its own layer. |
+| 3905 | `listen` | fn |  |
+| 3909 | `cancelClose` | fn |  |
+| 3910 | `close` | fn |  |
+| 3911 | `open` | fn |  |
+| 3921 | `delayedClose` | fn |  |
+| 3944 | `acMenuClose` | fn |  |
+| 3959 | `readMessageNavigationEnabled` | fn |  |
+| 3962 | `writeMessageNavigationEnabled` | fn |  |
+| 3965 | `readSelectionQuoteEnabled` | fn |  |
+| 3968 | `writeSelectionQuoteEnabled` | fn |  |
+| 3971 | `readForkEnabled` | fn |  |
+| 3974 | `writeForkEnabled` | fn |  |
+| 3977 | `readComposerStatsEnabled` | fn |  |
+| 3980 | `writeComposerStatsEnabled` | fn |  |
+| 4000 | `sessionControlsState` | fn |  |
+| 4010 | `applySessionModule` | fn |  |
+| 4049 | `syncSessionModule` | fn |  |
+| 4062 | `setSessionSwitchWire` | fn | 开关切换：写 daemon 并回应用户界（设置失败回滚 UI 状态） |
+| 4095 | `selectionQuoteElement` | fn | WorkBuddy 的 selection-quote renderer 会通过 InputContextTag 自己渲染消息图标。 |
+| 4110 | `selectionQuoteBlock` | fn |  |
+| 4127 | `hideSelectionQuoteButton` | fn |  |
+| 4132 | `updateSelectionQuoteButton` | fn |  |
+| 4155 | `scheduleSelectionQuoteButton` | fn |  |
+| 4161 | `insertSelectionQuote` | fn |  |
+| 4181 | `setupSelectionQuote` | fn |  |
+| 4222 | `createQuickPhraseSorter` | fn | 返回一个 cleanup 函数：重建列表前调用，摘掉 document/window 级监听，防止处理器堆积。 |
+| 4225 | `listen` | fn |  |
+| 4229 | `rows` | fn |  |
+| 4230 | `cancelAnimations` | fn |  |
+| 4231 | `move` | fn |  |
+| 4250 | `preview` | fn |  |
+| 4262 | `stopScroll` | fn |  |
+| 4263 | `scrollStep` | fn |  |
+| 4273 | `finish` | fn |  |
+| 4278 | `restore` | fn |  |
+| 4279 | `cancel` | fn |  |
+| 4332 | `renderQpList` | fn | 增强页快捷短语列表渲染（含批量模式） |
+| 4427 | `renderExploreOptions` | fn | 发送按钮面板选项 = 快捷短语列表；点击项经 CDP 发送该短语（替换式，发完默认关面板） |
+| 4524 | `closePhraseDialogs` | fn |  |
+| 4530 | `setupQpDialogFocus` | fn |  |
+| 4537 | `close` | fn |  |
+| 4560 | `openQpEdit` | fn | 新增/编辑快捷短语弹窗（参考账号导出弹窗；textarea 最多 5 行 / 500 字） |
+| 4606 | `confirmQpDelete` | fn | 删除二次确认弹窗（支持单选/批量） |
+| 4624 | `closeQpDel` | fn |  |
+| 4652 | `findActionRow` | fn | 定位输入框操作栏（含 voice-mic-wrap 的父容器） |
+| 4682 | `findSendButton` | fn | 操作栏最右侧的「圆形可点击」元素才是发送按钮（左侧还可能有增强提示词/停止等圆形按钮） |
+| 4710 | `isSendDisabled` | fn | 发送按钮是否处于「禁用」态（输入框为空时官方会禁用它） |
+| 4721 | `insertStash` | fn | 新版或旧版内联工具栏存在时放进工具栏；带 voice-mic-wrap 的旧布局保持固定定位。 |
+| 4750 | `isComposerAnchorVisible` | fn |  |
+| 4759 | `positionExplore` | fn | 探索菜单按钮：位于暂存提示词按钮右侧（与暂存同款圆钮、发送图标，hover 悬浮菜单弹窗） |
+| 4767 | `syncNativeStashLabelWidth` | fn | CodeBuddy 原生按钮宽 24px、文字放大后会溢出：把量到的宽度写进自定义属性，CSS 用它做展开宽度。 |
+| 4775 | `applyThemeButtonColors` | fn |  |
+| 4782 | `positionStash` | fn |  |
+| 4849 | `removeStash` | fn |  |
+| 4854 | `isWelcomePage` | fn | 用户要求欢迎页不展示暂存提示词按钮（欢迎页输入框只是快速提问入口，不需要暂存）。 |
+| 4863 | `shouldShowStash` | fn | 欢迎页一律不显示。 |
+| 4873 | `isLatestGen` | fn |  |
+| 4882 | `sessionId` | fn |  |
+| 4886 | `currentStream` | fn |  |
+| 4891 | `draw` | fn |  |
+| 4969 | `toggle` | fn |  |
+| 4974 | `reset` | fn |  |
+| 4977 | `place` | fn |  |
+| 5004 | `readCost` | fn |  |
+| 5017 | `refresh` | fn |  |
+| 5018 | `tick` | fn |  |
+| 5030 | `setEnabled` | fn |  |
+| 5055 | `syncStash` | fn |  |
+| 5092 | `watchSend` | fn |  |
+| 5106 | `watchRow` | fn |  |
+| 5125 | `guardSessionChange` | fn | 标签同步只对当前会话生效（syncQueueTags 内按 sessionId 过滤），旧会话的标签由面板重渲染自然清除。 |
+| 5134 | `createMessageNavigation` | fn | 会话消息导航：完整索引来自 controller.messageStore，DOM 仅用于判断当前可见位置。 |
+| 5168 | `messageText` | fn | （换行、缩进、列表、代码块全靠空白表达），导致详情浮层里全挤成一坨。 |
+| 5189 | `ensureRoot` | fn |  |
+| 5233 | `position` | fn |  |
+| 5254 | `setActive` | fn |  |
+| 5265 | `hideTooltip` | fn |  |
+| 5276 | `showTooltip` | fn |  |
+| 5314 | `render` | fn |  |
+| 5332 | `updateActive` | fn |  |
+| 5367 | `scheduleActive` | fn |  |
+| 5384 | `refreshFromStore` | fn |  |
+| 5409 | `unbindStore` | fn |  |
+| 5422 | `bindAdapter` | fn |  |
+| 5439 | `sync` | fn |  |
+| 5489 | `setEnabled` | fn |  |
+| 5504 | `turnForButton` | fn |  |
+| 5509 | `navigateToTurn` | fn |  |
+| 5520 | `dragIndexAt` | fn |  |
+| 5531 | `onNavPointerDown` | fn |  |
+| 5543 | `onNavPointerMove` | fn |  |
+| 5551 | `finishNavDrag` | fn |  |
+| 5573 | `onNavPointerUp` | fn |  |
+| 5574 | `onNavPointerCancel` | fn |  |
+| 5575 | `onPointerOver` | fn |  |
+| 5580 | `onPointerOut` | fn |  |
+| 5586 | `onFocusIn` | fn |  |
+| 5590 | `onFocusOut` | fn |  |
+| 5594 | `onClick` | fn |  |
+| 5606 | `onKeyDown` | fn |  |
+| 5615 | `onWindowChange` | fn |  |
+| 5649 | `hideForkTooltip` | fn |  |
+| 5650 | `showForkTooltip` | fn |  |
+| 5668 | `syncForkButtons` | fn |  |
+| 5690 | `scheduleForkButtons` | fn |  |
+| 5776 | `wbsPanelShown` | fn | 因此：① 只在可见时做面板内的工作；② 只对「与注入功能相关」的 mutation 反应。 |
+| 5782 | `wbsTabActive` | fn |  |
+| 5788 | `wbsMutationsRelevant` | fn |  |
+| 5805 | `syncGlassComposerTriggerBackgrounds` | fn | 毛玻璃主题下按实际节点写入内联透明背景，并在节点重建时重新应用。 |
+| 5826 | `onDomChange` | fn |  |
+| 5842 | `onInputSync` | fn |  |
+| 5873 | `scheduleDomChange` | fn |  |
+| 5907 | `acLimitBannerPresent` | fn |  |
+| 5919 | `acLimitWatchTick` | fn |  |
+| 5956 | `readFabBottom` | fn |  |
+| 5963 | `clampFabBottom` | fn |  |
+| 5968 | `clampFabRight` | fn |  |
+| 5973 | `applyFabPosition` | fn |  |
+| 5986 | `scheduleFabPos` | fn |  |
+| 5994 | `positionFab` | fn |  |
+| 6012 | `fixWidgetIframeBg` | fn |  |
+| 6045 | `syncModernQueueSnapshot` | fn |  |
+| 6151 | `dropModernOptimisticItem` | fn |  |
+| 6165 | `getModernQueueSnapshot` | fn |  |
+| 6180 | `findWbsAdapter` | fn |  |
+| 6223 | `get` | method |  |
+| 6234 | `bootstrapModernQueueBridge` | fn |  |
+| 6259 | `waitForModernQueueAdapter` | fn | 第二次点击会得到两条。这里异步等待官方 adapter + 当前会话，不阻塞渲染主线程。 |
+| 6263 | `probe` | fn |  |
+| 6286 | `warmModernQueueAdapter` | fn | 后台预热只做只读查找，不触碰用户操作；点击路径随后直接复用缓存。 |
+| 6298 | `handleModernQueueActionClick` | fn |  |
+| 6329 | `stashSigs` | fn |  |
+| 6335 | `stashIds` | fn |  |
+| 6341 | `recordStashQueueItem` | fn |  |
+| 6370 | `isStashItem` | fn | 判断一个 queue item 是否为「暂存提示词」消息（按文本签名匹配，仅当前会话） |
+| 6383 | `syncQueueDomIds` | fn |  |
+| 6410 | `syncQueueTags` | fn | 同步标签（仅当前会话的暂存签名）。只做幂等 DOM 插入/移除，不改 React 属性。 |
+| 6441 | `watchQueueOrder` | fn |  |
+| 6457 | `stashOrderValid` | fn | 顺序合规判定：按 order 排序的 pending 项中，第一个不是暂存项（即普通项在最前） |
+| 6468 | `guardStashedPause` | fn |  |
+| 6617 | `enforceStashOrder` | fn |  |
+| 6659 | `wrapQueueReorder` | fn | 兼容旧调用点（onDomChange/onInputSync/setTimeout 仍调用旧函数名，改为内部转发） |
+| 6664 | `clearModernComposerDraft` | fn | 暂存会话完全一致的 store；持久化键删除是官方 store 更新未同步落盘时的窄兜底。 |
+| 6703 | `clearComposerViaOnChange` | fn | 直接清 store/onChange 有渲染进程风险——一律跳过（输入框留着内容，用户可见可清）。 |
+| 6790 | `saveAutomationDraft` | fn | rich blocks in the existing stash format; only status crosses CDP. |
+| 6808 | `withQueueTimeout` | fn | 队列操作超时包装：WorkBuddy 内部 Promise 可能永不 settle，超时后走本地暂存兜底，避免"卡死" |
+| 6823 | `enqueueToWorkBuddyQueue` | fn |  |
+| 6894 | `crumb` | fn |  |
+| 6981 | `robotDrawing` | fn |  |
+| 6986 | `robotSamples` | fn |  |
+| 7001 | `mountRobotFace` | fn | Only observe the visible composer control. A stop button disappearing is not a success sig |
+| 7008 | `isReplying` | fn |  |
+| 7011 | `paint` | fn |  |
+| 7036 | `readControl` | fn |  |
+| 7043 | `sync` | fn |  |
+| 7062 | `schedule` | fn |  |
+| 7125 | `bind` | fn |  |
+| 7132 | `visitUpdates` | fn |  |
+| 7150 | `findUsage` | fn |  |
+| 7168 | `blockText` | fn |  |
+| 7178 | `maxOf` | fn |  |
+| 7187 | `consume` | fn |  |
+| 7222 | `subscribe` | fn |  |
+| 7241 | `status` | fn |  |
+| 7275 | `destroy` | fn |  |
+| 7304 | `maxW` | fn |  |
+| 7305 | `maxH` | fn |  |
+| 7306 | `apply` | fn |  |
+| 7341 | `endDrag` | fn |  |
+| 7379 | `preloadAutomationDiscovery` | fn |  |
+| 7385 | `findCreditSegment` | fn |  |
+| 7394 | `ensureStatusPopover` | fn |  |
+| 7405 | `hideStatusPopover` | fn |  |
+| 7413 | `positionStatusPopover` | fn |  |
+| 7444 | `showStatusPopover` | fn |  |
+| 7457 | `creditOwnersPopoverHtml` | fn |  |
+| 7468 | `hideCreditTooltip` | fn |  |
+| 7485 | `rotationReminderEnabled` | fn |  |
+| 7550 | `setupFoldCard` | fn | onChange(collapsed) 供调用方同步图标 / aria-label / 浮层；返回 setCollapsed 供程序化开合。 |
+| 7561 | `apply` | fn |  |
+| 7625 | `syncOpsDot` | fn |  |
+| 7631 | `setOpsFlag` | fn | 供 renderFailoverCard / renderContextAuditCard 回填（函数声明会提升，可以先用后定义） |
+| 7638 | `placeOpsPopover` | fn | 不用 fixed —— .wbs-panel 的 backdrop-filter 会把它降格成「相对面板」的绝对定位。 |
+| 7652 | `setOpsPopover` | fn |  |
+| 7698 | `idleMinutesText` | fn |  |
+| 7709 | `fillIdleSummary` | fn | （命中词条后还会吞掉紧随的空格）。标签走整句词条，账号名/数字放 skip 子树。 |
+| 7712 | `label` | fn |  |
+| 7717 | `data` | fn |  |
+| 7723 | `sep` | fn |  |
+| 7724 | `gap` | fn |  |
+| 7735 | `renderIdleCard` | fn |  |
+| 7781 | `refreshIdleCard` | fn |  |
+| 7789 | `saveIdleCard` | fn |  |
+| 7849 | `failoverClock` | fn |  |
+| 7854 | `failoverAccountLabel` | fn |  |
+| 7863 | `failoverReasonText` | fn | 后端 reason（英文码）→ 一句整句中文词条。半句不命中词典，会被短词撕开。 |
+| 7876 | `failoverDataRow` | fn | 拼在一起的账号名会被词典就地替换（「账号B」→「AccountB」，数据被当文案翻了）。 |
+| 7890 | `failoverWindowRows` | fn | 前端不自己算窗口（两个时钟会对不上）—— 只挑出还没到期的那些。 |
+| 7906 | `renderFailoverCard` | fn |  |
+| 7954 | `refreshFailoverCard` | fn |  |
+| 8016 | `caFindingRows` | fn | fix.kind 三态：auto=一键执行 / paste=复制指令粘给 AI / manual=只有建议文本。 |
+| 8074 | `runContextFix` | fn | auto 类：直接调路由落地。前端**只传 fixId**，路径由后端算（避免面板成为任意路径移动的入口）。 |
+| 8097 | `copyFixPrompt` | fn | paste 类：把 prompt 复制走 —— 老叶拿到直接粘给我就能执行，不用自己组织语言。 |
+| 8100 | `done` | fn |  |
+| 8105 | `fallback` | fn |  |
+| 8128 | `renderContextAuditCard` | fn |  |
+| 8178 | `loadContextAuditCard` | fn |  |
+| 8204 | `openHandoff` | fn | 先选择来源，确认草稿后才写剪贴板。切换来源需要重新打开，避免覆盖编辑中的草稿。 |
+| 8237 | `note` | fn |  |
+| 8238 | `selectAll` | fn |  |
+| 8239 | `close` | fn |  |
+| 8257 | `resetPreview` | fn |  |
+| 8370 | `openInheritance` | fn |  |
+| 8398 | `note` | fn |  |
+| 8399 | `close` | fn |  |
+| 8405 | `paintGlobal` | fn |  |
+| 8435 | `refresh` | fn |  |
+| 8501 | `openAccountOrderModal` | fn |  |
+| 8528 | `close` | fn |  |
+| 8533 | `drawRows` | fn |  |
+| 8542 | `move` | fn |  |
+| 8548 | `syncMode` | fn |  |
+| 8627 | `setupCreditSummary` | fn |  |
+| 8637 | `hide` | fn |  |
+| 8642 | `deferHide` | fn |  |
+| 8643 | `show` | fn |  |
+| 8702 | `openOfficialGrowthCenter` | fn |  |
+| 8708 | `confirmCurrentGrowthAccount` | fn |  |
+| 8719 | `setupAccountNotePopover` | fn |  |
+| 8736 | `trigger` | fn |  |
+| 8737 | `dirty` | fn |  |
+| 8738 | `update` | fn |  |
+| 8745 | `hide` | fn |  |
+| 8760 | `position` | fn |  |
+| 8772 | `show` | fn |  |
+| 8793 | `deferHide` | fn |  |
+| 8801 | `submit` | fn |  |
+| 8873 | `setupDailyProgressPopover` | fn |  |
+| 8880 | `findRing` | fn |  |
+| 8888 | `hide` | fn |  |
+| 8898 | `deferHide` | fn |  |
+| 8908 | `show` | fn |  |
+| 8926 | `updateDailyTravelCountdowns` | fn |  |
+| 9035 | `setupModelRateLimitPopover` | fn |  |
+| 9042 | `findBadge` | fn |  |
+| 9050 | `hide` | fn |  |
+| 9063 | `deferHide` | fn |  |
+| 9073 | `show` | fn |  |
+| 9085 | `showSummary` | fn |  |
+| 9168 | `closeSecureTransferModal` | fn |  |
+| 9172 | `openSecureTransferModal` | fn |  |
+| 9211 | `selectedIds` | fn |  |
+| 9212 | `syncSelection` | fn |  |
+| 9332 | `downloadTransfer` | fn |  |
+| 9349 | `readTransferFile` | fn |  |
+| 9358 | `copyPlainText` | fn |  |
+| 9378 | `onExportAccounts` | fn | 导出账号：密码必填，daemon 使用随机 salt 加密后触发浏览器下载。 |
+| 9394 | `onConfirm` | method |  |
+| 9407 | `onImportFile` | fn | 导入账号：读文件后输入密码；空密码仅对历史 workdaddy 格式有效。 |
+| 9431 | `openAccountImportChoice` | fn |  |
+| 9451 | `sync` | fn |  |
+| 9473 | `formatTokenCount` | fn |  |
+| 9482 | `usageTrendChartHtml` | fn |  |
+| 9490 | `usageTrendColors` | fn |  |
+| 9497 | `resolveUsageColor` | fn |  |
+| 9510 | `usagePieData` | fn |  |
+| 9525 | `usagePieHtml` | fn |  |
+| 9530 | `percent` | fn |  |
+| 9531 | `description` | fn |  |
+| 9532 | `legendRow` | fn |  |
+| 9559 | `wireUsagePies` | fn |  |
+| 9563 | `clear` | fn |  |
+| 9568 | `preview` | fn |  |
+| 9597 | `usageTrendGroups` | fn |  |
+| 9619 | `renderUsageBreakdown` | fn |  |
+| 9669 | `renderUsageTrendChart` | fn |  |
+| 9741 | `hideTooltip` | fn |  |
+| 9742 | `showTooltip` | fn |  |
+| 9783 | `usageTimeSegmentHtml` | fn |  |
+| 9791 | `onTokenStats` | fn |  |
+| 9813 | `closeStats` | fn |  |
+| 9842 | `usageDays` | fn |  |
+| 9859 | `renderCredits` | fn |  |
+| 9893 | `setCreditBusy` | fn |  |
+| 9900 | `creditQueryFailed` | fn |  |
+| 9907 | `showCreditJob` | fn |  |
+| 9927 | `pollCreditJob` | fn |  |
+| 9940 | `loadCredits` | fn |  |
+| 9990 | `load` | fn | 就失去了入口 ⇒ 死代码里的副本永远看不到，只会与真实现漂移，故摘掉。 |
+| 10047 | `shellIcon` | fn | including late-mounted extensions. No duplicate IDs or alternate routing. |
+| 10051 | `mountPanelShell` | fn |  |
+| 10072 | `label` | fn |  |
+| 10076 | `caption` | fn |  |
+| 10083 | `dismiss` | fn |  |
+| 10088 | `sync` | fn |  |
+| 10126 | `outside` | fn |  |
+| 10136 | `closeTaskLayers` | fn |  |
+| 10140 | `bindPanelLayer` | fn |  |
+| 10152 | `onKey` | fn |  |
+| 10166 | `release` | fn |  |
+| 10179 | `setDecisionTone` | fn |  |
+| 10192 | `decisionError` | fn |  |
+| 10213 | `perfTableHtml` | fn |  |
+| 10251 | `onThinkingPerf` | fn |  |
+| 10273 | `closePerf` | fn |  |
+| 10287 | `load` | fn | 首屏慢（要扫 traces，首次 3–8 秒）⇒ 先渲染骨架再异步填表，绝不阻塞面板。 |
+| 10321 | `wbsIsDarkTheme` | fn | 三维筛选（日期 × 账号 × 模型）与全部图表都在 HTML 内完成（数据内嵌 ⇒ 切筛选零延迟、断网可用）。 |
+| 10333 | `onUsageBoard` | fn |  |
+| 10366 | `boardUrl` | fn |  |
+| 10370 | `closeBoard` | fn |  |
+| 10384 | `showOverlay` | fn |  |
+| 10385 | `hideOverlay` | fn |  |
+| 10386 | `syncSrcBtn` | fn |  |
+| 10387 | `loadBoard` | fn |  |
+| 10400 | `fmtBoardTime` | fn |  |
+| 10403 | `p2` | fn |  |
+| 10406 | `generateBoard` | fn |  |
+| 10446 | `panelText` | fn |  |
+| 10447 | `updatePanelLabels` | fn |  |
+| 10456 | `setQuickView` | fn |  |
+| 10503 | `rememberTab` | fn |  |
+| 10506 | `readPanelTab` | fn |  |
+| 10518 | `restorePanelTab` | fn |  |
+| 10544 | `selfRepairTipSeen` | fn |  |
+| 10547 | `writeSelfRepairTipSeen` | fn |  |
+| 10550 | `setSelfRepairTabDot` | fn |  |
+| 10554 | `dismissSelfRepairScriptTip` | fn |  |
+| 10557 | `checkSelfRepairTipInit` | fn |  |
+| 10570 | `checkSelfRepairTabVisit` | fn |  |
+| 10583 | `switchTab` | fn |  |
+| 10649 | `buildAutomationPane` | fn |  |
+| 10653 | `defaultTask` | fn |  |
+| 10656 | `triggerBadgesHtml` | fn |  |
+| 10676 | `autoSyncSuffix` | fn | 纯数字 + 斜杠语言无关、不需要入典；但必须**拼在整句 label 之后**，否则短词条会把句子撕开。 |
+| 10685 | `autoProtocolLabel` | fn |  |
+| 10689 | `taskStatusLabel` | fn |  |
+| 10701 | `lastRunLabel` | fn |  |
+| 10707 | `runFor` | fn |  |
+| 10708 | `selectedIds` | fn |  |
+| 10712 | `matchesTask` | fn |  |
+| 10720 | `taskFlag` | fn |  |
+| 10728 | `selectableTasks` | fn |  |
+| 10731 | `allSelected` | fn |  |
+| 10732 | `syncBatchControls` | fn |  |
+| 10740 | `render` | fn |  |
+| 10816 | `load` | fn |  |
+| 10819 | `renderExamples` | fn |  |
+| 10833 | `loadAgentInfo` | fn |  |
+| 10839 | `fuzzyTaskName` | fn |  |
+| 10850 | `discoverySourceLabel` | fn |  |
+| 10853 | `renderAutomationDiscovery` | fn |  |
+| 10898 | `showAutomationDiscoveryGuide` | fn |  |
+| 10908 | `showAutomationDiscovery` | fn |  |
+| 10946 | `loadAutomationDiscovery` | fn |  |
+| 10960 | `exampleById` | fn |  |
+| 10963 | `generateAgentTask` | fn |  |
+| 10981 | `finishSafetyReview` | fn |  |
+| 10990 | `pollSafetyReview` | fn |  |
+| 11005 | `startSafetyReview` | fn |  |
+| 11016 | `closePanelModal` | fn |  |
+| 11022 | `mountTaskLayer` | fn |  |
+| 11026 | `close` | fn |  |
+| 11031 | `showAutomationConfirm` | fn |  |
+| 11055 | `showAutomationLogs` | fn |  |
+| 11093 | `showEditor` | fn |  |
+| 11119 | `syncScheduleFields` | fn |  |
+| 11135 | `hideEditor` | fn |  |
+| 11136 | `saveEditor` | fn |  |
+| 11180 | `isScheduledSendTaskUI` | fn |  |
+| 11183 | `schedPad2` | fn |  |
+| 11184 | `schedLocalSlot` | fn |  |
+| 11187 | `schedDefaultOnceAt` | fn |  |
+| 11193 | `schedWhenLabel` | fn |  |
+| 11204 | `schedConversationLabel` | fn |  |
+| 11215 | `schedRequestFromTask` | fn | 任务被复制或改名后，meta.request 里的旧值不能回写到原任务。 |
+| 11225 | `hideScheduledSend` | fn |  |
+| 11227 | `showScheduledSend` | fn |  |
+| 11285 | `whenValue` | fn |  |
+| 11293 | `currentRequest` | fn |  |
+| 11308 | `syncSummary` | fn |  |
+| 11314 | `syncWhen` | fn |  |
+| 11321 | `setTarget` | fn |  |
+| 11334 | `fitConversationList` | fn | 行数按选项数取 2~6，选项少时不留一堆空行。 |
+| 11349 | `renderConversations` | fn |  |
+| 11363 | `loadConversations` | fn |  |
+| 11384 | `saveScheduledSend` | fn |  |
+| 11460 | `mountAutomationModal` | fn |  |
+| 11485 | `showCapabilities` | fn |  |
+| 11495 | `showExamples` | fn |  |
+| 11504 | `syncDraft` | fn |  |
+| 11516 | `showSelfRepairDialog` | fn |  |
+| 11533 | `doCopy` | fn |  |
+| 11574 | `exportAutomationTasks` | fn |  |
+| 11583 | `importIssueLabel` | fn |  |
+| 11593 | `showTaskImport` | fn |  |
+| 11609 | `selected` | fn |  |
+| 11610 | `syncSelection` | fn |  |
+| 11627 | `readAutomationImport` | fn |  |
+| 11642 | `startPicker` | fn |  |
+| 11661 | `filterTasks` | fn |  |
+| 11705 | `wbsOfficialEsc` | fn |  |
+| 11711 | `wbsOfficialCardHTML` | fn |  |
+| 11735 | `wbsOfficialEmpty` | fn |  |
+| 11739 | `wbsLoadOfficial` | fn |  |
+| 11869 | `showSelfRepairIntroBanner` | fn |  |
+| 11881 | `closeBanner` | fn |  |
+| 11895 | `isTaskSessionRecordUI` | fn |  |
+| 11900 | `canonicalWorkspaceUI` | fn |  |
+| 11917 | `sessionCopyAccountLabel` | fn |  |
+| 11923 | `renderSessionCopyProgress` | fn |  |
+| 11954 | `scheduleSessionCopyProgressPoll` | fn |  |
+| 11958 | `pollActiveSessionCopyJob` | fn |  |
+| 11977 | `fmtCostInt` | fn |  |
+| 11979 | `renderSessionCostCard` | fn |  |
+| 12008 | `metric` | fn |  |
+| 12029 | `copyCurrentConversation` | fn | 取会话控制器复用本地既有 acFindConversationController（与成本卡同一个「当前会话」口径）。 |
+| 12055 | `refreshSessionCost` | fn |  |
+| 12092 | `settleCostFetch` | fn |  |
+| 12104 | `startSessionCostPolling` | fn |  |
+| 12113 | `stopSessionCostPolling` | fn |  |
+| 12120 | `buildSessionsPane` | fn |  |
+| 12254 | `renderSessionExport` | fn |  |
+| 12276 | `renderExportReadFailure` | fn | 有限重试后给出明确出口：重试（重新轮询）/ 放弃（清空进度卡，恢复导出按钮）。 |
+| 12291 | `pollSessionExport` | fn |  |
+| 12320 | `cloudEls` | fn |  |
+| 12332 | `cloudAccountName` | fn |  |
+| 12340 | `renderCloudCard` | fn |  |
+| 12391 | `checkCloudGhosts` | fn |  |
+| 12413 | `runCloudPurge` | fn |  |
+| 12442 | `wireCloudCard` | fn |  |
+| 12462 | `loadSessionAccounts` | fn | 加载账号下拉（当前账号 + 全部备份账号 + 全部账号） |
+| 12495 | `sessSizeFiltered` | fn | 账号总量是**全量口径**，跟筛选无关，所以它只认 sessionsState.totalBytes。 |
+| 12510 | `sessMetaText` | fn | A10：每行「时间 · 体积」。体积读不出来的行**不显示**（不写成 0 B 冒充）。 |
+| 12518 | `canRefreshSessions` | fn | 有勾选、在批量模式、有弹窗打开、或页面不可见时，一律不做静默刷新。 |
+| 12527 | `refreshSessionsSilently` | fn |  |
+| 12532 | `clearSessionResults` | fn | 搜索和体积筛选只能从当前账号、当前时间范围派生。切换范围时立即撤下旧行。 |
+| 12543 | `loadSessions` | fn |  |
+| 12607 | `renderSessions` | fn | 按空间分组渲染：每个空间最多显示 INIT 条 + 展开按钮（每次 +STEP）。 |
+| 12625 | `canEditAutoCopy` | fn |  |
+| 12629 | `sessSyncButton` | fn | 闭包外的变量在切片里不可见，用外部常量会挂。 |
+| 12633 | `autoCopyButton` | fn |  |
+| 12719 | `activeAutoCopyCount` | fn |  |
+| 12725 | `updateSessFilterSummary` | fn |  |
+| 12756 | `updateSessionSummary` | fn |  |
+| 12775 | `updateAutoCopyAllButton` | fn |  |
+| 12784 | `toggleAutoCopyAll` | fn |  |
+| 12810 | `autoCopyRuleCounts` | fn |  |
+| 12817 | `updateSessionGuideBar` | fn |  |
+| 12880 | `runAutoCopySeq` | fn |  |
+| 12883 | `openAutoCopyGuideConfirm` | fn |  |
+| 12914 | `bindSessionAutoCopyGuide` | fn |  |
+| 12972 | `shortWs` | fn |  |
+| 12977 | `bindSessEvents` | fn | 会话列表内事件委托 |
+| 13037 | `toggleAutoCopyRule` | fn |  |
+| 13077 | `updateAutoCopyButtons` | fn |  |
+| 13113 | `updateSessCount` | fn |  |
+| 13132 | `syncCheckAllBtn` | fn | 全选按钮：根据当前是否全选切换图标（勾选框 空/勾选 两种状态）与文案 |
+| 13141 | `fmtHumanTime` | fn | 人性化时间：刚刚 / x 分钟前 / x 小时前 / 昨天 / x 天前 / 日期 |
+| 13161 | `setSessBatchBar` | fn | 关闭时恢复。批量按钮行与筛选行共用 toolbar，不再另起一行。 |
+| 13180 | `wireSessionsPane` | fn |  |
+| 13183 | `setSyncFilter` | fn |  |
+| 13194 | `filterSessions` | fn |  |
+| 13489 | `openCopyModal` | fn | 复制弹窗：选目标账号（复制，非迁移——原会话保留） |
+| 13552 | `openAutoCopyConflictModal` | fn | 硬合会产出重复/错序的 tool_call 配对 —— 宁可让用户选一份，也不自动产出坏会话。 |
+| 13666 | `openSyncNowModal` | fn | 不切号、不刷新页面；复用后端同一个任务队列，因此进度条 / 暂停 / 继续 三个能力天然连通。 |
+| 13707 | `syncForceUi` | fn | 前端先拦一次，与服务端 resolveSyncNowSources 的拦截同源 —— 别等 400 回来才说。 |
+| 13757 | `pauseAutoCopy` | fn | 所以这里先提示，下一轮轮询就会拿到 paused 状态。 |
+| 13775 | `resumeAutoCopy` | fn | 复制本身幂等（已完成的行按 mapping 判 skipped），重跑等于只搬剩下的。 |
+| 13799 | `openDeleteModal` | fn | 否则界面说的和后端删的可能不是一回事。 |
+| 13887 | `selectedSessIds` | fn |  |
+| 13890 | `showSessModal` | fn |  |
+| 13914 | `sessionReadFailed` | fn |  |
+| 13922 | `sessionAccountLabel` | fn |  |
+| 13929 | `modelMatches` | fn |  |
+| 13935 | `modelHost` | fn |  |
+| 13938 | `modelVisibleIds` | fn |  |
+| 13941 | `resetModelFilter` | fn |  |
+| 13947 | `buildModelsPane` | fn |  |
+| 13979 | `maskModelKey` | fn | 前端脱敏：与后端 maskApiKey 一致。cell 列表展示短脱敏串，title 同样脱敏；编辑弹窗用明文原值 |
+| 13986 | `modelDetailsHtml` | fn |  |
+| 13999 | `modelReplacesExisting` | fn |  |
+| 14003 | `modelRowHtml` | fn |  |
+| 14037 | `loadModels` | fn |  |
+| 14061 | `updateModelCounts` | fn |  |
+| 14076 | `renderModels` | fn |  |
+| 14136 | `updateModelBatchState` | fn |  |
+| 14151 | `closeModelOverlays` | fn |  |
+| 14158 | `showModelDialog` | fn |  |
+| 14188 | `showModelConfirm` | fn |  |
+| 14217 | `closeThirdPartyMenu` | fn |  |
+| 14223 | `openThirdPartyModels` | fn |  |
+| 14348 | `wireModelsPane` | fn |  |
+| 14352 | `filterModels` | fn |  |
+| 14536 | `findModelBackup` | fn |  |
+| 14543 | `openModelEdit` | fn |  |
+| 14608 | `gwCtxLabel` | fn |  |
+| 14619 | `gwSetModelContext` | fn | 写一个模型的 maxInputTokens；value=0 表示删掉该字段（回落到客户端默认）。 |
+| 14641 | `gwCtxInlineEdit` | fn | 提交成功才调用 onCommit；取消 / 非法则原样复位下拉，不写盘。 |
+| 14666 | `close` | fn |  |
+| 14670 | `commit` | fn |  |
+| 14698 | `gwSetAllContexts` | fn | 批量：把同一档位应用到全部已注册条目。 |
+| 14722 | `gwCardEl` | fn |  |
+| 14723 | `gwDockEl` | fn |  |
+| 14724 | `gwEl` | fn |  |
+| 14726 | `gwSetDock` | fn | 折叠行 ↔ 大浮层：开 = 每次回到干净初始态（日志与模型面板收起）后刷新；关 = 复位到折叠行。 |
+| 14744 | `gwBindDockKey` | fn |  |
+| 14758 | `gwBtnEl` | fn |  |
+| 14766 | `gwFmtCredits` | fn |  |
+| 14771 | `gwFmtRel` | fn |  |
+| 14781 | `gwAction` | fn |  |
+| 14798 | `gwArm` | fn | 破坏性操作二次确认（armed 双点，替代风格突兀的 window.confirm）。 |
+| 14812 | `gwRenderPool` | fn |  |
+| 14863 | `gwRender` | fn |  |
+| 14972 | `gwFetchPool` | fn |  |
+| 14992 | `gwRenderTunnel` | fn |  |
+| 15031 | `gwRefresh` | fn |  |
+| 15041 | `gwCopyUsage` | fn |  |
+| 15053 | `gwToggleLog` | fn |  |
+| 15076 | `gwCreditsNum` | fn | 倍率 "x0.05" → 0.05（取不到时给个大值，排序时沉底）。 |
+| 15082 | `gwModelBadges` | fn | 一个模型的徽标（思考档位 / 只能思考 / 视觉 / 上下文 / 倍率）。 |
+| 15093 | `gwOpenModels` | fn | 打开「注册模型」选择面板：拉可取清单 → 渲染（默认只勾本插件已注册的）。 |
+| 15118 | `gwCloseModels` | fn |  |
+| 15126 | `gwRenderModels` | fn |  |
+| 15229 | `gwOnCtxChange` | fn | 上下文下拉的 change 委托：读值 → 自定义走行内输入 → 写盘。 |
+| 15244 | `gwUpdateModelsDiff` | fn | 差异预览：应用后会发生什么。基准 = 面板打开时的勾选快照（所以「只是打开」不算改动）。 |
+| 15271 | `gwSyncModelsChecks` | fn | 勾选状态回填到 DOM（工具按钮改完 sel 后调用）。 |
+| 15279 | `gwModelsTool` | fn |  |
+| 15297 | `gwApplyModels` | fn |  |
+| 15316 | `buildGatewayCard` | fn |  |
+| 15481 | `setOpen` | fn |  |
+| 15579 | `setupFabDrag` | fn |  |
+| 15614 | `finishFabDrag` | fn |  |
+| 15646 | `isDragging` | method |  |
+| 15682 | `closeLoginModal` | fn |  |
+| 15691 | `openLoginChoice` | fn |  |
+| 15720 | `startSeamlessLogin` | fn |  |
+| 15793 | `showEnhanceGroup` | fn | Keep controls mounted: changing groups must not reset edits or repeat setup requests. |
+| 15804 | `closeEnhanceDock` | fn |  |
+| 15810 | `resetPhraseSelection` | fn |  |
+| 15816 | `enhanceRead` | fn |  |
+| 15838 | `buildEnhancePane` | fn |  |
+| 16034 | `loadDshOps` | fn | dsh-ops 集成：状态 / 一键安装 / 启停 / 卸载（写 mcp.json 与磁盘，重启 WorkBuddy 生效）。 |
+| 16169 | `wireUpdatePolicy` | fn | 弹原生确认会静默返回 false，等于按钮永远点不动）。 |
+| 16177 | `paint` | fn |  |
+| 16186 | `sync` | fn |  |
+| 16248 | `wireModelSwitchGuard` | fn |  |
+| 16253 | `paint` | fn |  |
+| 16257 | `sync` | fn |  |
+| 16284 | `wireAccountPrefSync` | fn |  |
+| 16288 | `paint` | fn |  |
+| 16289 | `sync` | fn |  |
+| 16313 | `wireEnhancePane` | fn |  |
+| 16369 | `appearanceSwitch` | fn | Appearance: wallpaper controls depend on takeover; identity and motion do not. |
+| 16374 | `readPanelMode` | fn |  |
+| 16377 | `panelModeIsDark` | fn |  |
+| 16378 | `applyPanelMode` | fn |  |
+| 16388 | `wirePanelMode` | fn |  |
+| 16395 | `appearanceRange` | fn |  |
+| 16399 | `appearanceBackground` | fn |  |
+| 16430 | `panelSample` | fn | independent of the active theme. No user data is used for the preview. |
+| 16431 | `scene` | fn |  |
+| 16446 | `appearanceModes` | fn |  |
+| 16463 | `buildThemePane` | fn |  |
+| 16504 | `wireThemePane` | fn |  |
+| 16505 | `showView` | fn |  |
+| 16607 | `resetAppearanceDelete` | fn |  |
+| 16616 | `confirmAppearanceDelete` | fn |  |
+| 16627 | `syncAppearanceRead` | fn |  |
+| 16635 | `syncThemeTakeoverVisibility` | fn |  |
+| 16640 | `syncWallpaperCardVisibility` | fn |  |
+| 16645 | `loadWallpapers` | fn |  |
+| 16648 | `wireWallpaperEditor` | fn |  |
+| 16655 | `paint` | fn |  |
+| 16670 | `report` | fn |  |
+| 16679 | `flush` | fn | Serialize writes: each endpoint reapplies the same client theme. Coalesce drag events per  |
+| 16694 | `control` | fn |  |
+| 16724 | `readControls` | fn |  |
+| 16735 | `wireWallpaperLibrary` | fn |  |
+| 16742 | `release` | fn |  |
+| 16746 | `title` | fn |  |
+| 16760 | `display` | fn |  |
+| 16771 | `fetchImage` | fn | Electron file pages need blob URLs. Share the selected thumbnail with the preview and revo |
+| 16775 | `fail` | fn |  |
+| 16792 | `chooseSource` | fn |  |
+| 16801 | `select` | fn |  |
+| 16807 | `render` | fn |  |
+| 16840 | `run` | fn |  |
+| 16851 | `apply` | fn |  |
+| 16860 | `addImage` | fn |  |
+| 16899 | `showingVideo` | fn |  |
+| 16900 | `labelPlayback` | fn |  |
+| 16905 | `clearClip` | fn |  |
+| 16912 | `unavailable` | fn |  |
+| 16920 | `previewVisible` | fn |  |
+| 16924 | `previewClip` | fn |  |
+| 16942 | `refreshPreview` | fn |  |
+| 16970 | `syncPreviewVisibility` | fn |  |
+| 16992 | `pickVideo` | fn |  |
+| 17047 | `lockPanelHeight` | fn | 面板高度固定为主题页高度：防止切 tab 时高度忽高忽低（首次主题页壁纸渲染后锁定一次） |
+| 17067 | `buildPcPane` | fn |  |
+| 17100 | `sleepMismatch` | fn |  |
+| 17103 | `renderSleepState` | fn |  |
+| 17136 | `postSleepMode` | fn |  |
+| 17164 | `syncSleepState` | fn |  |
+| 17182 | `buildAboutPane` | fn |  |
+| 17250 | `wireTelemetrySettings` | fn |  |
+| 17254 | `feedback` | fn |  |
+| 17260 | `request` | fn |  |
+| 17289 | `checkForUpdate` | fn |  |
+| 17294 | `current` | fn |  |
+| 17295 | `finish` | fn |  |
+| 17319 | `notice` | fn |  |
+| 17360 | `updateLogTimestamp` | fn |  |
+| 17365 | `appendUpdateLog` | fn |  |
+| 17378 | `formatDownloadRate` | fn |  |
+| 17384 | `formatDownloadEta` | fn |  |
+| 17392 | `formatDownloadTransfer` | fn |  |
+| 17405 | `formatUpdateFailure` | fn |  |
+| 17418 | `startUpdate` | fn | Windows 打开可见安装向导；macOS 等待目标版本的服务就绪。 |
+| 17460 | `pollUpdateProgress` | fn |  |
+| 17464 | `finish` | fn |  |
+| 17476 | `renderRebootUi` | fn |  |
+| 17574 | `buildTokenPane` | fn |  |
+| 17621 | `setStatus` | fn |  |
+| 17625 | `loadConfigured` | fn |  |
+| 17632 | `renderModels` | fn |  |
+| 17642 | `postJson` | fn |  |
+| 17701 | `loadThemes` | fn |  |
+| 17708 | `applyTheme` | fn |  |
+| 17716 | `themeSelectValue` | fn | 当前主题 id（壁纸切换目标）：segmented 激活项；无则 nebula |
+| 17734 | `openWebsite` | method |  |
+| 17739 | `unlockDebug` | method |  |
+| 17762 | `getItem` | method |  |
+| 17763 | `setItem` | method |  |
+| 17764 | `removeItem` | method |  |
+| 17768 | `nativeAvatarSource` | fn |  |
+| 17777 | `updateAvatarPreview` | fn |  |
+| 17790 | `restoreAvatarDom` | fn |  |
+| 17797 | `syncSidebarAvatar` | fn |  |
+| 17830 | `applyAvatar` | fn |  |
+| 17863 | `hexOf` | fn | 上传按钮/文件输入位于主题 pane（构建后由 wireThemePane 事件委托处理） |
+| 17866 | `mixArr` | fn |  |
+| 17867 | `extractPalette` | fn |  |
+| 17901 | `imageToTheme` | fn |  |
+| 17990 | `syncAskSwitch` | fn |  |
+| 18038 | `ndEl` | fn |  |
+| 18041 | `ndRefreshCount` | fn |  |
+| 18051 | `ndSwitchEl` | fn |  |
+| 18056 | `wireNoDisturbPane` | fn | 免打扰开关绑定（wireEnhancePane 调用） |
+| 18096 | `bulkNoDisturb` | fn | 批量开/关：串行逐个应用（开需要已弹过确认；关直接执行） |
+| 18130 | `setNoDisturb` | fn | 统一开关设置入口：POST daemon → 回写 UI 状态 → 联动 autoApprove observer |
+| 18146 | `ndTitle` | fn |  |
+| 18153 | `showNoDisturbConfirm` | fn | 挂载到面板容器（.wbs-panel）内并 absolute 覆盖，弹窗居中于面板而不是整个 WorkBuddy 窗口 |
+| 18172 | `cleanup` | fn |  |
+| 18176 | `onClick` | fn |  |
+| 18189 | `syncNoDisturb` | fn | 从 daemon 拉开关状态并同步 UI（含自动点允许 observer 启停） |
+| 18196 | `applyNoDisturbState` | fn |  |
+| 18288 | `acLogLine` | fn |  |
+| 18293 | `acLog` | fn |  |
+| 18303 | `acLogR` | fn | 限频日志：同一 key 在窗口内最多打一条（流式 mutation 每帧都打会刷屏） |
+| 18312 | `acSessionTitle` | fn |  |
+| 18320 | `acMonitorLog` | fn |  |
+| 18327 | `acScheduleMonitorLogRender` | fn |  |
+| 18337 | `acResetState` | fn |  |
+| 18369 | `acShowStatus` | fn |  |
+| 18375 | `acHideStatus` | fn |  |
+| 18380 | `acStartStatusAnim` | fn |  |
+| 18381 | `acStopStatusAnim` | fn |  |
+| 18384 | `acWeak` | fn | 弱提示：复用卡片标题右侧的 wbs-ac-status 小字，4s 后自动清除；若状态常驻显示则暂停，提示结束恢复 |
+| 18397 | `acNotifyLimit` | fn |  |
+| 18418 | `acPickBodyBlock` | fn | 取正文块：内容容器直接子块中排除 widget/推理/元信息折叠，优先最后一段文本内容块（_assistantTextContent/markdown） |
+| 18435 | `acHasMarker` | fn | 匹配消息末尾的 [wbs-reply-done]: … 行（渲染不可见）。 |
+| 18445 | `acHasCompletionActions` | fn |  |
+| 18464 | `acSwitchConversationId` | fn | 读不到就返回空串 —— 不能为了「带上一个 id」把切换本身拖挂。 |
+| 18472 | `acHasErrorSignal` | fn |  |
+| 18486 | `acLooksTruncated` | fn |  |
+| 18494 | `acReplyDecision` | fn |  |
+| 18506 | `acIsBusyEl` | fn | 只认「可见 + 未隐藏 + 未禁用」的元素，避免把隐藏残留的停止按钮误判为忙碌 |
+| 18522 | `acIsBusy` | fn |  |
+| 18527 | `acFindComposer` | fn | 定位输入框：优先 textarea，其次 contenteditable；必须可见 |
+| 18535 | `acComposerText` | fn |  |
+| 18548 | `acFindSendButton` | fn | 定位发送按钮：最后一个可见、带 send/发送 语义的按钮 |
+| 18564 | `acSetValue` | fn | 写入输入框（React 合成事件需 native setter；contenteditable/Slate 用插入文本） |
+| 18585 | `acPressEnter` | fn |  |
+| 18594 | `acAssistantMsgId` | fn | 用于 baseline 解锁/切换识别——只认官方 ID，绝不回退文本签名（文本变化不得视为新回复） |
+| 18604 | `acMsgSignature` | fn | 消息稳定签名：正文规范化文本截断——DOM 虚拟列表重建后签名不变，可稳定判重（judgedMessages 用签名而非节点引用） |
+| 18621 | `acUserMsgSnapshot` | fn | 用户消息快照（发送前后对比，作为真实发送证据） |
+| 18643 | `acControllerComposerEmpty` | fn |  |
+| 18651 | `acSendViaController` | fn | 不依赖输入框 DOM 与 CDP。只有控制器缺失/调用失败时才回退旧发送链。 |
+| 18698 | `acSendContinue` | fn | 发送主流程：检测到异常中断先 toast 预告，记录发送前用户消息快照，然后发送固定文案 |
+| 18735 | `acDoSend` | fn | CDP 失败才兜底：按钮可用（存在且未禁用）则先写入固定文案再点按钮；最后手段为本地模拟填写+合成 Enter。 |
+| 18773 | `acVerifySent` | fn | 仅凭「输入框清空」不算成功（空输入框点发送=没发也清空）；证据缺失则重试，超时按失败汇报。 |
+| 18821 | `acUserCancelled` | fn | 该消息是否为「用户主动取消」：内容容器带 cb-user-cancelled-indicator → 不发送继续，仅记日志 |
+| 18827 | `acFindConversationController` | fn | WorkBuddy 与 WorkBuddy AI 若采用同一 controller 均走此路径。 |
+| 18876 | `acCaptureControllerError` | fn |  |
+| 18890 | `acRecordModelRateLimit` | fn |  |
+| 18918 | `acControllerSnapshot` | fn |  |
+| 18977 | `acControllerCheck` | fn |  |
+| 19051 | `acBindController` | fn |  |
+| 19084 | `acSettleCheck` | fn | 兜底：feedback 一直未出现（选择器失效）时，消息静默超 AC_IDLE_FALLBACK_MS 也判定一次 |
+| 19179 | `acScheduleSettle` | fn |  |
+| 19192 | `acActiveConversationId` | fn | 全部取不到返回 ''；绝不回退到任意会话、标题或文本（共享的 getConversationId 有任意会话兜底，本模块不用） |
+| 19226 | `acSessionSig` | fn | 取不到返回 '' → 调用方保守跳过判定（绝不回退任意会话/标题/文本） |
+| 19234 | `acSnapshot` | fn | 观察快照：最后一条助手消息「行」与内容容器 + 消息总数 |
+| 19247 | `acOnMutation` | fn | 计数增加或消息 key 变化 → 解除等待进入新回复流；feedback/文本变化仅在非等待期判定 |
+| 19346 | `acStartLegacyMonitor` | fn | 启动监控：优先绑定 ConversationController stores；旧客户端找不到 controller 时才挂 DOM observer。 |
+| 19402 | `acStopLegacyMonitor` | fn |  |
+| 19423 | `acMultiUpdateStatus` | fn |  |
+| 19437 | `acMultiCreateSession` | fn |  |
+| 19469 | `acMultiStatusFromResource` | fn |  |
+| 19474 | `acMultiHandleSessionResourceUpdate` | fn |  |
+| 19502 | `acMultiReconcileSidebar` | fn |  |
+| 19512 | `panelScenery` | fn |  |
+| 19519 | `mountSwitchPreferences` | fn | The footer stays put. Move the original controls once, retaining their handlers and fold p |
+| 19542 | `close` | fn |  |
+| 19550 | `lock` | fn |  |
+| 19584 | `mountAccountDashboard` | fn | account button: no alternate API path, confirmation timer or health policy. |
+| 19588 | `block` | fn |  |
+| 19595 | `button` | fn |  |
+| 19598 | `text` | fn |  |
+| 19599 | `html` | fn |  |
+| 19634 | `name` | fn |  |
+| 19635 | `amount` | fn |  |
+| 19636 | `label` | fn |  |
+| 19641 | `value` | fn |  |
+| 19642 | `balance` | fn |  |
+| 19643 | `usage` | fn |  |
+| 19647 | `activity` | fn |  |
+| 19660 | `analyze` | fn | Unknown dates and expired segments never count as future allocations. |
+| 19689 | `due` | fn |  |
+| 19699 | `monogram` | fn |  |
+| 19704 | `avatar` | fn |  |
+| 19710 | `paintQuick` | fn |  |
+| 19732 | `paintLedger` | fn |  |
+| 19761 | `visibleCards` | fn |  |
+| 19766 | `paint` | fn |  |
+| 19826 | `reset` | fn |  |
+| 19827 | `schedule` | fn |  |
+| 19884 | `spaceText` | fn |  |
+| 19885 | `localizeStorage` | fn |  |
+| 19889 | `spaceMatches` | fn |  |
+| 19896 | `spaceFocus` | fn |  |
+| 19901 | `spaceNum` | fn |  |
+| 19906 | `spaceShare` | fn |  |
+| 19914 | `spaceTimeText` | fn |  |
+| 19918 | `pad` | fn |  |
+| 19922 | `spaceBaseName` | fn |  |
+| 19927 | `spaceScanEls` | fn |  |
+| 19944 | `setSpaceScanBox` | fn | state: '' 跑动中 / 'ok' / 'err' / 'paused'，与 .wbs-sess-progress 的修饰类一致。 |
+| 19979 | `hideSpaceScanBox` | fn |  |
+| 19992 | `stopSpacePolling` | fn |  |
+| 19996 | `spaceJobSub` | fn |  |
+| 20004 | `renderSpaceJob` | fn |  |
+| 20024 | `spaceRowHtml` | fn |  |
+| 20035 | `spaceRestRow` | fn |  |
+| 20043 | `renderSpaceEmpty` | fn |  |
+| 20062 | `spaceConvLabel` | fn | 标题只在会话库里，扫描器已透传到 space.conversations，这里把它提为主标签、路径降为副标签。 |
+| 20070 | `spaceSubText` | fn |  |
+| 20089 | `spaceSortOf` | fn |  |
+| 20097 | `spaceSortClick` | fn | 第一下 = 从大到小 / 从多到少（用户要的默认），再点同一列才反过来；换一列 = 新列重新从大到小。 |
+| 20105 | `spaceSortName` | fn |  |
+| 20112 | `spaceSortList` | fn | 原地排序会让「默认顺序」在第二次渲染时已经无从恢复。 |
+| 20133 | `spaceSortHeadHtml` | fn | 文案保持中文原文，交给 i18n 扫描器整句替换（两条 tooltip 必须整句入词典，否则会被撕成中英混合）。 |
+| 20151 | `spaceSortRender` | fn | 用最近一次结果重渲染。数据没变、只是顺序变了 —— 不打 daemon、也不重新扫描。 |
+| 20158 | `onSpaceSortClick` | fn | 所以每次重渲染都不需要重新绑事件。 |
+| 20192 | `renderSpaceResult` | fn |  |
+| 20343 | `sharedHint` | fn | 共享项是 dataRoot 的直接子项，给几个高频的补一句人话解释，其余留空。 |
+| 20361 | `scheduleSpacePoll` | fn |  |
+| 20369 | `spaceReadError` | fn |  |
+| 20378 | `pollSpaceScan` | fn |  |
+| 20411 | `startSpaceScan` | fn |  |
+| 20434 | `cancelSpaceScan` | fn |  |
+| 20453 | `refreshSpaceScan` | fn | 进入空间页：正在跑就接管进度，否则用缓存结果秒出；没有缓存才提示扫描。 |
+| 20485 | `buildSpacesPane` | fn |  |
+| 20543 | `sessionDirtyResourceRecords` | fn |  |
+| 20554 | `bindSessionDirtyMonitor` | fn |  |
+| 20586 | `acMultiBindSessionResource` | fn |  |
+| 20599 | `acMultiUnbindSessionResource` | fn |  |
+| 20608 | `acMultiSchedule` | fn |  |
+| 20617 | `acMultiSend` | fn |  |
+| 20660 | `acMultiCheckSession` | fn |  |
+| 20759 | `acMultiBindController` | fn |  |
+| 20810 | `acMultiFinishSession` | fn |  |
+| 20819 | `acMultiDetachController` | fn |  |
+| 20828 | `acMultiProbeSidebarApproval` | fn |  |
+| 20885 | `acPendingItemSessionId` | fn | 解析侧栏待确认 .conversation-item → 官方会话 id（title 匹配 acMulti.sessions，key 需稳定 id） |
+| 20908 | `acCdpClick` | fn |  |
+| 20916 | `acAutoApproveClickItem` | fn |  |
+| 20935 | `acAutoApproveItemByTitle` | fn |  |
+| 20947 | `acAutoApprovePendingOnce` | fn |  |
+| 21085 | `acAutoApproveReleaseStale` | fn | 不依赖易滞留的 session.status（sidebar 途径可能残留 awaiting-approval）。只有仍待确认的会话才保留 episodes。 |
+| 21130 | `acAutoApproveFastStart` | fn |  |
+| 21140 | `acAutoApproveFastStop` | fn |  |
+| 21144 | `acMultiDiscover` | fn |  |
+| 21180 | `acStartMultiMonitor` | fn |  |
+| 21199 | `acStopMultiMonitor` | fn |  |
+| 21217 | `acStartMonitor` | fn |  |
+| 21222 | `acStopMonitor` | fn |  |
+| 21228 | `acRenderLog` | fn | 把已累积日志渲染进开发者工具卡片（buildEnhancePane 重建后恢复显示） |
+| 21239 | `acMonitorStatusLabel` | fn |  |
+| 21248 | `acMonitorSafeDetail` | fn |  |
+| 21260 | `acRenderMonitorLogModal` | fn |  |
+| 21312 | `wireAutoContinuePane` | fn |  |
+| 21345 | `wireSessionControls` | fn | 会话模块控件绑定：暂存提示词/消息索引/快捷短语开关 + 快捷短语列表。面板每次打开重建时重绑。 |
+| 21359 | `paintMdOptions` | fn |  |
+| 21502 | `syncAutoContinue` | fn |  |
+| 21506 | `applyAutoContinueState` | fn |  |
+| 21519 | `syncAutoContinueMonitor` | fn | 按 daemon 状态启动/停止监控（注入后、增强页构建时、开关切换时都会调用） |
+| 21529 | `ensureAutoContinueMonitor` | fn | 注入后无条件检查一次开关状态（不依赖打开增强页），根除"开关开着但监控没跑" |
+| 21535 | `acCheckPromptOnOpen` | fn | 每次打开面板时校验：开关开着但本地自定义指令块已丢失（外部重写/误删）→ 请求 daemon 补写（不弹 toast） |
+| 21569 | `startNoDisturbAutoApprove` | fn | —— 弹窗自动点允许（兜底，默认关）—— |
+| 21587 | `stopNoDisturbAutoApprove` | fn |  |
+| 21592 | `scheduleNdScan` | fn |  |
+| 21596 | `ndQueueScanRoot` | fn |  |
+| 21616 | `ndVisible` | fn | background cards are intentionally allowed through the structured gate. |
+| 21638 | `ndNormalizeLabel` | fn |  |
+| 21642 | `ndIsDecisionGroup` | fn | 容器是否构成「允许+拒绝」决策组：含 ≥2 个按钮，且其中一个是精确 once 允许选项 |
+| 21650 | `ndClassifyApprovalCandidate` | fn |  |
+| 21661 | `ndSessionIdForNode` | fn |  |
+| 21667 | `ndApprovalContext` | fn |  |
+| 21703 | `scanNoDisturbApproval` | fn |  |
+| 21733 | `toNdAudit` | fn |  |
+| 21744 | `isSessionBusy` | fn | 因此这里只保留兼容旧版 DOM 的最后降级分支。 |
+| 21776 | `discoverSleepSessionBusy` | fn |  |
+| 21807 | `isAnySessionBusy` | fn |  |
+| 21821 | `startUntilDoneCheck` | fn |  |
+| 21834 | `stopUntilDoneCheck` | fn |  |
+| 21842 | `fmtDateTime` | fn | 渲染账号列表 |
+| 21849 | `fmtDateTimeSeconds` | fn |  |
+| 21856 | `fmtCredits` | fn |  |
+| 21863 | `fmtCreditExpiry` | fn |  |
+| 21876 | `creditTip` | fn |  |
+| 21888 | `creditBarHtml` | fn |  |
+| 21905 | `todayUsageHtml` | fn |  |
+| 21913 | `accountStatusTagsHtml` | fn |  |
+| 21918 | `checkinBadgeHtml` | fn |  |
+| 21927 | `healthBadgeHtml` | fn | 而 title 不参与 i18n 文本节点走查，不用为它造一个带占位符的词条。 |
+| 21943 | `modelRateLimitTip` | fn |  |
+| 21952 | `modelRateLimitBadgeHtml` | fn |  |
+| 21964 | `modelRateLimitPopoverHtml` | fn |  |
+| 21981 | `modelRateLimitSummaryPopoverHtml` | fn |  |
+| 22003 | `accountActivityDetailHtml` | fn |  |
+| 22020 | `paintAccountDetailActivity` | fn |  |
+| 22025 | `creditDetailHtml` | fn |  |
+| 22029 | `creditBlockHtml` | fn |  |
+| 22050 | `creditExpiryHint` | fn |  |
+| 22063 | `nearestCreditExpiry` | fn |  |
+| 22075 | `sortAccountsByCreditExpiry` | fn |  |
+| 22095 | `reorderAccountCards` | fn |  |
+| 22108 | `mergeAccountSnapshot` | fn |  |
+| 22134 | `dailyProgressLabel` | fn |  |
+| 22160 | `dailyRingsSvg` | fn |  |
+| 22167 | `dailyRingsHtml` | fn |  |
+| 22176 | `formatDailyTravelCountdown` | fn |  |
+| 22187 | `dailyTravelCountdownText` | fn |  |
+| 22193 | `dailyCatDetail` | fn |  |
+| 22212 | `formatGrowthTaskDeadline` | fn |  |
+| 22220 | `sortGrowthTasks` | fn |  |
+| 22238 | `growthTaskActions` | fn |  |
+| 22243 | `ensureGrowthTaskActions` | fn | 动作表只取一次（静态、零网络代价；失败时静默降级为「全部走官网」而不是报错打断面板）。 |
+| 22255 | `growthAutoOf` | fn |  |
+| 22259 | `growthAutoActionFor` | fn |  |
+| 22268 | `startGrowthAuto` | fn |  |
+| 22296 | `pollGrowthAuto` | fn |  |
+| 22336 | `stopGrowthAutoPoll` | fn |  |
+| 22344 | `ensureGrowthAutoStatus` | fn | daemon 侧保留作业态，所以问一次就能接上）。 |
+| 22358 | `growthTaskRewardHtml` | fn |  |
+| 22370 | `dailyProgressPopoverHtml` | fn |  |
+| 22514 | `updateDailyProgressCells` | fn |  |
+| 22538 | `refreshDailyProgressAccount` | fn |  |
+| 22566 | `fetchDailyProgressForAccounts` | fn |  |
+| 22593 | `accountCardLayoutKey` | fn |  |
+| 22613 | `fmtBytes` | fn |  |
+| 22623 | `fmtDuration` | fn |  |
+| 22632 | `autoCopyTotalFailed` | fn |  |
+| 22643 | `autoCopyConflictCounts` | fn | 是两回事，标题必须分开，否则用户看不出「要不要自己动手」这个关键差别。 |
+| 22649 | `autoCopyConflictTitle` | fn |  |
+| 22655 | `autoCopyConflictDetail` | fn |  |
+| 22665 | `autoCopyMetricText` | fn | 片段各自是独立词条（值带尾随空格），拼进整句时不会被短词条撕成中英混合。 |
+| 22687 | `shouldShowAutoCopy` | fn | 30 分钟后回收），面板就应当显示它并提供「继续同步」。 |
+| 22693 | `autoCopyProgressEls` | fn |  |
+| 22706 | `hideAutoCopyProgress` | fn |  |
+| 22713 | `renderAutoCopyProgress` | fn | 保证 15/22 这样的比例在任何时刻含义都一致。 |
+| 22818 | `scheduleAutoCopyHide` | fn |  |
+| 22831 | `watchAutoCopyProgress` | fn | 观察当前活跃的复制任务。可在任何时刻重复调用（切号、打开面板、注入完成）。 |
+| 22898 | `pollAutoCopyJob` | fn |  |
+| 22905 | `tokenState` | fn | token 过期状态：< 7 天 / 已过期 -> 红字高亮 |
+| 22917 | `cancelAccountAction` | fn |  |
+| 22931 | `confirmAccountAction` | fn |  |
+| 22942 | `render` | fn |  |
+| 23088 | `maskAccountName` | fn |  |
+| 23096 | `maskAccountId` | fn |  |
+| 23107 | `applyAccountMask` | fn | 眼睛按钮 + 卡片文本联动：恢复上次选择，点击切换脱敏/明文 |
+| 23134 | `toggleAccountMask` | fn |  |
+| 23143 | `dailyOverview` | fn | 汇总只读已加载的账号状态；缺失/跨日的热力图不能计作已完成或未完成。 |
+| 23153 | `paintDailyOverview` | fn |  |
+| 23175 | `mountDailyOverview` | fn |  |
+| 23188 | `stopIdentityCheck` | fn |  |
+| 23197 | `identityView` | fn |  |
+| 23222 | `identityMarkup` | fn |  |
+| 23229 | `paintAccountIdentity` | fn |  |
+| 23247 | `applyIdentity` | fn |  |
+| 23276 | `checkIdentity` | fn |  |
+| 23300 | `showAccountStatus` | fn |  |
+| 23328 | `resumeIdentityCheck` | fn |  |
+| 23340 | `refresh` | fn |  |
+| 23381 | `updateAccountSummary` | fn |  |
+| 23406 | `rotationToday` | fn |  |
+| 23411 | `closeRotationNotice` | fn |  |
+| 23422 | `showRotationNotice` | fn |  |
+| 23448 | `place` | fn |  |
+| 23504 | `formatRotationEta` | fn |  |
+| 23513 | `formatRotationDuration` | fn |  |
+| 23524 | `checkCreditRotationAfterSession` | fn |  |
+| 23526 | `run` | fn |  |
+| 23548 | `updateCheckinCells` | fn |  |
+| 23638 | `fetchActivityForAccounts` | fn |  |
+| 23647 | `worker` | fn |  |
+| 23700 | `requestCredit` | fn |  |
+| 23726 | `updateCreditSummaryFromAccounts` | fn |  |
+| 23735 | `refreshCreditForAccount` | fn |  |
+| 23767 | `fetchCreditsForAccounts` | fn | 积分查询按 200ms 节奏发起，允许请求重叠，避免前一个账号的慢接口阻塞后续账号。 |
+| 23772 | `settleBatch` | fn |  |
+| 23782 | `queryAccount` | fn |  |
+| 23836 | `updateCreditCell` | fn |  |
+| 23882 | `updateDebugPanel` | fn |  |
+| 23902 | `onDebugKey` | fn |  |
+| 23911 | `markHealthGeneration` | fn |  |
+| 23920 | `isHealthStopControl` | fn |  |
+| 23925 | `isHealthSendControl` | fn |  |
+| 24102 | `mdqvT` | fn | 去重不用数组：直接在 tab 元素上打 __wbsAdoptSkip（随元素移除自动回收） |
+| 24104 | `mdqvReadEnabled` | fn |  |
+| 24107 | `mdqvWriteEnabled` | fn |  |
+| 24110 | `mdqvReadAdopt` | fn |  |
+| 24113 | `mdqvWriteAdopt` | fn |  |
+| 24118 | `mdqvFindPathByName` | fn | 用产物文件名在页面里反查绝对路径（正文产物卡 / 产物面板条目都带 data-dir）。 |
+| 24139 | `mdqvAdoptTick` | fn | 成本：一次 querySelector 实测 0.02 ms 级，600 ms 一次 ⇒ 可忽略。 |
+| 24162 | `mdqvAdoptStart` | fn |  |
+| 24176 | `mdqvFileUrl` | fn | 不编码会因空格/中文导致 fetch 失败；整体 encodeURI 又会把已有的 % 二次编码。 |
+| 24188 | `mdqvNormPath` | fn | 「未编码绝对路径」，否则会拼出 file:///file:///… 或中文二次编码。 |
+| 24200 | `mdqvShortPath` | fn | 完整路径仍放在 title 里可悬停查看。 |
+| 24211 | `mdqvRootRect` | fn | 面板要贴住的区域：整个应用的可见区（#root），拿不到就退回 window。 |
+| 24219 | `mdqvDefaultWidth` | fn | 默认宽度：对齐官方文档视图的观感（约内容区 1/3），并夹到可用范围。 |
+| 24227 | `mdqvReadWidth` | fn |  |
+| 24234 | `mdqvWriteWidth` | fn |  |
+| 24247 | `mdqvPlace` | fn |  |
+| 24258 | `mdqvDetachShellGuard` | fn |  |
+| 24264 | `mdqvReapply` | fn | 重算并写回让位量。观察者与窗口 resize 都走这里。 |
+| 24287 | `mdqvAttachShellGuard` | fn | 1936 ⇄ 2296 之间跳（连带把对话区右边缘推过我的面板左边缘）。两个节点都守。 |
+| 24303 | `mdqvApplyShift` | fn | 对话区会滑到面板底下。用父容器当前宽度反推，两种状态都自洽。 |
+| 24332 | `mdqvRestoreShift` | fn |  |
+| 24364 | `wbsHlClass` | fn |  |
+| 24373 | `wbsHighlight` | fn | 高亮入口：返回**已转义**的 HTML 片段。 |
+| 24406 | `wbsSafeImg` | fn | 其余属性一律丢弃 —— 防止 md 里塞 onerror 之类的注入面。 |
+| 24417 | `mdqvInline` | fn | &amp; 当 URL 二次转义」这类双重转义（URL 进属性位一律走 escAttr）。 |
+| 24458 | `mdqvRender` | fn | 分隔线 / 行内语法。**刻意不做**数学与 mermaid —— 遇到就给一行提示，不静默丢内容。 |
+| 24462 | `flushPara` | fn |  |
+| 24467 | `flushQuote` | fn |  |
+| 24472 | `flushList` | fn |  |
+| 24477 | `flushAll` | fn |  |
+| 24478 | `warn` | fn |  |
+| 24479 | `closeFence` | fn |  |
+| 24493 | `cellsOf` | fn |  |
+| 24499 | `alignsOf` | fn |  |
+| 24597 | `mdqvCopyText` | fn | 复制文本（面板内代码块的「复制」用；不依赖 mdqvOpen 内的 flash）。 |
+| 24625 | `mdqvBindCodeCopy` | fn | 给代码块顶栏的「复制」按钮接线（面板内走真实监听器；导出的离线页走内联脚本）。 |
+| 24640 | `mdqvClose` | fn |  |
+| 24655 | `mdqvOpen` | fn |  |
+| 24863 | `mdqvStandalone` | fn | 跟随系统深色偏好。样式刻意不复用注入页那份（那份依赖 --wb-* 变量，外部没有）。 |
+| 24922 | `mdqvInstall` | fn |  |
+| 24957 | `registerBuild` | fn |  |
+| 24981 | `wbsTapAdClose` | fn |  |
+| 24999 | `startSidebarAdGuard` | fn |  |
+| 25009 | `hideHost` | fn |  |
+| 25016 | `releaseHost` | fn |  |
+| 25024 | `scan` | fn |  |
+| 25053 | `onAdGuardVisible` | fn | 窗口重新可见时立刻扫一次：后台被节流期间冒出来的广告不该再等 1.5 秒。 |
+| 25066 | `stop` | method |  |
+| 25095 | `modelSwitchGuardHost` | fn |  |
+| 25100 | `modelSwitchGuardMessage` | fn |  |
+| 25112 | `modelSwitchGuardNotify` | fn |  |
+| 25127 | `pollModelSwitchGuard` | fn |  |
+| 25142 | `startModelSwitchGuard` | fn |  |
+| 25154 | `stop` | method |  |
+| 25170 | `start` | fn |  |
+| 25183 | `destroyWidget` | fn |  |
+| 25209 | `readPerfMode` | fn |  |
+| 25212 | `applyPerfMode` | fn |  |
+| 27522 | `refresh` | method |  |
+| 27524 | `getLanguage` | method |  |
+| 27525 | `setLanguage` | method |  |
 
 ## scripts/context-audit.js  （404 行 / 15 个函数）
 
@@ -2423,4 +2446,4 @@
 | 710 | `apiKeyHint` | fn | api_key 的展示用指纹（只回前 6 位 + 长度，够确认是不是同一把，又不泄漏）。 |
 | 717 | `generateApiKey` | fn | 生成本地 api_key（32 字节 base64url，约 43 字符）。 |
 
-合计 **2369** 个函数。
+合计 **2392** 个函数。

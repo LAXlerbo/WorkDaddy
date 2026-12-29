@@ -20,7 +20,7 @@ check('设置项默认开启并位于输入与浏览区',
   src.includes("try { return localStorage.getItem(COMPOSER_STATS_ENABLED_KEY) !== '0'; } catch (_) { return true; }"));
 check('状态条挂靠原生提示行、按可用宽度分行并带生成中圆点',src.includes('container:wd-footer') && src.includes('@container wd-footer (max-width:620px)') && src.includes('position:absolute;left:50%') && !src.includes('#wbs-composer-stats{grid-row:2') && src.includes('#wbs-composer-stats:focus-visible') && src.includes('#wbs-composer-stats.live::before'));
 check('布局同步与开关正确接线',src.includes('composerStats.sync();') && src.includes('writeComposerStatsEnabled(sessState.composerStats);') && src.includes('composerStats.setEnabled(!!sessState.composerStats);'));
-check('热重注入清理及中英文说明',src.includes('window.__wbsComposerStats.setEnabled(false)') && src.includes('在输入框下方右侧显示实时速度与调用统计') && src.includes('Show live speed and settled call stats'));
+check('热重注入清理及中英文说明',src.includes('window.__wbsComposerStats.setEnabled(false)') && src.includes('对话实时速率') && src.includes('实时显示对话生成速度与缓存命中率') && src.includes('Show live generation speed and cache hit rate') && !src.includes('在输入框下方右侧显示实时速度与调用统计（默认开启）'));
 const wait = () => new Promise(resolve=>setImmediate(resolve));
 const cost = {speed:{model:'demo',tokPerSec:42.1,calls:12,genMs:2500,output:105,hitRate:0.73,
   recent:{tokPerSec:62.29,overallTokPerSec:62.29,hitRate:0.98,replyHitRate:0.94,calls:5,output:623,genMs:10000,decodeMs:10000,ttftMs:0},

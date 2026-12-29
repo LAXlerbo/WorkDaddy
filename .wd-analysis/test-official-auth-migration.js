@@ -39,6 +39,16 @@ function writeAuth(file, uid) {
   return file;
 }
 
+// platform.js 的扩展登录目录根按平台不同；测试夹具必须跟随宿主机平台。
+function legacyAuthDir(tmp) {
+  const support = process.platform === 'win32'
+    ? path.join(tmp, 'localappdata')
+    : process.platform === 'darwin'
+      ? path.join(tmp, 'home', 'Library', 'Application Support')
+      : path.join(tmp, 'xdg-data');
+  return path.join(support, 'CodeBuddyExtension', 'Data', 'Public', 'auth');
+}
+
 function runLib(tmp, extraEnv, code, profileId = 'workbuddy-cn') {
   const env = Object.assign({}, process.env, {
     WBSWITCH_PROFILE: profileId,
@@ -49,6 +59,8 @@ function runLib(tmp, extraEnv, code, profileId = 'workbuddy-cn') {
     CODEBUDDY_CONFIG_DIR: path.join(tmp, 'config'),
     HOME: path.join(tmp, 'home'),
     USERPROFILE: path.join(tmp, 'home'),
+    XDG_DATA_HOME: path.join(tmp, 'xdg-data'),
+    XDG_CONFIG_HOME: path.join(tmp, 'xdg-config'),
   }, extraEnv || {});
   if (!extraEnv || !Object.prototype.hasOwnProperty.call(extraEnv, 'CODEBUDDY_AUTH_FILE_PATH')) delete env.CODEBUDDY_AUTH_FILE_PATH;
   if (!extraEnv || !Object.prototype.hasOwnProperty.call(extraEnv, 'WBSWITCH_AUTH_FILE')) delete env.WBSWITCH_AUTH_FILE;
@@ -73,21 +85,24 @@ try {
 
   console.log('[B] getWorkBuddyLaunchEnv 环境变量');
   const dataDir = path.join(tmp, 'wd-data');
-  const e1 = launchEnv.getWorkBuddyLaunchEnv(cn, dataDir, 'win32', { PATH: 'x', CODEBUDDY_AUTH_FILE_PATH: 'C:/wrong.info' }, {
+  // getWorkBuddyLaunchEnv 用宿主机 path.isAbsolute 校验 dataRoot，因此 Windows 平台用例的 dataRoot
+  // 需使用宿主机绝对路径（保留 C:/ 字串仅供 A 组纯字符串平台矩阵使用）。
+  const cnWin = { ...cn, dataRoot: path.join(tmp, 'client-root') };
+  const e1 = launchEnv.getWorkBuddyLaunchEnv(cnWin, dataDir, 'win32', { PATH: 'x', CODEBUDDY_AUTH_FILE_PATH: 'C:/wrong.info' }, {
     binary: 'D:/P/WorkBuddy/versions/5.14.1/WorkBuddy-app.exe', cdpPort: 9333,
   });
-  ok(e1.NODE_ENV === 'development' && e1.CODEBUDDY_AUTH_FILE_PATH === path.join(cn.dataRoot, 'auth', 'workbuddy-desktop-dev.info'), 'B1 dev 模式注入 NODE_ENV 与 dev 登录文件路径');
-  const e2 = launchEnv.getWorkBuddyLaunchEnv(cn, dataDir, 'win32', { PATH: 'x', codebuddy_auth_file_path: 'C:/wrong.info' }, {
+  ok(e1.NODE_ENV === 'development' && e1.CODEBUDDY_AUTH_FILE_PATH === path.join(cnWin.dataRoot, 'auth', 'workbuddy-desktop-dev.info'), 'B1 dev 模式注入 NODE_ENV 与 dev 登录文件路径');
+  const e2 = launchEnv.getWorkBuddyLaunchEnv(cnWin, dataDir, 'win32', { PATH: 'x', codebuddy_auth_file_path: 'C:/wrong.info' }, {
     binary: 'D:/P/WorkBuddy/versions/5.14.1/WorkBuddy-app.exe', cdpPort: null,
   });
   ok(!Object.keys(e2).some((k) => k.toUpperCase() === 'CODEBUDDY_AUTH_FILE_PATH'), 'B2 ⭐ 普通模式清除继承的 CODEBUDDY_AUTH_FILE_PATH（大小写不敏感）');
-  ok(e2.WORKBUDDY_CONFIG_DIR === cn.dataRoot, 'B3 保留本分支 Windows 更新隔离（WORKBUDDY_CONFIG_DIR 固定为 profile.dataRoot）');
+  ok(e2.WORKBUDDY_CONFIG_DIR === cnWin.dataRoot, 'B3 保留本分支 Windows 更新隔离（WORKBUDDY_CONFIG_DIR 固定为 profile.dataRoot）');
 
   console.log('[C] 官方 <dataRoot>/auth 优先 + 全新安装不重建旧扩展目录');
   const tmpC = path.join(tmp, 'caseC');
   const officialC = writeAuth(path.join(tmpC, 'home', '.workbuddy', 'auth', 'workbuddy-desktop.info'), 'u-official');
   writeAuth(path.join(tmpC, 'data', 'accounts', 'u-official.info'), 'u-official');
-  const legacyDirC = path.join(tmpC, 'localappdata', 'CodeBuddyExtension', 'Data', 'Public', 'auth');
+  const legacyDirC = legacyAuthDir(tmpC);
   const c = runLib(tmpC, {}, `
     const lib = require(process.argv[1]);
     const r = lib.switchTo(lib.defaultDataDir(), 'u-official');
@@ -161,6 +176,7 @@ try {
       WBSWITCH_DATA_DIR: path.join(t, 'data'), APPDATA: path.join(t, 'appdata'), LOCALAPPDATA: path.join(t, 'localappdata'),
       WORKBUDDY_CONFIG_DIR: path.join(t, 'config'), CODEBUDDY_CONFIG_DIR: path.join(t, 'config'),
       HOME: path.join(t, 'home'), USERPROFILE: path.join(t, 'home'),
+      XDG_DATA_HOME: path.join(t, 'xdg-data'), XDG_CONFIG_HOME: path.join(t, 'xdg-config'),
     }),
     encoding: 'utf8',
   });

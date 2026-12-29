@@ -1084,6 +1084,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '删除后无法恢复，但不会影响官方 models.json。': 'This cannot be undone. The client models.json is not affected.',
     '清空搜索': 'Clear search', '清除筛选': 'Clear filters', '没有匹配的任务': 'No matching tasks', '没有匹配的会话': 'No matching chats',
     '当前会话成本': 'Current chat cost', '选择要查看的账号': 'Select an account', '口径说明': 'How it is calculated',
+    '没有符合条件的自动同步会话': 'No matching auto-sync sessions', '取消只看同步': 'Show other sessions',
+    '同步说明': 'Sync guide', '只看同步': 'Auto-sync only', '只看当前列表中切号时自动同步的会话': 'Only show sessions set to sync on account switch', '全选任务': 'Select all tasks',
     '会话工具': 'Session tools', '自动化工具': 'Automation tools', '更多任务操作': 'More task actions', '筛选': 'Filters', '全部时间': 'All time', '全部账号': 'All accounts',
     '客户端账号尚未核实': 'The client account has not been verified', '账号排序': 'Account order',
     '积分分布': 'Credit breakdown', '积分到期': 'credits expire', '重新核对': 'Check again',
@@ -1436,7 +1438,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '正在更新壁纸…': 'Updating wallpaper…', '壁纸已上传，应用失败': 'Wallpaper uploaded but not applied', '壁纸更新失败': 'Wallpaper update failed',
     '再次点击确认删除头像': 'Click again to delete this avatar', '未选择图库壁纸': 'No library wallpaper selected',
     // 增强设置。用户保存的短语不进入翻译流程。
-    '增强设置': 'Enhancements', '会话辅助': 'Chat', '权限确认': 'Permissions', '高级设置': 'Advanced',
+    '切号免重启刷新（实验）': 'Fast switch without restart (experimental)', '切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认关闭）': 'Try switching via page navigation first; falls back to full restart on failure or timeout (off by default)', '实验性免重启切号，失败自动回退重启，默认关闭': 'Experimental switch without restart, falls back to restart on failure (off by default)', '已开启实验性免重启切号（失败将自动回退重启）': 'Experimental fast switch enabled (auto fallback to restart)', '已关闭实验性免重启切号': 'Experimental fast switch disabled', '切号同步模型与思考强度': 'Sync model & thinking on switch', '把刚使用账号的默认模型与思考强度带到目标账号（不含权限设置）': 'Apply source account default model and thinking effort to target account (permissions excluded)', '跟随源账号同步默认模型与思考强度，默认关闭': 'Sync default model and thinking from source account (off by default)', '已开启切号同步默认模型与思考强度': 'Sync of default model and thinking on switch enabled', '已关闭切号同步模型与思考强度': 'Sync of model and thinking on switch disabled', '增强设置': 'Enhancements', '会话辅助': 'Chat', '权限确认': 'Permissions', '高级设置': 'Advanced',
     '输入与浏览': 'Writing and navigation', '文档预览': 'Document preview', '会话行为': 'Chat behavior',
     '读取失败，重试': 'Read failed. Retry', '暂存和短语设置读取失败': 'Could not load stash and phrase settings.',
     'Markdown 快速查看': 'Markdown preview', '点击 .md 文件时，在插件侧栏预览。': 'Open .md files in the plugin sidebar when clicked.',
@@ -1583,7 +1585,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '电脑休眠': 'Computer sleep', '允许电脑休眠': 'Allow computer sleep', '持续禁止休眠': 'Keep awake', '所有会话结束允许休眠': 'Allow sleep when all sessions end', '系统默认，空闲后正常休眠': 'System default; sleep normally when idle', '保持唤醒，防黑屏锁屏': 'Stay awake to prevent screen lock', '任一会话运行中都保持唤醒': 'Stay awake while any session is running', '允许显示器休眠': 'Allow display sleep', '禁止休眠时，是否允许显示器单独黑屏': 'When sleep is blocked, allow the display to turn off',
     '发送错误诊断': 'Send error diagnostics', '推荐开启': 'Recommended', '由环境变量控制': 'Controlled by environment variable', '默认开启 · 设置读取失败': 'Enabled by default · failed to read setting', '保存中…': 'Saving…', '此开关控制脱敏错误诊断。匿名安装数和日活独立统计（随机安装标识、系统、架构、版本、客户端类型及出口国家），不受此开关影响。不包含账号、会话内容、Token 或 API Key。': 'This switch controls redacted error diagnostics. Anonymous installation and daily active counts are collected independently (random installation ID, system, architecture, version, client type, and network country). No accounts, session content, tokens, or API keys.', '查看错误诊断说明': 'View diagnostics details', '问题反馈': 'Report an issue', '会话监听日志': 'Session monitor log', '仅保存在当前页面内存': 'Stored only in this page memory',
     '权限免打扰': 'Permission quiet mode', '异常中断会话': 'Continue interrupted sessions', '决策弹窗': 'Decision prompts', '用弹窗提问': 'Ask with a dialog', '确认弹窗自动允许': 'Auto-allow confirmation dialogs', '自动同步所有会话': 'Auto-sync all sessions', '会话消息索引': 'Message index', 'md 快速查看': 'Quick md viewer', 'md 快速查看（插件内置）': 'Quick md viewer (built into plugin)', '默认开启。点对话里的 md 产物卡、或产物面板里的 md 条目，都不再等官方文档查看器冷启动（首开约 30 秒），改由插件内置渲染器在右侧面板秒开；关掉则完全走官方': 'On by default. Clicking an md artifact — either the card in the conversation or the entry in the artifacts panel — renders instantly in a right-side panel with the built-in viewer, instead of waiting for the official docs viewer to cold-start (~30 s). Turn off to always use the official one.', '用官方查看器打开': 'Open with official viewer', '复制正文': 'Copy source', '导出 HTML': 'Export HTML', '已复制 md 正文': 'md source copied', '复制失败，请手动选中': 'Copy failed — select manually', '正在读取…': 'Reading…', '文件太大，未渲染': 'File too large to render', '读不到文件': 'Cannot read file', '读取失败': 'Read failed', '导出失败': 'Export failed', '已导出 HTML': 'HTML exported', '此段数学公式请用官方查看器打开': 'Math in this block needs the official viewer', '此段 mermaid 图请用官方查看器打开': 'This mermaid block needs the official viewer', '行': 'lines', '渲染耗时': 'Rendered in', '已关闭 md 快速查看': 'Quick md viewer disabled', '已开启 md 快速查看': 'Quick md viewer enabled', 'md 快速查看器': 'md quick viewer', '拖动调整宽度': 'Drag to resize', '双击恢复默认宽度': 'Double-click to reset width', '复制': 'Copy', '已复制': 'Copied', '复制失败': 'Copy failed', '代码': 'CODE', '接管自动打开的 md': 'Adopt auto-opened md', '默认开启。任务跑完后官方自动打开 md 时，插件会立刻换成自己的面板（官方冷启动约 30 秒）。关掉则只拦手动点击': 'On by default. When WorkBuddy auto-opens an md after a task, the plugin swaps in its own panel right away (the official viewer cold-starts in ~30 s). Turn off to only intercept manual clicks.',
- '输入区状态条': 'Composer status bar', '在输入框下方右侧显示实时速度与调用统计（默认开启）': 'Show live speed and settled call stats at the bottom right below the composer (on by default)', '引用消息文本': 'Quote message text', '登录新账号': 'Sign in to a new account', '无感添加': 'Add without switching',
+ '对话实时速率': 'Live conversation speed', '实时显示对话生成速度与缓存命中率': 'Show live generation speed and cache hit rate', '引用消息文本': 'Quote message text', '登录新账号': 'Sign in to a new account', '无感添加': 'Add without switching',
     '未设置': 'Not set', '当前使用中': 'Currently active', '停止生成': 'Stop generating', '正常重启': 'Restart normally', '清空日志': 'Clear log', '开发者工具': 'Developer tools', '隐藏功能': 'Hidden feature', '卡死': 'Stuck', '任务': 'Task', '空间': 'Workspace', '全部': 'All', '今天': 'Today', '近 7 天': 'Last 7 days', '近 30 天': 'Last 30 days', '企业配额': 'Enterprise quota', '积分到期分布': 'Credit expiry distribution',
     '连接新服务…': 'Connecting to service…', '等待中': 'Waiting', '运行中': 'Running', '空闲': 'Idle', '已中断': 'Interrupted', '已停止': 'Stopped', '未确认': 'Unconfirmed', '等待确认': 'Waiting for confirmation', '等待新回复': 'Waiting for a new reply', '等待会话': 'Waiting for session', '等待允许': 'Waiting for approval', '整理中': 'Organizing', '恢复中': 'Restoring', '即将完成…': 'Finishing…', '已继续': 'Continued', '检测到会话异常中断，即将自动发送「': 'An interrupted session was detected. Sending “', '自动发送失败，请手动点击发送': 'Automatic send failed. Please click Send manually', '底层发送失败，请手动发送': 'Underlying send failed. Please send manually',
     '导入中…': 'Importing…', ' 个任务': ' task(s)', '导入任务': 'Import tasks', '导出任务': 'Export tasks', '请先勾选要导出的任务': 'Select tasks to export first', '选择 JSON 或 ZIP 任务文件': 'Choose a JSON or ZIP task file', '读取任务文件…': 'Reading task file…', '任务导出成功': 'Tasks exported', '导入失败': 'Import failed', '导出失败': 'Export failed', '可导入': 'Ready to import', '已存在，将跳过': 'Already exists; skipped', '不兼容，无法导入': 'Incompatible; cannot import', '导入后保持停用，可在任务列表中启用。相同 ID 的任务会跳过。': 'Imported tasks stay disabled until you enable them. Existing task IDs are skipped.', '任务文件不能超过 8 MiB': 'Task files must not exceed 8 MiB', '缺少必填参数': 'Required inputs are missing', '需要更新 WorkDaddy': 'Requires a newer WorkDaddy version', '不支持当前客户端或系统': 'Unsupported client or platform', '文件不是自动化任务 JSON': 'Not an automation task JSON file', '任务格式或能力不受支持': 'Unsupported task format or capabilities',
@@ -1734,8 +1736,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'WorkBuddy 队列删除接口不可用': 'WorkBuddy queue delete API is unavailable', 'WorkBuddy 队列响应超时（': 'WorkBuddy queue response timed out (',
     '已导出': 'Exported', '成功导入': 'Imported successfully', '当前账号': 'Current account', '个账号': ' account(s)', '个账号（已加密）': ' account(s) (encrypted)', '，但页面刷新失败，请手动刷新': ', but the page refresh failed; please refresh manually',
     '操作成功': 'Operation succeeded', '导入完成：成功': 'Import complete: succeeded', '失败原因：': 'Failure reasons:', '页面刷新失败：': 'Page refresh failed:', '未知原因': 'Unknown reason', '会话已写入，请手动刷新。': 'Sessions were written; please refresh manually.', '刷新页面': 'Refresh page', '刷新中…': 'Refreshing…', '页面刷新成功。': 'Page refreshed successfully.', '页面尚未刷新，请点击“刷新页面”。': 'The page has not been refreshed; click “Refresh page”.',
-    '随空间自动同步': 'Auto-sync with workspace', '切换账号时自动同步': 'Auto-sync on account switch',
-    '切换账号时自动同步当前账号的所有会话，包括之后新增的会话': 'Auto-sync all sessions of the current account on switch, including new ones afterwards',
+    '随空间自动同步': 'Auto-sync with workspace', '切换账号时自动同步': 'Auto-sync on account switch', '切号同步全部会话': 'Auto-sync all on switch', '切号同步': 'Switch sync', '整空间自动同步': 'Whole-space auto-sync', '随空间同步': 'With space', '本条自动同步': 'This session auto-sync', '全部同步中': 'Syncing all', '含空间整批规则': 'Whole-space rules on', '仅单条同步': 'Selected sessions only', '未开启自动同步': 'Auto-sync off', '切号最快、直接切走（不预先复制会话）；切到目标账号后可手动同步需要的会话': 'Fastest switch (no pre-copy). Manually sync needed sessions after switching.', '三种模式区别': 'Compare modes', "1. 会复制哪些文件到目标账号": "1. What files get copied to the target account", "每条命中的会话会复制：聊天正文（projects/…/<会话id>.jsonl 及同名目录）、任务数据、文件历史、变更记录与产物索引，以及最占地方的「会话产物目录」（workspace/sessions/<id>/ 下的图片、附件、修改备份等，单会话可达数百 MB、数万文件）。": "Each matched session copies its message transcript (projects/.../<id>.jsonl and its folder), task data, file history, change records and artifact index, plus the heaviest part — the session artifact directory (workspace/sessions/<id>/ images, attachments, modify-backups, up to hundreds of MB and tens of thousands of files per session).", "副本以新会话 id 落到目标账号名下，并归在同一个空间（cwd 目录标签）下显示。不会把你的项目源码文件夹整个复制过去，但对话产生的改动文件和产物会复制；切号前只等这些会话的正文阶段复制完，产物目录在切号后继续后台搬运。": "Copies land under a new session id on the target account and appear under the same workspace (cwd label). Your project source folder itself is not copied, but modified files and artifacts are. Switching waits for the message-body stage; artifact directories keep copying in the background afterwards.", "2. 多账号臃肿与磁盘占用（不只是变慢）": "2. Multi-account bloat and disk usage (more than just slow switching)", "自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 10 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。": "Auto-sync keeps an extra copy of the same session under each account (the original remains). Hard-link deduplication (on by default) lets artifact files frozen over 10 minutes outside backup dirs share physical bytes on the same volume, so disk use does not simply multiply by account count.", "但消息正文、任务/文件历史记录、刚写入未满 10 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。": "However, transcripts, task/file-history records, freshly written artifacts (<10 min old) and modify-backup folders are physically copied. More accounts and rules mean more unique files and rows, growing disk usage, longer lists and heavier scans; switching again while background copies run may be blocked by a sync-in-progress lock.", "3. 最容易踩的两个坑：分叉覆盖、删除范围": "3. Two common pitfalls: divergence overwrite and delete scope", "两边各自聊会分叉：切到 B 号把副本继续聊了，A 号原会话也在更新。冲突弹窗里若勾「以源账号为准强制覆盖」，会丢掉目标账号那一侧新聊的内容，不要随手勾。": "Conversations diverge when continued on both sides: continuing the copy on account B while the original on A also advances causes conflicts. Checking \"overwrite with source as truth\" loses newer messages on the target side — do not check it casually.", "删除有主从之分：在主账号删会级联删除其它账号的同源副本；在非主账号删只删这一份，且会先登记「本地删除抑制」，自动同步不会再把它复制回来（手动重开该会话的单条规则会清除抑制）。": "Deletion depends on role: deleting in the primary account cascades to copies in other accounts; deleting in a non-primary account removes only that copy and records a local-deletion suppression so auto-sync does not bring it back (re-enabling its session rule clears this suppression).", "4. 按场景怎么选（直接建议）": "4. Which mode fits your scenario", "临时去另一个号接着干手上的事（多数情况推荐）：只给正在推进的几条会话开「本条自动同步」（1–5 条最划算），或直接切号后用行内「同步」手动带这一条，别为了省事开整空间。": "Temporarily continue current work on another account (recommended for most): enable This session auto-sync only on the few active sessions (1-5 is ideal), or switch first and use the row Sync button to copy just that one. Avoid whole-space rules for convenience.", "固定双号长期共用一个干净项目：只有确实需要该项目下所有新旧会话都双号可见，才开「整空间自动同步」；旧会话多的空间改用单条勾选更可控。": "Two accounts sharing one clean project long-term: only enable Whole-space auto-sync if you truly need every past and future session in that folder on both accounts; pick single sessions when the folder has many stale ones.", "只想换号跑别的任务、不需要旧会话：全部关闭自动同步（不预复制、不产副本，切号最快）。已经觉得臃肿或正在分叉：先关冗余空间规则，去「空间」页看各账号真实占用、选定主副本保留；分叉冲突先备份再定方向，别强覆盖。": "Switching accounts just for unrelated tasks: turn all auto-sync off (no pre-copy, no duplicates, fastest switch). Already bloated or diverging: turn off redundant space rules, inspect real usage per account in the Spaces tab and pick one master copy; back up before resolving conflicts instead of force-overwriting.", "规则取并集：命中顶部总开关、空间规则或单条规则任一即同步；归档会话不参与。以上开关只控制切号时自动带哪些，本身不删源会话。": "Rules are OR-combined: matching the master switch, a space rule OR a session rule triggers sync; archived sessions are excluded. Switches only control what auto-sync carries and never delete source sessions themselves.", "关闭全部自动同步（切号最快）": "Turn off all auto-sync (fastest switch)", "去「空间」页看各账号占用": "Check per-account usage in Spaces", '切换账号时自动同步当前账号的所有会话，包括之后新增的会话': 'Auto-sync all sessions of the current account on switch, including new ones afterwards',
     '已开启切换账号时自动同步': 'Auto-sync on account switch is on', '(未指定空间)': ' (no workspace specified)',
     '未选择项目的一次性任务/临时会话': 'One-off task / temporary session without a chosen project',
     '所选账号将加密保存，密码不能为空，请妥善保管。': 'Selected accounts are encrypted; a password is required and should be kept safe.',
@@ -1904,7 +1905,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '没有可导出的会话': 'No sessions to export', '未选择会话': 'No session selected', '导入文件中没有会话数据': 'No session data found in the import file',
     'WorkBuddy 通知组件未就绪': 'WorkBuddy notification component is not ready',
     '通知组件未加载': 'Notification component not loaded', '通知组件已关闭': 'Notification component closed',
-    '暂不支持 iframe 内的输入或点击，请使用主页面定位器': 'Input and clicks inside iframes are unsupported; use a main-page locator', 'HTTP 响应超过 1 MiB': 'HTTP response exceeds 1 MiB', '任务不兼容': 'Incompatible task', '任务与当前 WorkDaddy 不兼容，请升级或使用适配版本': 'This task is incompatible with this WorkDaddy. Update or use a compatible version.', '排队中': 'Queued', '页面加载': 'Page load', '账号切换后': 'After account switch', '让 WorkBuddy 帮我创建': 'Create with WorkBuddy', '自动化需求': 'Automation requirements', '描述触发时机和需要执行的操作，WorkBuddy 会生成任务并添加到自动化列表。': 'Describe when to trigger and what to do. WorkBuddy will create the task in your automation list.', '例如：每次打开面板时，显示一条欢迎提示。': 'For example: show a welcome notification whenever the panel opens.', '将在新的 WorkBuddy 会话中创建': 'Creates in a new WorkBuddy conversation', '自动化需求必须是 1–6000 字的文本': 'Automation requirements must contain 1–6000 characters',
+    '暂不支持 iframe 内的输入或点击，请使用主页面定位器': 'Input and clicks inside iframes are unsupported; use a main-page locator', 'HTTP 响应超过 1 MiB': 'HTTP response exceeds 1 MiB', '任务不兼容': 'Incompatible task', '任务与当前 WorkDaddy 不兼容，请升级或使用适配版本': 'This task is incompatible with this WorkDaddy. Update or use a compatible version.', '排队中': 'Queued', '页面加载': 'Page load', '账号切换后': 'After account switch', '让 WorkBuddy 帮我创建': 'Create with WorkBuddy', '插件自查修复': 'Plugin Self-Repair', '新功能：Agent 插件自动修复': 'New: Agent Plugin Auto-Repair', '插件异常（如面板丢失、后台卡死、功能无响应）时，现在可一键交给 Agent 自动排查并做无损修复。后台也已新增自动巡检与恢复引导，任务默认排在第一位。': 'When the plugin acts up (missing panel, stuck backend, unresponsive features), hand diagnosis and safe repair to the Agent with one click. Automatic health checks and recovery guidance are also built in, and the task is pinned first.', '知道了': 'Got it', '立即体验 Agent 自查修复': 'Try Agent Self-Repair Now', '新增「Agent 插件自动修复」：遇到插件异常可交给 Agent 自查修复。打开左侧「自动化」tab 查看详情。': 'New: Agent Plugin Auto-Repair. Let the Agent diagnose and fix plugin issues. Open the Automation tab on the left to learn more.', 'Agent 自查修复': 'Agent Self-Repair', '交给 Agent 自查修复': 'Hand Off to Agent', '复制提示词': 'Copy Prompt', '已复制': 'Copied', '复制失败': 'Copy failed', '当插件出现面板打不开、悬浮球消失或功能异常且无法自行恢复时，把排障交给 WorkBuddy Agent，在新的会话里自动检查并修复。': 'When the plugin fails to open its panel, loses its floating button, or stops working and cannot recover on its own, hand diagnostics to the WorkBuddy Agent in a new conversation.', '先只读检查后台状态、CDP 连接和 daemon.log 近期报错': 'First checks daemon status, CDP connection and recent daemon.log errors read-only', '面板丢失时自动重新注入；后台卡死时只重启后台服务': 'Re-injects a missing panel, or restarts only the stuck backend service', '涉及重启客户端或修改文件前会先征求你的同意': 'Asks for your consent before restarting the client or modifying files', '不打印令牌、不删除账号与会话数据，结尾附脱敏反馈总结': 'Never prints tokens or deletes account/session data, and ends with a redacted summary ready to share', '将在新的 WorkBuddy 会话中执行；若调试连接已断开，可点「复制提示词」手动发给 Agent。': 'Runs in a new WorkBuddy conversation; if the debug connection is down, click Copy Prompt to send it manually.', '已启动 Agent 自查修复，请在新的排障会话中查看进展': 'Agent self-repair started. Check progress in the new troubleshooting conversation', '插件健康自检与 Agent 修复引导': 'Plugin health check and Agent repair guide', '每 30 分钟及打开面板时检查后台接口与面板悬浮球注入；异常时先自动无损重注入，恢复失败则提示你一键交给 Agent 自查修复（不切号、不发消息、不消耗积分）。': 'Checks the backend API and FAB injection every 30 minutes and when the panel opens; tries a safe re-injection first, and if recovery fails prompts you to hand off self-check to the Agent (no account switch, no auto-sent messages, no credit cost).', '自动化需求': 'Automation requirements', '描述触发时机和需要执行的操作，WorkBuddy 会生成任务并添加到自动化列表。': 'Describe when to trigger and what to do. WorkBuddy will create the task in your automation list.', '例如：每次打开面板时，显示一条欢迎提示。': 'For example: show a welcome notification whenever the panel opens.', '将在新的 WorkBuddy 会话中创建': 'Creates in a new WorkBuddy conversation', '自动化需求必须是 1–6000 字的文本': 'Automation requirements must contain 1–6000 characters',
     '一键创建': 'Quick create', '主账号': 'Primary', '设为主账号': 'Set as primary account', '已设为主账号，自动化任务可据此识别主账号': 'Primary account set. Automations can use it to identify your primary account.',
     '账号自动切换': 'Account auto-switch', '闲置后自动切回主账号': 'Switch back to primary when idle',
     '闲置多久算不用了': 'Idle threshold', '分钟': 'min', '未指定': 'Not set',
@@ -2238,6 +2239,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           "当前账号被限流时，自动切到另一个账号、保持同一个模型、把同一条任务续跑下去。注意：这与 WorkBuddy 官方内置的「切模型 + 续跑」不是一回事 —— 官方换的是模型，这里换的是账号，模型保持不变。限流提示只出现在输入框上方的横幅里（.rate-limit-info-banner / .cb-input-banner--error 等），不在消息流中，所以探测落在横幅上。快路由 renderer 侧 MutationObserver 侦测到横幅后直接 POST /api/limit-failover/trigger 触发本任务；本任务的 1 分钟定时只作兜底。续跑内容优先取变量 prompt，为空则取当前会话里最后一条用户消息原样重发。被判定限流的账号 10 分钟内不再被选为接管方，交接成功后记录自动清除；所有账号都接管不了则回退原账号并提示。",
           "当前账号被限流时，自动切到另一个账号、保持同一个模型、把同一条任务续跑下去。注意：这与 WorkBuddy 官方内置的「切模型 + 续跑」不是一回事 —— 官方换的是模型，这里换的是账号，模型保持不变。限流提示只出现在输入框上方的横幅里（.rate-limit-info-banner / .cb-input-banner--error 等），不在消息流中，所以探测落在横幅上。快路由 renderer 侧 MutationObserver 侦测到横幅后直接 POST /api/limit-failover/trigger 触发本任务；本任务的 1 分钟定时只作兜底。续跑内容优先取变量 prompt，为空则取当前会话里最后一条用户消息原样重发。被判定限流的账号 10 分钟内不再被选为接管方，交接成功后记录自动清除；所有账号都接管不了则回退原账号并提示。续跑跑完后会自动把账号切回主账号（阈值/开关见面板「账号」页），并在桌面留一份大白话日志。",
           "当前账号被限流时，自动切到另一个账号、保持同一个模型、把同一条任务续跑下去。注意：这与 WorkBuddy 官方内置的「切模型 + 续跑」不是一回事 —— 官方换的是模型，这里换的是账号，模型保持不变。限流提示只出现在输入框上方的横幅里（.rate-limit-info-banner / .cb-input-banner--error 等），不在消息流中，所以探测落在横幅上。快路由 renderer 侧 MutationObserver 侦测到横幅后直接 POST /api/limit-failover/trigger 触发本任务；本任务的 1 分钟定时只作兜底。续跑优先等会话同步完成、在原会话的副本里继续：先核对内容确实同步完整，再只发一句「继续」顺着已有上下文接着做，不会把已完成的部分重干一遍、白烧 token；副本没就绪或内容没验过则降级新建任务、重发全文（变量 prompt 优先，为空则取最后一条用户消息）。被判定限流的账号 10 分钟内不再被选为接管方；所有账号都接管不了则回退原账号并提示。续跑跑完后自动切回主账号（阈值/开关见面板「账号」页），并在桌面留一份大白话日志。"
+        ]
+      },
+      "plugin-self-repair": {
+        "name": [
+          "插件健康自检与 Agent 修复引导"
+        ],
+        "description": [
+          "每 30 分钟及打开面板时检查后台接口与面板悬浮球注入；异常时先自动无损重注入，恢复失败则提示你一键交给 Agent 自查修复（不切号、不发消息、不消耗积分）。"
         ]
       },
       "daily-account-checkin": {
@@ -3030,6 +3039,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     //    按钮是灰的、再点会被 `if (switchFlowCancelling) return` 直接吃掉 ⇒ 用户以为按钮坏了。
     //    ⇒ 3 秒仍未被收尾就解禁并改成「再点一次强制关闭」。
     var switchFlowCancelTimer = null;
+    var switchFlowHideTimer = null;
 
     function switchFlowAccountLabel(uid, name) {
       var label = String(name || '');
@@ -3041,29 +3051,65 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     function switchFlowMaskEl() { return document.getElementById('wbs-switch-flow-mask'); }
 
+    function setFlowText(el, value) {
+      var next = String(value == null ? '' : value);
+      if (el && el.textContent !== next) el.textContent = next;
+    }
+    function setFlowAttr(el, name, value) {
+      if (!el) return;
+      if (value == null) { if (el.hasAttribute(name)) el.removeAttribute(name); return; }
+      var next = String(value);
+      if (el.getAttribute(name) !== next) el.setAttribute(name, next);
+    }
+    function setFlowDisabled(el, want) {
+      if (el && el.disabled !== want) el.disabled = want;
+    }
+
     function buildSwitchFlowMask() {
       var mask = document.createElement('div');
       mask.id = 'wbs-switch-flow-mask';
       mask.className = 'wbs-modal-mask';
       mask.setAttribute('data-wbs-i18n-skip', '');
+      mask.setAttribute('role', 'dialog');
+      mask.setAttribute('aria-modal', 'true');
+      var lbl = escAttr(panelText('切号进度', 'Account switch progress'));
       mask.innerHTML =
-        '<div class="wbs-modal" style="width:420px;max-width:92vw">' +
-        '<div class="wbs-modal-title" id="wbs-switch-flow-title">' + wbsTranslateString('正在同步会话 · 请勿操作', WBS_LANGUAGE) + '</div>' +
-        '<div class="wbs-sess-copy-progress" id="wbs-switch-flow-progress" style="margin:4px 0 10px">' +
-        '<div class="wbs-sess-copy-head"><span class="wbs-sess-copy-count" id="wbs-switch-flow-count"></span></div>' +
-        '<div class="wbs-sess-copy-detail" id="wbs-switch-flow-detail">' + wbsTranslateString('请勿操作', WBS_LANGUAGE) + '</div>' +
-        '<div class="wbs-sess-copy-track" role="progressbar" aria-label="' + escAttr(wbsTranslateString('切号进度', WBS_LANGUAGE)) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="wbs-sess-copy-fill" id="wbs-switch-flow-fill"></span></div>' +
+        '<div class="wbs-modal wbs-flow-card">' +
+        '<div class="wbs-flow-head"><span class="wbs-flow-spin" aria-hidden="true"></span>' +
+        '<div class="wbs-modal-title wbs-flow-title" id="wbs-switch-flow-title">' + panelText('正在同步会话', 'Syncing conversations') + '</div></div>' +
+        '<div class="wbs-flow-steps" id="wbs-switch-flow-steps">' +
+        '<span class="wbs-flow-step is-active" data-step="0">' + panelText('同步会话', 'Sync') + '</span>' +
+        '<span class="wbs-flow-step" data-step="1">' + panelText('切换账号', 'Switch') + '</span>' +
+        '<span class="wbs-flow-step" data-step="2">' + panelText('续发任务', 'Resume') + '</span>' +
         '</div>' +
-        '<div class="wbs-modal-actions">' +
-        '<button class="wbs-modal-btn wbs-modal-ok" type="button" id="wbs-switch-flow-close">' + wbsTranslateString('关闭并中止', WBS_LANGUAGE) + '</button>' +
+        '<div class="wbs-flow-route" id="wbs-switch-flow-route"></div>' +
+        '<div class="wbs-sess-copy-progress" id="wbs-switch-flow-progress" style="all:unset;display:block">' +
+        '<div class="wbs-flow-track" id="wbs-switch-flow-track" role="progressbar" aria-label="' + lbl + '" aria-valuemin="0" aria-valuemax="100">' +
+        '<span class="wbs-flow-fill" id="wbs-switch-flow-fill"></span></div></div>' +
+        '<div class="wbs-flow-meta"><span class="wbs-flow-count" id="wbs-switch-flow-count"></span><span class="wbs-flow-pct" id="wbs-switch-flow-pct"></span></div>' +
+        '<div class="wbs-flow-detail" id="wbs-switch-flow-detail"></div>' +
+        '<div class="wbs-modal-actions wbs-flow-actions">' +
+        '<button class="wbs-modal-btn wbs-flow-btn" type="button" id="wbs-switch-flow-close">' + panelText('关闭并中止', 'Close & abort') + '</button>' +
         '</div>' +
         '</div>';
-      // 阻断操作：冒泡阶段拦掉指针/键盘 —— ⚠️ **不含 click**，否则关闭按钮自己也点不到
-      // （既有 mask 都是这个写法：截 pointerdown 就够，click 是独立事件）。
-      ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'keyup', 'keypress', 'wheel', 'touchstart', 'touchmove']
-        .forEach(function (type) {
-          mask.addEventListener(type, function (ev) { ev.stopPropagation(); });
-        });
+      // 仅阻止冒泡到背景层：滚动/touch 监听器标 passive 避免阻塞合成器滚动线程；不拦 click 保证自身按钮可用。
+      ['pointerdown', 'mousedown', 'keydown'].forEach(function (type) {
+        mask.addEventListener(type, function (ev) { ev.stopPropagation(); });
+      });
+      ['wheel', 'touchmove'].forEach(function (type) {
+        mask.addEventListener(type, function (ev) { ev.stopPropagation(); }, { passive: true });
+      });
+      mask.__flowRefs = {
+        title: mask.querySelector('#wbs-switch-flow-title'),
+        steps: Array.prototype.slice.call(mask.querySelectorAll('.wbs-flow-step')),
+        route: mask.querySelector('#wbs-switch-flow-route'),
+        track: mask.querySelector('#wbs-switch-flow-track'),
+        fill: mask.querySelector('#wbs-switch-flow-fill'),
+        count: mask.querySelector('#wbs-switch-flow-count'),
+        pct: mask.querySelector('#wbs-switch-flow-pct'),
+        detail: mask.querySelector('#wbs-switch-flow-detail'),
+        close: mask.querySelector('#wbs-switch-flow-close')
+      };
       mask.querySelector('#wbs-switch-flow-close').addEventListener('click', function (ev) {
         ev.preventDefault();
         ev.stopPropagation();
@@ -3091,81 +3137,103 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var mask = switchFlowMaskEl();
       if (!active) {
         observedCopy = null;
-        // done / failed / cancelled / 从未开始 ⇒ 收掉弹窗（幂等）
-        if (mask && mask.parentNode) mask.parentNode.removeChild(mask);
         switchFlowCancelling = false;
+        // 收窗走 170ms 淡出过渡；期间若新流程启动则取消收窗并原样复用节点，避免快速连切闪烁。
+        if (mask && mask.parentNode && !mask.classList.contains('is-leaving')) {
+          mask.classList.add('is-leaving');
+          if (switchFlowHideTimer) clearTimeout(switchFlowHideTimer);
+          switchFlowHideTimer = setTimeout(function () {
+            switchFlowHideTimer = null;
+            var cur = switchFlowMaskEl();
+            if (cur && cur.parentNode) cur.parentNode.removeChild(cur);
+          }, 170);
+        }
         return;
       }
+      if (switchFlowHideTimer) { clearTimeout(switchFlowHideTimer); switchFlowHideTimer = null; }
       if (!mask) {
         mask = buildSwitchFlowMask();
-        // 优先挂 .wbs-root：这样既有的 .wbs-modal / .wbs-sess-copy-* 样式与主题变量全都继承得到
-        // （.wbs-modal-mask 自己是 position:fixed;inset:0，不依赖祖先定位，挂哪都是全屏）。
         var host = document.querySelector('.wbs-root') || document.body || document.documentElement;
         host.appendChild(mask);
+      } else if (mask.classList.contains('is-leaving')) {
+        mask.classList.remove('is-leaving');
       }
+      var refs = mask.__flowRefs;
+      var closeBtn = refs.close;
       var phase = String(flow.phase || 'syncing');
-      var titleEl = mask.querySelector('#wbs-switch-flow-title');
-      var countEl = mask.querySelector('#wbs-switch-flow-count');
-      var detailEl = mask.querySelector('#wbs-switch-flow-detail');
-      var fillEl = mask.querySelector('#wbs-switch-flow-fill');
-      var track = mask.querySelector('.wbs-sess-copy-track');
-      var closeBtn = mask.querySelector('#wbs-switch-flow-close');
       var from = switchFlowAccountLabel(flow.sourceUid, flow.sourceName);
       var to = switchFlowAccountLabel(flow.targetUid, flow.targetName);
-      var percent = 0;
-      if (phase === 'syncing') {
-        // 只等「会话正文（meta 阶段）」就先切号，所以进度条可能停在中间就跳到「切号中」——
-        // 这是**设计如此**（产物搬运让它后台继续），文案上不承诺 100%。
-        var total = copyJob ? Number(copyJob.total) || 0 : 0;
-        var processed = copyJob ? Number(copyJob.processed) || 0 : 0;
-        percent = total ? Math.round(processed / total * 100) : 0;
-        // ⭐ 2026-09-30：`judge='content'` 判据下「计划阶段」要跑 60 秒以上、期间**没有任何
-        // 进度信号**（total 一直是 0）⇒ 必须显示「在动」，否则用户看到的就是"卡住了"。
-        var waitedSec = flow.startedAt ? Math.max(0, Math.round((Date.now() - flow.startedAt) / 1000)) : 0;
-        titleEl.textContent = wbsTranslateString('正在同步会话 · 请勿操作', WBS_LANGUAGE);
-        countEl.textContent = total
-          ? (processed + ' / ' + total + ' · ' + wbsTranslateString('已等待 ' + waitedSec + ' 秒', WBS_LANGUAGE))
-          : wbsTranslateString('正在扫描会话差异 · 已等待 ' + waitedSec + ' 秒', WBS_LANGUAGE);
-        detailEl.textContent = from + ' → ' + to +
-          (copyJob && copyJob.phase === 'planning' ? wbsTranslateString(' · 正在比对内容差异（这一步较慢，请稍候）', WBS_LANGUAGE) : '') +
-          (copyJob && copyJob.currentLabel ? wbsTranslateString(' · 正在复制 ', WBS_LANGUAGE) + copyJob.currentLabel : '');
-      } else if (phase === 'switching') {
-        percent = 100;
-        titleEl.textContent = wbsTranslateString('切号中 · 请勿操作', WBS_LANGUAGE);
-        countEl.textContent = '';
-        detailEl.textContent = from + ' → ' + to;
-      } else {
-        percent = 100;
-        titleEl.textContent = wbsTranslateString('续发中 · 请勿操作', WBS_LANGUAGE);
-        countEl.textContent = '';
-        detailEl.textContent = wbsTranslateString('正在 ' + to + ' 的副本会话里继续任务', WBS_LANGUAGE);
+      setFlowText(refs.route, from + ' → ' + to);
+      setFlowAttr(refs.route, 'title', from + ' → ' + to);
+
+      var stepIdx = phase === 'syncing' ? 0 : (phase === 'switching' ? 1 : 2);
+      if (mask.__flowStepIdx !== stepIdx) {
+        mask.__flowStepIdx = stepIdx;
+        for (var s = 0; s < refs.steps.length; s++) {
+          var cls = 'wbs-flow-step' + (s < stepIdx ? ' is-done' : (s === stepIdx ? ' is-active' : ''));
+          if (refs.steps[s].className !== cls) refs.steps[s].className = cls;
+        }
       }
+
+      var total = copyJob ? Number(copyJob.total) || 0 : 0;
+      var processed = copyJob ? Number(copyJob.processed) || 0 : 0;
       var measurable = phase === 'syncing' && total > 0;
-      var note = measurable ? copyProgressNote(copyJob, Date.now()) : '';
-      if (note) countEl.textContent += ' · ' + note;
-      if (phase === 'syncing' && !copyJob) countEl.textContent = panelText('正在获取同步进度…', 'Waiting for progress…');
-      track.hidden = !measurable;
-      if (measurable) track.setAttribute('aria-valuenow', String(Math.min(100, percent)));
-      else track.removeAttribute('aria-valuenow');
-      track.setAttribute('aria-valuetext', titleEl.textContent + ' ' + countEl.textContent);
-      fillEl.style.width = Math.min(100, percent) + '%';
-      // ⚠️ 按钮文案必须**如实**（最容易被做错的一处）：
-      //   · switching —— Page.reload 已发出、**不可撤销**，点关闭也停不住切号本身（停的只是其后的续发）；
-      //     写成「已中止」是假的，用户会以为号没切过去。所以置灰 + 说明。
-      //   · resuming  —— 续发那句若已发出，任务就在模型侧跑，插件停不掉（要停得用官方停止按钮）。
-      if (switchFlowCancelling) {
-        closeBtn.disabled = true;
-        closeBtn.textContent = wbsTranslateString(phase === 'syncing' ? '正在中止同步…' : '正在停止后续步骤…', WBS_LANGUAGE);
-      } else if (phase === 'switching') {
-        closeBtn.disabled = true;
-        closeBtn.textContent = wbsTranslateString('切号已开始，无法中止', WBS_LANGUAGE);
-      } else if (phase === 'resuming') {
-        closeBtn.disabled = false;
-        closeBtn.textContent = wbsTranslateString('不再等待响应', WBS_LANGUAGE);
-      } else {
-        closeBtn.disabled = false;
-        closeBtn.textContent = wbsTranslateString('关闭并中止', WBS_LANGUAGE);
+      var percent = measurable ? Math.min(100, Math.max(0, Math.round(processed / total * 100))) : (phase === 'syncing' ? 0 : 100);
+      var wantIndet = phase === 'syncing' && !measurable;
+
+      // 进度条固定高度常驻：不定态用纯 CSS transform 动画，切到确定态只改 scaleX（合成器属性，不触发重排）。
+      if (refs.track.classList.contains('is-indeterminate') !== wantIndet) {
+        refs.track.classList.toggle('is-indeterminate', wantIndet);
       }
+      if (mask.__flowPct !== percent) {
+        mask.__flowPct = percent;
+        refs.fill.style.transform = 'scaleX(' + (percent / 100).toFixed(3) + ')';
+        setFlowAttr(refs.track, 'aria-valuenow', String(percent));
+      }
+      setFlowAttr(refs.track, 'aria-valuetext', wantIndet ? panelText('正在准备同步', 'Preparing sync') : (percent + '%'));
+
+      var detailText = '';
+      if (phase === 'syncing') {
+        setFlowText(refs.title, panelText('正在同步会话', 'Syncing conversations'));
+        setFlowText(refs.count, measurable
+          ? panelText('已同步 ' + processed + ' / ' + total + ' 个会话', 'Synced ' + processed + ' of ' + total)
+          : (copyJob ? panelText('正在准备会话同步…', 'Preparing sync…') : panelText('正在获取同步进度…', 'Loading progress…')));
+        setFlowText(refs.pct, measurable ? (percent + '%') : '');
+        var note = measurable ? copyProgressNote(copyJob, Date.now()) : '';
+        if (note) detailText = note;
+        else if (copyJob && copyJob.currentLabel) detailText = panelText('当前：', 'Current: ') + copyJob.currentLabel;
+        else if (copyJob && copyJob.phase === 'planning') detailText = panelText('正在比对会话差异', 'Comparing session changes');
+        else detailText = panelText('同步期间请勿操作客户端', 'Please avoid using the app while switching');
+      } else if (phase === 'switching') {
+        setFlowText(refs.title, panelText('正在切换账号', 'Switching account'));
+        setFlowText(refs.count, panelText('正在应用新账号并恢复会话', 'Applying account and restoring session'));
+        setFlowText(refs.pct, '');
+        detailText = panelText('即将完成，请勿重复点击切换', 'Almost done. Please do not click switch again');
+      } else {
+        setFlowText(refs.title, panelText('续发任务中', 'Resuming task'));
+        setFlowText(refs.count, panelText('正在 ' + to + ' 的副本会话里继续任务', 'Continuing task in ' + to));
+        setFlowText(refs.pct, '');
+        detailText = panelText('完成后弹窗会自动关闭', 'This dialog closes automatically');
+      }
+      setFlowText(refs.detail, detailText);
+      setFlowAttr(refs.detail, 'title', detailText);
+
+      var closeLabel = '';
+      var closeEnabled = false;
+      if (switchFlowCancelling) {
+        closeLabel = panelText(phase === 'syncing' ? '正在中止同步…' : '正在停止后续步骤…', phase === 'syncing' ? 'Aborting sync…' : 'Stopping follow-up…');
+      } else if (phase === 'switching') {
+        closeLabel = wbsTranslateString('切号已开始，无法中止', WBS_LANGUAGE);
+      } else if (phase === 'resuming') {
+        closeEnabled = true;
+        closeLabel = wbsTranslateString('不再等待响应', WBS_LANGUAGE);
+      } else {
+        closeEnabled = true;
+        closeLabel = panelText('关闭并中止', 'Close & abort');
+      }
+      if (closeEnabled) closeBtn.disabled = false;
+      else closeBtn.disabled = true;
+      setFlowText(refs.close, closeLabel);
     }
 
     function cancelSwitchFlow() {
@@ -3201,33 +3269,30 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     function pollSwitchFlow() {
       switchFlowTimer = null;
-      api('/api/switch-flow').then(function (result) {
+      // /api/switch-flow 与进度明细并发请求，省掉原先后串行两次往返的等待时间；明细失败降级不影响主阶段显示。
+      Promise.all([
+        api('/api/switch-flow'),
+        api('/api/sessions/auto-copy/active').then(function (d) { return d && d.job ? d : { job: null }; }).catch(function () { return null; })
+      ]).then(function (pair) {
+        var result = pair[0];
         var flow = result && result.flow;
         if (!flow || !flow.active) {
           renderSwitchFlow(null, null);
-          scheduleSwitchFlowPoll(4000);   // 空闲低频：该接口只读一个内存对象，开销极小
+          scheduleSwitchFlowPoll(5000);
           return;
         }
-        if (String(flow.phase) === 'syncing') {
-          // 同步阶段另取进度明细（正在复制哪一条会话）—— 不重复造字段
-          api('/api/sessions/auto-copy/active').then(function (second) {
-            renderSwitchFlow(flow, second && second.job);
-            scheduleSwitchFlowPoll(700);
-          }).catch(function () {
-            renderSwitchFlow(flow, null);
-            scheduleSwitchFlowPoll(1200);
-          });
-          return;
-        }
-        renderSwitchFlow(flow, null);
-        scheduleSwitchFlowPoll(900);
+        var phase = String(flow.phase);
+        var job = (phase === 'syncing' && pair[1]) ? pair[1].job : null;
+        renderSwitchFlow(flow, job);
+        scheduleSwitchFlowPoll(phase === 'syncing' ? 650 : 850);
       }).catch(function () {
         var mask = switchFlowMaskEl();
-        if (mask) {
-          mask.querySelector('#wbs-switch-flow-count').textContent = panelText('暂时无法获取进度，5 秒后重试', 'Progress unavailable. Retrying in 5 s.');
-          mask.querySelector('.wbs-sess-copy-track').hidden = true;
+        var refs = mask && mask.__flowRefs;
+        if (refs) {
+          setFlowText(refs.count, panelText('暂时无法获取进度，稍后自动重试', 'Progress unavailable, retrying shortly'));
+          refs.track.classList.add('is-indeterminate');
         }
-        scheduleSwitchFlowPoll(5000);     // daemon 不可达时别空转
+        scheduleSwitchFlowPoll(4500);
       });
     }
 
@@ -3236,6 +3301,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     registerDisposer(function () {
       if (switchFlowTimer) clearTimeout(switchFlowTimer);
       if (switchFlowCancelTimer) clearTimeout(switchFlowCancelTimer);
+      if (switchFlowHideTimer) clearTimeout(switchFlowHideTimer);
     });
     pollSwitchFlow();
 
@@ -3722,8 +3788,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (sessionsTab) sessionsTab.classList.add('active');
       if (sessionsPane) sessionsPane.classList.add('active');
     }
-    // 统一悬浮提示：把原生 title 接到面板内主题浮层，离开还原。
-    try { initTitleTips(root, registerDisposer, wbsTranslateString); } catch (_) {}
+    // 悬浮提示统一走浏览器原生 title：不劫持/移除 title，避免自定义与系统双浮层及重排开销。
     // ===== 暂存提示词：内联到「发送按钮」左侧，尺寸与发送按钮一致 =====
     // 显隐策略：直接监听 WorkBuddy 自己的「发送按钮」禁用态——输入框为空时发送按钮被禁用，
     // 此时隐藏暂存按钮；有内容（文字/图片/附件）时发送按钮可用，暂存按钮出现。
@@ -4801,6 +4866,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return composerHasContent(ed);
     }
     var composerStats = (function () {
+      // 代际自清理：热重注入或 daemon 重启重挂产生多份实例时，只有最新代允许保留状态条与定时器，
+      // 旧实例在下一次检查中发现代际过期即自停并移除 DOM（防止私有 el 被删后下一轮又 append 复活）。
+      window.__wbsComposerStatsGen = (Number(window.__wbsComposerStatsGen) || 0) + 1;
+      var gen = window.__wbsComposerStatsGen;
+      function isLatestGen() { return window.__wbsComposerStatsGen === gen; }
+      var registry = window.__wbsComposerStatsRegistry || (window.__wbsComposerStatsRegistry = []);
       var el = null, timer = null, enabled = false, sid = '', epoch = 0, busy = false;
       var lastCost = null, lastRead = 0, observed = 0, due = 0;
       var MODE_KEY = 'workdaddy.session.composerStatsMode', mode = 'stream';
@@ -4904,6 +4975,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         sid = id; epoch++; busy = false; lastCost = null; observed = 0; lastRead = 0; due = 0;
       }
       function place() {
+        if (!isLatestGen()) { setEnabled(false); return false; }
         if (!enabled) return false;
         var match = WBS_COMPAT.findComposerToolbar(document), anchor = match && match.element;
         var area = anchor && anchor.closest('.conversation-input-area');
@@ -4916,9 +4988,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         }
         var id = sessionId(), changed = id !== sid;
         if (changed) reset(id);
+        // 每次挂载前都清扫非本实例持有的同 id 节点：两个按钮同处 grid-area 1/1 右对齐会完全重叠。
+        var stale = document.querySelectorAll('#wbs-composer-stats');
+        for (var i = 0; i < stale.length; i++) { if (stale[i] !== el) stale[i].remove(); }
         if (!el) {
-          var stale = document.querySelectorAll('#wbs-composer-stats');
-          for (var i = 0; i < stale.length; i++) stale[i].remove();
           el = document.createElement('button');
           el.type = 'button'; el.id = 'wbs-composer-stats'; el.className = 'wbs-composer-stats';
           el.setAttribute('data-wbs-i18n-skip', '1');
@@ -4943,6 +5016,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       function refresh() { return !document.hidden && place() ? readCost() : Promise.resolve(); }
       function tick() {
+        if (!isLatestGen()) { setEnabled(false); return; }
         if (document.hidden || !place()) return;
         var st = currentStream(), now = Date.now();
         // 每秒只检查状态；结算后合并刷新，避开服务端 5 秒缓存，不逐帧扫描日志。
@@ -4954,17 +5028,25 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         draw();
       }
       function setEnabled(v) {
-        var next = !!v;
-        if (next === enabled) return;
-        enabled = next;
-        if (timer) { clearInterval(timer); timer = null; }
-        if (!enabled) {
+        var next = !!v && isLatestGen();
+        if (!next) {
+          enabled = false;
+          if (timer) { clearInterval(timer); timer = null; }
           if (el) { el.remove(); el = null; }
           reset(''); return;
         }
+        if (enabled) return;
+        enabled = true;
         refresh(); timer = setInterval(tick, 1000);
       }
-      return { setEnabled: setEnabled, sync: place, refresh: refresh, toggle: toggle };
+      var ctrl = { setEnabled: setEnabled, sync: place, refresh: refresh, toggle: toggle };
+      registry.push(ctrl);
+      // 新实例启动时停掉注册表里所有历史代实例（不止 window.__wbsComposerStats 最后一个引用，杜绝漏网）。
+      for (var ri = 0; ri < registry.length - 1; ri++) {
+        try { if (registry[ri] && typeof registry[ri].setEnabled === 'function') registry[ri].setEnabled(false); } catch (e) {}
+      }
+      if (registry.length > 20) registry.splice(0, registry.length - 20);
+      return ctrl;
     })();
     try { window.__wbsComposerStats = composerStats; } catch (_) {}
     composerStats.setEnabled(!!sessState.composerStats);
@@ -4982,6 +5064,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       clearTimeout(stashSyncThrottle);
       // 节流 30ms：比 120ms 响应更快（接近原生 React 按钮的体感），仍能合并快速连续触发
       stashSyncThrottle = setBuildTimeout(function () {
+        if (!alive) return;
         composerStats.sync();
         // 登录、设置等页面没有会话锚点时隐藏两个按钮；不保留上个页面的固定坐标。
         if (isWelcomePage() || !insertStash()) {
@@ -7371,13 +7454,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       return popup;
     }
 
-    function creditPopoverHtml(segment) {
-      var lines = String(segment.getAttribute('data-tip') || '').split('\n');
-      return '<div class="wbs-daily-popover-head"><strong>' + esc(lines[0] || '积分') + '</strong></div>' +
-        '<div class="wbs-credit-tip-value"><i class="credit"></i><b>' + esc(lines[1] || '') + '</b></div>' +
-        '<div class="wbs-daily-manual">' + esc(lines.slice(2).join(' · ') || '有效期未知') + '</div>';
-    }
-
     function creditOwnersPopoverHtml(label, sources) {
       var list = Array.isArray(sources) ? sources : [];
       var rows = list.map(function (source) {
@@ -7395,26 +7471,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       hideStatusPopover(previous);
     }
 
-    function showCreditTooltip(segment) {
-      if (!segment || !segment.getAttribute('data-tip')) return;
-      showStatusPopover(segment, creditPopoverHtml(segment), 'credit', 'above');
-    }
 
     if (accountsPane) {
       var accountImportMode = 'encrypted';
-      listen(accountsPane, 'mouseover', function (event) {
-        var segment = findCreditSegment(event.target);
-        if (!segment || segment === creditTooltipSegment) return;
-        creditTooltipSegment = segment;
-        showCreditTooltip(segment);
-      });
-      listen(accountsPane, 'mouseout', function (event) {
-        var from = findCreditSegment(event.target);
-        var to = findCreditSegment(event.relatedTarget);
-        if (from && from !== to) hideCreditTooltip();
-      });
-      listen(accountsPane, 'scroll', hideCreditTooltip, true);
-      listen(window, 'resize', hideCreditTooltip);
+      // 积分分段提示改用原生 title（渲染时已写入 title 属性），不再在 mouseover 时创建自定义浮层。
       registerDisposer(function () {
         hideCreditTooltip();
         if (statusPopover) { statusPopover.remove(); statusPopover = null; }
@@ -7522,7 +7582,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       toolRow.parentNode.appendChild(accountTools);
       accountTools.appendChild(toolRow);
       var toolNames = { 'usage-board': '用量看板', 'thinking-perf': '模型效率', 'export': '导出账号',
-        'import': '导入账号', 'account-more': '账号排序', 'ops': '上下文体检' };
+        'import': '导入账号', 'account-more': '账号设置', 'ops': '上下文体检' };
       Object.keys(toolNames).forEach(function (action) {
         var control = accountsPane.querySelector('[data-act="' + action + '"]');
         if (!control) return;
@@ -10385,6 +10445,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     var fullSize = null;
     function panelText(zh, en) { return WBS_LANGUAGE === 'en' ? en : zh; }
     function updatePanelLabels() {
+      if (sessionsPane && sessionsPane.dataset.built && sessionsPane.dataset.guideLang !== WBS_LANGUAGE) {
+        updateSessionGuideBar();
+        updateSessFilterSummary();
+      }
       var compact = panel.classList.contains('wbs-quick');
       if (dashboard) dashboard.paint();
       if (panelShell) panelShell.sync(compact);
@@ -10473,6 +10537,49 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     try { window.__wbsRememberTab = rememberTab; } catch (_) {}
     try { window.__wbsRestoreTab = restorePanelTab; } catch (_) {}
 
+    var SELF_REPAIR_TASK_ID = 'plugin-self-repair';
+    var SELF_REPAIR_SEEN_KEY = 'wbs.selfRepairIntro.seen.v1';
+    var SELF_REPAIR_TOAST_ID = 'wbs-self-repair-guide-toast';
+    var SELF_REPAIR_SCRIPT_TIP_MSG = '新增「Agent 插件自动修复」：遇到插件异常可交给 Agent 自查修复。打开左侧「自动化」tab 查看详情。';
+    function selfRepairTipSeen() {
+      try { return localStorage.getItem(SELF_REPAIR_SEEN_KEY) === '1'; } catch (_) { return false; }
+    }
+    function writeSelfRepairTipSeen() {
+      try { localStorage.setItem(SELF_REPAIR_SEEN_KEY, '1'); } catch (_) {}
+    }
+    function setSelfRepairTabDot(on) {
+      var tabs = root.querySelectorAll('.wbs-tab[data-tab="automations"]');
+      for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('wbs-tab-dot', !!on);
+    }
+    function dismissSelfRepairScriptTip() {
+      try { if (window.__wbsToastRuntime && window.__wbsToastRuntime.dismiss) window.__wbsToastRuntime.dismiss(SELF_REPAIR_TOAST_ID); } catch (_) {}
+    }
+    function checkSelfRepairTipInit() {
+      if (selfRepairTipSeen()) { setSelfRepairTabDot(false); return; }
+      setSelfRepairTabDot(true);
+      if (window.__wbsSelfRepairTipToastFired) return;
+      window.__wbsSelfRepairTipToastFired = true;
+      try {
+        if (window.__wbsToastRuntime && window.__wbsToastRuntime.show) {
+          window.__wbsToastRuntime.show({ id: SELF_REPAIR_TOAST_ID, level: 'info', duration: 60000, message: SELF_REPAIR_SCRIPT_TIP_MSG });
+          return;
+        }
+      } catch (_) {}
+      toast(SELF_REPAIR_SCRIPT_TIP_MSG, false, root);
+    }
+    function checkSelfRepairTabVisit() {
+      if (selfRepairTipSeen()) return;
+      var pane = root.querySelector('.wbs-pane[data-pane="automations"]');
+      if (!pane || !pane.classList.contains('active')) return;
+      writeSelfRepairTipSeen();
+      setSelfRepairTabDot(false);
+      dismissSelfRepairScriptTip();
+      if (automationPane && typeof automationPane.__wbsShowSelfRepairIntro === 'function') {
+        try { automationPane.__wbsShowSelfRepairIntro(); } catch (_) {}
+      }
+    }
+    checkSelfRepairTipInit();
+
     function switchTab(name) {
       if (name !== 'account' && dashboard) dashboard.preferences.close(false);
       if (name !== 'models') closeModelOverlays();
@@ -10530,6 +10637,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       if (name === 'about' && aboutPane && !aboutPane.dataset.built) buildAboutPane();
       if (name === 'settings' && settingsPane && !settingsPane.dataset.built) buildSettingsPane();
+      if (name === 'automations') checkSelfRepairTabVisit();
     }
     var tabBtns = root.querySelectorAll('.wbs-tab');
     for (var ti = 0; ti < tabBtns.length; ti++) {
@@ -10541,7 +10649,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function buildAutomationPane() {
       if (!automationPane) return;
       automationPane.dataset.built = '1';
-      var automationState = { tasks: [], runs: [], examples: [], selected: {}, batchMode: false, editingId: null, pollTimer: null, reviewPollTimer: null, reviewingId: null, stopping: {}, agentDraft: '', agentCreating: false, discovery: null, discoveryLoading: true, discoveryError: '' };
+      var automationState = { tasks: [], runs: [], examples: [], selected: {}, batchMode: false, editingId: null, pollTimer: null, reviewPollTimer: null, reviewingId: null, stopping: {}, agentDraft: '', agentCreating: false, selfRepairStarting: false, discovery: null, discoveryLoading: true, discoveryError: '' };
       function defaultTask() {
         return { schemaVersion: 3, id: 'task_' + Date.now().toString(36), name: '新自动化任务', description: '', enabled: true, concurrency: { policy: 'skip' }, trigger: { type: 'manual', oncePerNavigation: true }, variables: {}, steps: [] };
       }
@@ -10643,7 +10751,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           });
         }
         // 列表里可展示的任务（隐藏掉入口已在别处的内置任务）
-        var found = automationState.tasks.filter(matchesTask);
+        var found = automationState.tasks.filter(matchesTask).sort(function (a, b) {
+          var ap = a && a.id === SELF_REPAIR_TASK_ID ? 0 : 1;
+          var bp = b && b.id === SELF_REPAIR_TASK_ID ? 0 : 1;
+          return ap - bp;
+        });
         var totals = { all: found.length, running: 0, attention: 0, off: 0, ready: 0 };
         var visibleTasks = found.filter(function (task) {
           var flag = taskFlag(task);
@@ -10686,7 +10798,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           var action = running ? '<button type="button" class="wbs-auto-icon wbs-auto-run-btn is-running' + (stopping ? ' is-stopping' : '') + '" data-auto-stop="' + escAttr(run.id) + '" title="' + (stopping ? '正在安全停止' : '停止本次执行') + '" aria-label="' + (stopping ? '正在安全停止' : '停止本次执行') + '" aria-busy="true"' + (stopping ? ' disabled' : '') + '>' + (stopping ? AUTO_STOPPING_SVG : AUTO_STOP_SVG) + '</button>'
             : task.manualRunnable ? '<button type="button" class="wbs-auto-icon wbs-auto-run-btn" data-auto-run="' + escAttr(task.id) + '" title="立即运行" aria-label="立即运行">' + MODEL_ENABLE_SVG + '</button>' : '';
           var reviewing = automationState.reviewingId === task.id;
-          var more = '<details class="wbs-auto-more"><summary title="更多任务操作" aria-label="更多任务操作">' + AUTO_MORE_SVG + '</summary><div class="wbs-auto-more-menu"><button type="button" class="wbs-auto-menu-item" data-auto-review="' + escAttr(task.id) + '"' + (automationState.reviewingId ? ' disabled' : '') + '>' + (reviewing ? '评估中…' : '安全评估') + '</button><button type="button" class="wbs-auto-menu-item" data-auto-logs="' + escAttr(task.id) + '">运行日志</button><button type="button" class="wbs-auto-menu-item" data-auto-edit="' + escAttr(task.id) + '">编辑</button><button type="button" class="wbs-auto-menu-item" data-auto-copy="' + escAttr(task.id) + '">复制</button><button type="button" class="wbs-auto-menu-item danger" data-auto-delete="' + escAttr(task.id) + '">删除</button></div></details>';
+          var selfRepairMenuItem = task.id === SELF_REPAIR_TASK_ID ? '<button type="button" class="wbs-auto-menu-item" data-auto-self-repair="1">Agent 自查修复</button>' : '';
+          var more = '<details class="wbs-auto-more"><summary title="更多任务操作" aria-label="更多任务操作">' + AUTO_MORE_SVG + '</summary><div class="wbs-auto-more-menu">' + selfRepairMenuItem + '<button type="button" class="wbs-auto-menu-item" data-auto-review="' + escAttr(task.id) + '"' + (automationState.reviewingId ? ' disabled' : '') + '>' + (reviewing ? '评估中…' : '安全评估') + '</button><button type="button" class="wbs-auto-menu-item" data-auto-logs="' + escAttr(task.id) + '">运行日志</button><button type="button" class="wbs-auto-menu-item" data-auto-edit="' + escAttr(task.id) + '">编辑</button><button type="button" class="wbs-auto-menu-item" data-auto-copy="' + escAttr(task.id) + '">复制</button><button type="button" class="wbs-auto-menu-item danger" data-auto-delete="' + escAttr(task.id) + '">删除</button></div></details>';
           row.innerHTML = '<div class="wbs-auto-row-head">' + check +
             '<div class="wbs-auto-main"><div class="wbs-auto-name"' + (wbsBuiltinAutomationText(task, 'name') ? '' : ' data-wbs-i18n-skip="1"') + ' title="' + escAttr(task.name) + '">' + esc(task.name) + '</div>' +
             (task.description ? '<div class="wbs-auto-description"' + (wbsBuiltinAutomationText(task, 'description') ? '' : ' data-wbs-i18n-skip="1"') + ' title="' + escAttr(task.description) + '">' + esc(task.description) + '</div>' : '') +
@@ -11400,6 +11513,64 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         });
         submit.addEventListener('click', function () { generateAgentTask(mask); });
       }
+      function showSelfRepairDialog(opts) {
+        opts = opts || {};
+        closePanelModal((panel || root).querySelector('#wbs-auto-self-repair-mask'));
+        var mask = document.createElement('div'); mask.id = 'wbs-auto-self-repair-mask'; mask.className = 'wbs-modal-mask wbs-modal-mask-panel wbs-auto-dialog-mask';
+        mask.innerHTML = '<div class="wbs-modal wbs-auto-agent-modal wbs-auto-self-repair-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-auto-self-repair-title"><div class="wbs-modal-title" id="wbs-auto-self-repair-title">插件自查修复</div><p class="wbs-auto-agent-intro">当插件出现面板打不开、悬浮球消失或功能异常且无法自行恢复时，把排障交给 WorkBuddy Agent，在新的会话里自动检查并修复。</p><div class="wbs-self-repair-points"><div>先只读检查后台状态、CDP 连接和 daemon.log 近期报错</div><div>面板丢失时自动重新注入；后台卡死时只重启后台服务</div><div>涉及重启客户端或修改文件前会先征求你的同意</div><div>不打印令牌、不删除账号与会话数据，结尾附脱敏反馈总结</div></div><p class="wbs-auto-agent-hint">将在新的 WorkBuddy 会话中执行；若调试连接已断开，可点「复制提示词」手动发给 Agent。</p><div class="wbs-auto-import-error" id="wbs-auto-self-repair-error" role="alert" hidden></div><div class="wbs-modal-actions"><button class="wbs-modal-btn" data-auto-close type="button">取消</button><button class="wbs-modal-btn" id="wbs-auto-self-repair-copy" type="button">复制提示词</button><button class="wbs-modal-btn wbs-modal-ok" id="wbs-auto-self-repair-submit" type="button">交给 Agent 自查修复</button></div></div>';
+        mountAutomationModal(mask);
+        var promptCache = opts.prompt || '';
+        var copyBtn = mask.querySelector('#wbs-auto-self-repair-copy');
+        var submitBtn = mask.querySelector('#wbs-auto-self-repair-submit');
+        var errBox = mask.querySelector('#wbs-auto-self-repair-error');
+        if (opts.error) {
+          errBox.hidden = false;
+          errBox.textContent = String(opts.error) + (WBS_LANGUAGE === 'en' ? ' — you can copy the prompt instead and paste it to the Agent manually.' : ' — 可点击「复制提示词」后手动发给 Agent。');
+        }
+        api('/api/self-repair/prompt?lang=' + (WBS_LANGUAGE === 'en' ? 'en' : 'zh')).then(function (res) {
+          if (res && res.prompt && !opts.prompt) promptCache = res.prompt;
+        }).catch(function () {});
+        function doCopy(text) {
+          function fallback() {
+            try {
+              var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+              document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+              return true;
+            } catch (_) { return false; }
+          }
+          var showDone = function (ok) {
+            copyBtn.textContent = ok ? '已复制' : '复制失败';
+            applyI18n(mask);
+            setTimeout(function () { if (copyBtn && copyBtn.ownerDocument && copyBtn.isConnected) { copyBtn.textContent = '复制提示词'; applyI18n(mask); } }, 1500);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { showDone(true); }, function () { showDone(fallback()); });
+          } else showDone(fallback());
+        }
+        copyBtn.addEventListener('click', function () {
+          if (promptCache) return doCopy(promptCache);
+          api('/api/self-repair/prompt?lang=' + (WBS_LANGUAGE === 'en' ? 'en' : 'zh')).then(function (res) {
+            promptCache = (res && res.prompt) || '';
+            if (promptCache) doCopy(promptCache);
+          }).catch(function (e) { errBox.hidden = false; errBox.textContent = e.message || '获取提示词失败'; });
+        });
+        submitBtn.addEventListener('click', function () {
+          if (automationState.selfRepairStarting) return;
+          automationState.selfRepairStarting = true;
+          submitBtn.disabled = true;
+          closePanelModal(mask);
+          setOpen(false);
+          api('/api/self-repair/agent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language: WBS_LANGUAGE }) }).then(function () {
+            automationState.selfRepairStarting = false;
+            toast('已启动 Agent 自查修复，请在新的排障会话中查看进展', false, root);
+          }).catch(function (error) {
+            automationState.selfRepairStarting = false;
+            setOpen(true, { automation: true }); switchTab('automations');
+            var fallbackPrompt = (error && error.payload && error.payload.prompt) || promptCache || '';
+            showSelfRepairDialog({ error: (error && error.message) || '启动失败', prompt: fallbackPrompt });
+          });
+        });
+      }
       function exportAutomationTasks() {
         var ids = selectedIds();
         if (!ids.length || automationState.exporting) return;
@@ -11472,7 +11643,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (typeof window.__wbsStartAutomationPicker === 'function') window.__wbsStartAutomationPicker();
         else toast('元素拾取器尚未加载', true, root);
       }
-      automationPane.innerHTML = '<div class="wbs-pcard wbs-auto-card"><div class="wbs-auto-toolbar"><div class="wbs-pcard-title">任务列表<span class="wbs-pcard-sub" id="wbs-auto-count"></span></div><button class="wbs-sess-bbtn wbs-auto-new-btn" type="button" id="wbs-auto-new">新建任务</button><details class="wbs-auto-tools"><summary>自动化工具</summary><div class="wbs-auto-tools-panel"><div class="wbs-auto-normal-actions" id="wbs-auto-normal-actions"><button class="wbs-sess-bbtn wbs-auto-pick-btn is-loading" type="button" id="wbs-auto-discover" disabled>' + AUTO_DISCOVER_SVG + '<span>正在发现…</span></button><button class="wbs-sess-bbtn wbs-auto-pick-btn" type="button" id="wbs-auto-pick">' + AUTO_PICK_SVG + '<span>拾取元素</span></button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-create">让 WorkBuddy 帮我创建</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-sched">定时发送</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-import" title="选择 JSON 或 ZIP 任务文件">' + IMPORT_ICON + '<span>导入</span></button><input type="file" id="wbs-auto-import-file" accept=".json,.zip,application/json,application/zip" hidden><button class="wbs-sess-bbtn" type="button" id="wbs-auto-batch">批量操作</button><button type="button" class="wbs-auto-textbtn" id="wbs-auto-cap">查看接口说明</button></div><div class="wbs-auto-batch-actions" id="wbs-auto-batch-actions" style="display:none"><span class="wbs-auto-batch-count" id="wbs-auto-batch-count">已选 0</span><button class="wbs-sess-bbtn" type="button" id="wbs-auto-select-all">全选</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-export" disabled>' + EXPORT_ICON + '<span>导出</span></button><button class="wbs-sess-bbtn wbs-sess-delbtn" type="button" id="wbs-auto-batch-apply">' + TRASH_SVG + '<span>删除选中</span></button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-batch-cancel">取消</button></div></div></details></div><div class="wbs-auto-list" id="wbs-auto-list"></div></div>';
+      automationPane.innerHTML = '<div class="wbs-pcard wbs-auto-card"><div class="wbs-auto-toolbar"><div class="wbs-pcard-title">任务列表<span class="wbs-pcard-sub" id="wbs-auto-count"></span></div><button class="wbs-sess-bbtn wbs-auto-new-btn" type="button" id="wbs-auto-new">新建任务</button><details class="wbs-auto-tools"><summary>自动化工具</summary><div class="wbs-auto-tools-panel"><div class="wbs-auto-normal-actions" id="wbs-auto-normal-actions"><button class="wbs-sess-bbtn wbs-auto-pick-btn is-loading" type="button" id="wbs-auto-discover" disabled>' + AUTO_DISCOVER_SVG + '<span>正在发现…</span></button><button class="wbs-sess-bbtn wbs-auto-pick-btn" type="button" id="wbs-auto-pick">' + AUTO_PICK_SVG + '<span>拾取元素</span></button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-create">让 WorkBuddy 帮我创建</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-self-repair">插件自查修复</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-sched">定时发送</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-import" title="选择 JSON 或 ZIP 任务文件">' + IMPORT_ICON + '<span>导入</span></button><input type="file" id="wbs-auto-import-file" accept=".json,.zip,application/json,application/zip" hidden><button class="wbs-sess-bbtn" type="button" id="wbs-auto-batch">批量操作</button><button type="button" class="wbs-auto-textbtn" id="wbs-auto-cap">查看接口说明</button></div><div class="wbs-auto-batch-actions" id="wbs-auto-batch-actions" style="display:none"><span class="wbs-auto-batch-count" id="wbs-auto-batch-count">已选 0</span><button class="wbs-sess-bbtn" type="button" id="wbs-auto-select-all">全选</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-export" disabled>' + EXPORT_ICON + '<span>导出</span></button><button class="wbs-sess-bbtn wbs-sess-delbtn" type="button" id="wbs-auto-batch-apply">' + TRASH_SVG + '<span>删除选中</span></button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-batch-cancel">取消</button></div></div></details></div><div class="wbs-auto-list" id="wbs-auto-list"></div></div>';
       var taskCard = automationPane.querySelector('.wbs-auto-card');
       var taskToolbar = taskCard.querySelector('.wbs-auto-toolbar');
       var taskList = taskCard.querySelector('#wbs-auto-list');
@@ -11615,6 +11786,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       automationPane.querySelector('#wbs-auto-pick').addEventListener('click', startPicker);
       automationPane.querySelector('#wbs-auto-cap').addEventListener('click', showCapabilities);
       automationPane.querySelector('#wbs-auto-create').addEventListener('click', showExamples);
+      automationPane.querySelector('#wbs-auto-self-repair').addEventListener('click', function () { showSelfRepairDialog(); });
       automationPane.querySelector('#wbs-auto-discover').addEventListener('click', showAutomationDiscovery);
       automationPane.querySelector('#wbs-auto-batch').addEventListener('click', function () { automationState.batchMode = true; automationPane.querySelector('#wbs-auto-normal-actions').style.display = 'none'; automationPane.querySelector('#wbs-auto-batch-actions').style.display = 'flex'; syncBatchControls(); render(); });
       automationPane.querySelector('#wbs-auto-select-all').addEventListener('click', function () { var shouldSelect = !allSelected(); selectableTasks().forEach(function (task) { automationState.selected[task.id] = shouldSelect; }); render(); syncBatchControls(); });
@@ -11638,10 +11810,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           .finally(function () { e.target.disabled = false; });
       });
       automationPane.querySelector('#wbs-auto-list').addEventListener('click', function (e) {
-        var button = e.target.closest && e.target.closest('button[data-auto-run],button[data-auto-stop],button[data-auto-logs],button[data-auto-edit],button[data-auto-copy],button[data-auto-delete],button[data-auto-review]');
+        var button = e.target.closest && e.target.closest('button[data-auto-run],button[data-auto-stop],button[data-auto-logs],button[data-auto-edit],button[data-auto-copy],button[data-auto-delete],button[data-auto-review],button[data-auto-self-repair]');
         if (!button || !automationPane.querySelector('#wbs-auto-list').contains(button)) return;
         e.preventDefault();
         e.stopPropagation();
+        if (button.getAttribute('data-auto-self-repair')) { showSelfRepairDialog(); return; }
         var id = button.getAttribute('data-auto-run') || button.getAttribute('data-auto-stop') || button.getAttribute('data-auto-logs') || button.getAttribute('data-auto-edit') || button.getAttribute('data-auto-copy') || button.getAttribute('data-auto-delete') || button.getAttribute('data-auto-review');
         if (!id) return;
         var task = automationState.tasks.filter(function (item) { return item.id === id; })[0];
@@ -11692,13 +11865,33 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       // （强制布局）。2026-09-23 实测：面板全程关闭时它仍以 ~0.7Hz 重绘，独占主线程 42%。
       // 改为「可见才轮询」；切到本页时由 switchTab 主动补一次 load。
       automationPane.__wbsReload = load;
+      automationPane.__wbsShowSelfRepairIntro = showSelfRepairIntroBanner;
+      function showSelfRepairIntroBanner() {
+        if (!automationPane) return;
+        var old = automationPane.querySelector('#wbs-self-repair-intro');
+        if (old) return;
+        var banner = document.createElement('div');
+        banner.id = 'wbs-self-repair-intro';
+        banner.className = 'wbs-self-repair-intro';
+        banner.setAttribute('role', 'region');
+        banner.setAttribute('aria-label', '新功能提示');
+        banner.innerHTML = '<div class="wbs-self-repair-intro-head"><span class="wbs-self-repair-new-badge" data-wbs-i18n-skip="1">NEW</span><b>新功能：Agent 插件自动修复</b><button type="button" class="wbs-self-repair-intro-x" data-sr-intro-close aria-label="关闭提示">×</button></div>' +
+          '<p class="wbs-self-repair-intro-body">插件异常（如面板丢失、后台卡死、功能无响应）时，现在可一键交给 Agent 自动排查并做无损修复。后台也已新增自动巡检与恢复引导，任务默认排在第一位。</p>' +
+          '<div class="wbs-self-repair-intro-actions"><button type="button" class="wbs-modal-btn" data-sr-intro-close>知道了</button><button type="button" class="wbs-modal-btn wbs-modal-ok" data-sr-intro-run>立即体验 Agent 自查修复</button></div>';
+        function closeBanner() { if (banner.parentNode) banner.parentNode.removeChild(banner); }
+        banner.querySelectorAll('[data-sr-intro-close]').forEach(function (btn) { btn.addEventListener('click', closeBanner); });
+        banner.querySelector('[data-sr-intro-run]').addEventListener('click', function () { closeBanner(); showSelfRepairDialog(); });
+        var listEl = automationPane.querySelector('#wbs-auto-list');
+        if (listEl && listEl.parentNode) listEl.parentNode.insertBefore(banner, listEl); else automationPane.appendChild(banner);
+        applyI18n(banner);
+      }
       automationState.pollTimer = setInterval(function () {
         if (!wbsPanelShown() || !wbsTabActive("automations")) return;
         load();
       }, 2500);
     }
     // ===== 会话 pane（构建：账号/时间筛选 + 按空间分组[默认2条/展开10条] + 刷新 + 批量操作[迁移/删除]）=====
-    var sessionsState = { uid: undefined, currentUid: '', range: 'all', minBytes: 0, all: [], totalBytes: null, list: [], selected: {}, wsExpanded: {}, accounts: [], batchMode: false, autoCopy: null, autoCopyAll: false, autoCopyJob: null, autoCopyPollTimer: null };
+    var sessionsState = { uid: undefined, currentUid: '', range: 'all', minBytes: 0, all: [], totalBytes: null, list: [], syncOnly: false, selected: {}, wsExpanded: {}, accounts: [], batchMode: false, autoCopy: null, autoCopyAll: false, autoCopyJob: null, autoCopyPollTimer: null };
     function isTaskSessionRecordUI(s) {
       // 任务（未选择项目/一次性）会话：以官方 is_playground=1 为准。
       // 普通工作区也用 WorkBuddy\\YYYY-MM-DD-HH-MM-SS 命名，仅凭 cwd 无法区分。
@@ -11879,7 +12072,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         costCard.__wbsFoldBound = 1;
         setupFoldCard(costCard, function (collapsed) {
           if (!toggleBtn) return;
-          toggleBtn.textContent = collapsed ? '\u2304' : '\u2303';
+          toggleBtn.innerHTML = shellIcon(collapsed ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6', 16);
           // aria-label 必须跟折叠态相反：收起后读屏应提示「展开」，不能仍播报「折叠」。
           toggleBtn.setAttribute('aria-label', collapsed ? '展开成本详情' : '折叠成本详情');
           applyI18n(toggleBtn);
@@ -11928,32 +12121,61 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (!sessionsPane) return;
       sessionsPane.dataset.built = '1';
       sessionsPane.innerHTML =
-        '<div class="wbs-pcard" id="wbs-cost-card">' +
+        '<div class="wbs-pcard" id="wbs-sess-main-card">' +
+        '<div class="wbs-sess-toolbar">' +
+        '<div class="wd-transfer wbs-sess-toolbar-actions">' +
+        '<svg class="wd-transfer-art" viewBox="0 0 202 108" aria-hidden="true" focusable="false" fill="currentColor">' +
+        '<circle cx="154" cy="42" r="24" opacity=".1"/><path opacity=".08" d="M0 108Q44 95 71 71T116 61L143 70Q155 73 176 50T211 37V108Z"/>' +
+        '<path opacity=".12" d="M16 108Q56 93 89 76T147 72Q176 66 206 47V108Z"/><path opacity=".18" d="M60 108Q95 84 127 85T203 66V108Z"/>' +
+        '<path opacity=".28" d="M99 108Q138 96 162 95T207 83V108Z"/><path d="M9 85C15 51 84 70 84 42C84 23 54 38 71 46S108 45 131 30" stroke="currentColor" stroke-width="1.35" stroke-dasharray="3 4" fill="none" opacity=".6" stroke-linecap="round"/>' +
+        '<g stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="M126 22L172 9L153 45L143 30Z" fill="var(--wbx-surface)"/><path d="M143 30L172 9L136 27L137 38Z"/><path d="M137 38L143 30L146 35Z" opacity=".6"/></g></svg>' +
+        '<details class="wbs-sess-autocopy-guide" id="wbs-sess-autocopy-guide">' +
+        '<summary><span class="wbs-sess-guide-mode" id="wbs-sess-guide-mode">读取中…</span><span class="wbs-sess-guide-help">同步说明' + shellIcon('M6 9l6 6 6-6', 13) + '</span><span class="wbs-sess-guide-brief" id="wbs-sess-guide-brief"></span></summary>' +
+        '<div class="wbs-sess-guide-body" id="wbs-sess-guide-body"></div>' +
+        '</details>' +
+        '<div class="wd-transfer-controls">' +
+        // 立即同步：以当前账号为源，把已开启自动复制的会话同步到指定账号。不切号、不刷新页面。
+        '<button class="wbs-sess-bbtn" type="button" id="wbs-sess-sync-now" title="立即同步：不切换账号，把当前账号已开启自动复制的会话同步到指定账号"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg><span>立即同步</span></button>' +
+        '<button class="wbs-sess-auto-all" type="button" id="wbs-sess-auto-all" role="checkbox" aria-checked="false" aria-label="切号同步全部会话" title="总开关：开启后每次切号前会把当前账号所有会话同步到目标账号（含之后新增）再完成切号，会话多会较慢。开启时下方空间和单条开关由它统一接管">' +
+        '<span class="wbs-sess-auto-all-box" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="2"/><path class="wbs-sess-auto-all-check" d="m4.5 8 2.2 2.2L11.5 5.5"/></svg></span>' +
+        '<span class="wbs-sess-auto-all-label">切号同步全部会话</span>' +
+        '</button>' +
+        '</div></div>' +
+        '<div class="wd-sess-cost" id="wbs-cost-card">' +
         '<div class="wbs-cost-head">' +
         '<span class="wbs-cost-title">当前会话成本</span>' +
         '<span class="wbs-cost-badge" id="wbs-cost-badge">读取中…</span>' +
         '<div class="wbs-cost-head-actions">' +
-        '<button class="wbs-cost-toggle" type="button" id="wbs-cost-toggle" title="折叠/展开成本详情" aria-expanded="true" aria-label="折叠成本详情">\u2303</button>' +
-        '<button class="wbs-cost-copy" type="button" id="wbs-cost-copy" title="复制整个会话为 Markdown" aria-label="复制会话为 Markdown"><span aria-hidden="true">\u29c9</span></button>' +
-        '<button class="wbs-cost-refresh" type="button" id="wbs-cost-refresh" title="重新读取" aria-label="重新读取成本"><span aria-hidden="true">\u21bb</span></button>' +
+        '<button class="wbs-cost-toggle" type="button" id="wbs-cost-toggle" title="折叠/展开成本详情" aria-expanded="true" aria-label="折叠成本详情" aria-controls="wbs-cost-body">\u2303</button>' +
+        '<button class="wbs-cost-copy" type="button" id="wbs-cost-copy" title="复制整个会话为 Markdown" aria-label="复制会话为 Markdown">' + shellIcon('M9 9h11v12H9zM15 6V3H4v12h2', 16) + '</button>' +
+        '<button class="wbs-cost-refresh" type="button" id="wbs-cost-refresh" title="重新读取" aria-label="重新读取成本">' + shellIcon('M20 5v6h-6M20 11a8 8 0 1 0-2 7', 16) + '</button>' +
         '</div>' +
         '</div>' +
         '<div class="wbs-cost-body" id="wbs-cost-body"></div>' +
         '</div>' +
-        '<div class="wbs-pcard" id="wbs-sess-main-card">' +
-        '<div class="wbs-sess-toolbar">' +
+        '<div class="wd-sess-findbar">' +
         '<label class="wd-find wd-list-search">' + shellIcon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6') + '<input type="search" id="wd-session-query" placeholder="搜索会话或空间" aria-label="搜索会话或空间" autocomplete="off" spellcheck="false" aria-controls="wbs-sess-list"></label>' +
         '<div class="wbs-sess-filter-row wbs-sess-account-row"><select class="wbs-sess-select" id="wbs-sess-account-select" aria-label="选择要查看的账号" title="选择要查看的账号"><option value="">加载中…</option></select></div>' +
-        '<div class="wbs-sess-toolbar-actions">' +
-        // 立即同步：以当前账号为源，把已开启自动复制的会话同步到指定账号。不切号、不刷新页面。
-        '<button class="wbs-sess-bbtn" type="button" id="wbs-sess-sync-now" title="立即同步：不切换账号，把当前账号已开启自动复制的会话同步到指定账号"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg><span>立即同步</span></button>' +
-        '<button class="wbs-sess-auto-all" type="button" id="wbs-sess-auto-all" role="checkbox" aria-checked="false" aria-label="自动复制所有会话" title="切换账号时自动复制当前账号的所有会话，包括之后新增的会话">' +
-        '<span class="wbs-sess-auto-all-box" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="2"/><path class="wbs-sess-auto-all-check" d="m4.5 8 2.2 2.2L11.5 5.5"/></svg></span>' +
-        '<span class="wbs-sess-auto-all-label">自动同步所有会话</span>' +
-        '</button>' +
-        '<details class="wbs-sess-tools"><summary>会话工具</summary><div class="wbs-sess-tools-panel">' +
+        '<details class="wbs-sess-tools"><summary>' + shellIcon('M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4', 15) + '会话工具</summary><div class="wbs-sess-tools-panel">' +
         '<button class="wbs-sess-bbtn" type="button" id="wbs-sess-batch">批量操作</button>' +
         '<button class="wbs-sess-bbtn" type="button" id="wbs-sess-import" title="从加密文件导入会话">' + IMPORT_ICON + '<span>导入</span></button>' +
+        // 云端残留：桌面删除只删本机，手机端/其它电脑读的是云端那份（删除不会通知云端）。
+        // 这里做「检测 + 清理」；跨账号的残留必须切到那个账号才删得掉（云侧按当前登录账号鉴权）。
+        '<div class="wbs-cloud-card collapsed" id="wbs-cloud-card">' +
+        '<div class="wbs-cloud-head" id="wbs-cloud-head" role="button" tabindex="0" aria-expanded="false">' +
+        '<span class="wbs-cloud-caret" aria-hidden="true"></span>' +
+        '<span class="wbs-cloud-title">云端残留</span>' +
+        '<span class="wbs-cloud-summary" id="wbs-cloud-summary"></span>' +
+        '</div>' +
+        '<div class="wbs-cloud-body wbs-fold-body" id="wbs-cloud-body">' +
+        '<div class="wbs-cloud-note">删除会话只删本机；手机端、其它电脑看到的是云端那份，不会跟着消失。</div>' +
+        '<div class="wbs-cloud-bar">' +
+        '<button class="wbs-sess-bbtn" type="button" id="wbs-cloud-check">检测</button>' +
+        '<span class="wbs-cloud-status" id="wbs-cloud-status"></span>' +
+        '</div>' +
+        '<div class="wbs-cloud-result" id="wbs-cloud-result"></div>' +
+        '</div>' +
+        '</div>' +
         '</div></details>' +
         '</div>' +
         '<span class="wbs-sess-count" id="wbs-sess-count" role="status" aria-atomic="true"></span>' +
@@ -11966,9 +12188,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<button class="wbs-sess-bbtn wbs-sess-delbtn" type="button" id="wbs-sess-delete-all" style="display:none" title="强制跨账号级联：删除选中会话及所有账号里的同源副本（不区分主从）">' + TRASH_SVG + '<span>删除所有账号副本</span></button>' +
         '<button class="wbs-sess-bbtn wbs-sess-done" type="button" id="wbs-sess-done">取消</button>' +
         '</div>' +
-        '</div>' +
         '<details class="wbs-sess-filter-panel">' +
-        '<summary><span class="wbs-sess-filter-label">筛选</span><span class="wbs-sess-filter-summary" id="wbs-sess-filter-summary"></span></summary>' +
+        '<summary><span class="wbs-sess-filter-label">' + shellIcon('M3 5h18M6 12h12M10 19h4', 15) + '筛选</span><span class="wbs-sess-filter-summary" id="wbs-sess-filter-summary" data-wbs-i18n-skip></span></summary>' +
         '<div class="wbs-sess-filters">' +
         '<div class="wbs-sess-filter-row"><span class="wbs-sess-flabel">时间</span><div class="wbs-sess-seg" id="wbs-sess-range-seg">' +
         '<button class="wbs-sess-seg-btn" type="button" data-range="today">今天</button>' +
@@ -11984,6 +12205,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '</div></div>' +
         '</div>' +
         '</details>' +
+        '</div>' +
         // 自动复制进度条：常驻在筛选行之下；切号会整页 reload，状态由
         // /api/sessions/auto-copy/active 恢复（见 watchAutoCopyProgress）。
         '<div class="wbs-sess-progress" id="wbs-sess-progress" role="status" aria-live="polite">' +
@@ -12007,23 +12229,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<div class="wbs-sess-copy-detail"></div><div class="wbs-sess-copy-track" role="progressbar" aria-label="会话同步进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="wbs-sess-copy-fill"></span></div>' +
         '</div>' +
         '<input type="file" id="wbs-sess-import-file" accept=".wds,.json,application/json,application/octet-stream" style="display:none">' +
-        // 云端残留：桌面删除只删本机，手机端/其它电脑读的是云端那份（删除不会通知云端）。
-        // 这里做「检测 + 清理」；跨账号的残留必须切到那个账号才删得掉（云侧按当前登录账号鉴权）。
-        '<div class="wbs-cloud-card collapsed" id="wbs-cloud-card">' +
-        '<div class="wbs-cloud-head" id="wbs-cloud-head" role="button" tabindex="0" aria-expanded="false">' +
-        '<span class="wbs-cloud-caret" aria-hidden="true"></span>' +
-        '<span class="wbs-cloud-title">云端残留</span>' +
-        '<span class="wbs-cloud-summary" id="wbs-cloud-summary"></span>' +
-        '</div>' +
-        '<div class="wbs-cloud-body wbs-fold-body" id="wbs-cloud-body">' +
-        '<div class="wbs-cloud-note">删除会话只删本机；手机端、其它电脑看到的是云端那份，不会跟着消失。</div>' +
-        '<div class="wbs-cloud-bar">' +
-        '<button class="wbs-sess-bbtn" type="button" id="wbs-cloud-check">检测</button>' +
-        '<span class="wbs-cloud-status" id="wbs-cloud-status"></span>' +
-        '</div>' +
-        '<div class="wbs-cloud-result" id="wbs-cloud-result"></div>' +
-        '</div>' +
-        '</div>' +
         '<div class="wbs-sess-list" id="wbs-sess-list"></div>' +
         '</div>' +
         '<div class="wbs-modal-mask" id="wbs-sess-modal" style="display:none">' +
@@ -12264,10 +12469,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         sessionsState.currentUid = curUid;
         var curName = '当前账号';
         for (var i = 0; i < accts.length; i++) if (accts[i].uid === curUid) curName = accts[i].nickname || curName;
-        var html = '<option value="">' + esc(curName) + '</option>';
+        var html = '<option value="" data-wbs-i18n-skip>' + esc(curName) + '</option>';
         accts.forEach(function (a) {
           if (a.uid === curUid) return;
-          html += '<option value="' + escAttr(a.uid) + '">' + esc(a.nickname || '账号' + a.uid.slice(0, 4)) + '</option>';
+          html += '<option data-wbs-i18n-skip value="' + escAttr(a.uid) + '">' + esc(a.nickname || '账号' + a.uid.slice(0, 4)) + '</option>';
         });
         html += '<option value="*">全部账号</option>';
         sel.innerHTML = html;
@@ -12291,8 +12496,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var min = Number(sessionsState.minBytes) || 0;
       var all = sessionsState.all || [];
       var query = sessionsState.query || '';
-      if (!min && !query) return all.slice();
+      if (!min && !query && !sessionsState.syncOnly) return all.slice();
       return all.filter(function (s) {
+        if (sessionsState.syncOnly && !sessionsState.autoCopyAll && !s.autoCopySession && !s.autoCopyWorkspace) return false;
         if (min && !(typeof s.totalBytes === 'number' && s.totalBytes >= min)) return false;
         return !query || [s.custom_title || s.title || '', s.cwd || ''].some(function (text) {
           return String(text).toLowerCase().includes(query);
@@ -12354,7 +12560,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var serial = sessionsState.readSerial = (sessionsState.readSerial || 0) + 1;
       // 静默刷新前记快照：数据没变就跳过重渲染，避免面板无意义地闪一下。
       var snapshot = silent ? JSON.stringify([sessionsState.all, sessionsState.totalBytes, sessionsState.autoCopy, sessionsState.autoCopyAll]) : null;
-      var listScroll = silent ? listEl.scrollTop : 0;
+      var scroller = sessionsPane.querySelector('#wbs-sess-main-card') || listEl;
+      var listScroll = silent ? scroller.scrollTop : 0;
       api(url).then(function (d) {
         if (!alive || serial !== sessionsState.readSerial) return;
         if (silent && !canRefreshSessions()) return;
@@ -12369,9 +12576,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (silent && snapshot === JSON.stringify([nextAll, nextTotal, nextAutoCopy, nextAutoCopyAll])) return;
         sessionsState.all = nextAll;
         sessionsState.totalBytes = nextTotal;
-        sessionsState.list = sessSizeFiltered();
         sessionsState.autoCopy = nextAutoCopy;
         sessionsState.autoCopyAll = nextAutoCopyAll;
+        sessionsState.list = sessSizeFiltered();
         // 静默刷新保留勾选：自动收尾重载不该把用户选中的会话清掉。
         if (!silent) sessionsState.selected = {};
         // 【BUG5 修复】不再清空 wsExpanded。切号后台同步收尾时 watchAutoCopyProgress 会自动调
@@ -12384,7 +12591,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           setSessBatchBar(false);
         }
         renderSessions();
-        if (silent) listEl.scrollTop = listScroll;
+        if (silent) scroller.scrollTop = listScroll;
         updateSessCount();
       }).catch(function (e) {
         if (!silent && alive && serial === sessionsState.readSerial) {
@@ -12403,7 +12610,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (!listEl || sessionsState.loadedScope === null) return;
       updateAutoCopyAllButton();
       if (!sessionsState.list.length) {
-        if (sessionsState.query) {
+        if (sessionsState.syncOnly) {
+          listEl.innerHTML = '<div class="wbs-empty">没有符合条件的自动同步会话<button class="wbs-sess-bbtn primary wbs-empty-action" type="button" data-wd-show-unsynced>取消只看同步</button></div>';
+        } else if (sessionsState.query) {
           listEl.innerHTML = '<div class="wbs-empty">没有匹配的会话<button class="wbs-sess-bbtn primary wbs-empty-action" type="button" data-wd-clear-search>清空搜索</button></div>';
         } else if (sessionsState.uid !== undefined || sessionsState.range !== 'all' || sessionsState.minBytes > 0) {
           listEl.innerHTML = '<div class="wbs-empty">当前筛选下没有会话<button class="wbs-sess-bbtn primary wbs-empty-action" type="button" data-sess-reset-filters>清除筛选</button></div>';
@@ -12423,9 +12632,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       function autoCopyButton(kind, key, uid, enabled, inherited) {
         if (sessionsState.autoCopyAll || !canEditAutoCopy(uid)) return '';
-        var title = inherited ? '随空间自动同步' : (enabled ? '取消自动同步' : '切换账号时自动同步');
-        var disabled = inherited ? ' disabled' : '';
-        return '<button class="wbs-sess-auto' + (enabled ? ' active' : '') + (inherited ? ' inherited' : '') + '" type="button" data-auto-kind="' + kind + '" data-auto-key="' + escAttr(key) + '" data-auto-uid="' + escAttr(uid) + '" aria-label="' + escAttr(title) + '" title="' + escAttr(title) + '" aria-pressed="' + (enabled ? 'true' : 'false') + '"' + disabled + '><span class="wbs-sess-auto-label">自动同步</span><span class="wbs-sess-auto-switch' + (enabled ? ' on' : '') + '" aria-hidden="true"><span></span></span></button>';
+        var isWs = kind === 'workspace';
+        var label = isWs ? '整空间自动同步' : (inherited ? '随空间同步' : '本条自动同步');
+        var title;
+        if (isWs) title = enabled ? '已开启整空间自动同步：本空间所有会话（含以后新增）切号前都会同步。点击关闭空间规则（不影响单独勾选的会话）' : '整空间自动同步未开启：开启后本空间所有会话（含以后新增）切号时都同步；空间内会话多会明显拖慢切号';
+        else if (inherited) title = '此会话跟随所在空间的「整空间自动同步」，所以这里不能单独关闭。要按单条挑选：请先关闭空间标题右侧的「整空间自动同步」，再单独勾选需要的会话';
+        else title = enabled ? '已开启本条自动同步：切号前会把这条会话同步到目标账号。点击取消' : '本条自动同步未开启：开启后仅这条会话在切号前同步到目标账号（不影响同空间其他会话）';
+        return '<button class="wbs-sess-auto' + (enabled ? ' active' : '') + (inherited ? ' inherited' : '') + '" type="button" data-auto-kind="' + kind + '" data-auto-key="' + escAttr(key) + '" data-auto-uid="' + escAttr(uid) + '" aria-label="' + escAttr(title) + '" title="' + escAttr(title) + '" aria-pressed="' + (enabled ? 'true' : 'false') + '"><span class="wbs-sess-auto-label">' + label + '</span><svg class="wd-sess-link" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M10 14l4-4M7 11l-2 2a4.25 4.25 0 0 0 6 6l2-2M11 7l2-2a4.25 4.25 0 0 1 6 6l-2 2"/></svg><span class="wbs-sess-auto-switch' + (enabled ? ' on' : '') + '" aria-hidden="true"><span></span></span></button>';
       }
       var tasks = [];
       var groups = {};
@@ -12449,8 +12662,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var taskAllChecked = tasks.every(function (s) { return sessionsState.selected[s.id]; });
         html += '<div class="wbs-sess-group wbs-sess-tasks">' +
           '<div class="wbs-sess-group-head">' +
-          (batch ? '<input type="checkbox" class="wbs-ws-check" data-ws="__TASKS__"' + (taskAllChecked ? ' checked' : '') + '>' : '') +
-          '<span class="wbs-sess-group-name" title="未选择项目的一次性任务/临时会话"><span class="wbs-sess-group-type">任务</span></span>' +
+          (batch ? '<input type="checkbox" class="wbs-ws-check" aria-label="全选任务" data-ws="__TASKS__"' + (taskAllChecked ? ' checked' : '') + '>' : '') +
+          '<span class="wbs-sess-group-name" title="未选择项目的一次性任务/临时会话"><span class="wbs-sess-group-type"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 6-6"/></svg>任务</span></span>' +
           '<span class="wbs-sess-group-count">' + tasks.length + '</span>' +
           '</div>';
         taskVis.forEach(function (s) {
@@ -12459,7 +12672,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           var inherited = !!s.autoCopyWorkspace;
           var marked = !!s.autoCopySession || inherited;
           html += '<div class="wbs-sess-row">' +
-            (batch ? '<input type="checkbox" class="wbs-sess-check" data-id="' + escAttr(s.id) + '"' + sel + '>' : '') +
+            (batch ? '<input type="checkbox" class="wbs-sess-check" aria-label="' + escAttr(title) + '" data-id="' + escAttr(s.id) + '"' + sel + '>' : '') +
             '<span class="wbs-sess-main"><span class="wbs-sess-title" data-wbs-i18n-skip title="' + escAttr(title) + '">' + esc(title) + '</span>' +
             '<span class="wbs-sess-meta">' + esc(sessMetaText(s)) + '</span></span>' +
             (batch ? '' : sessSyncButton(s) + autoCopyButton('session', s.id, s.user_id, marked, inherited)) +
@@ -12479,10 +12692,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var autoWorkspace = group.cwd === '(未指定空间)' ? '' : autoCopyButton('workspace', group.cwd, group.uid, workspaceMarked, false);
         html += '<div class="wbs-sess-group">' +
           '<div class="wbs-sess-group-head">' +
-          (batch ? '<input type="checkbox" class="wbs-ws-check" data-ws="' + escAttr(groupKey) + '"' + (checkedAll ? ' checked' : '') + '>' : '') +
-          '<span class="wbs-sess-group-name" title="' + escAttr(group.cwd) + '"><span class="wbs-sess-group-type">空间</span><span data-wbs-i18n-skip>' + esc(shortWs(group.cwd)) + '</span></span>' +
-          (batch ? '' : autoWorkspace) +
+          (batch ? '<input type="checkbox" class="wbs-ws-check" aria-label="' + escAttr(group.cwd) + '" data-ws="' + escAttr(groupKey) + '"' + (checkedAll ? ' checked' : '') + '>' : '') +
+          '<span class="wbs-sess-group-name" title="工作目录（空间）：' + escAttr(group.cwd) + ' —— 会话记录保存在这个目录标识下"><span class="wbs-sess-group-type"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h6l2.5 3H20a2 2 0 0 1 2 2v1H2z" opacity=".55"/><path d="M2 11h20v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></svg>空间</span><span data-wbs-i18n-skip>' + esc(shortWs(group.cwd)) + '</span></span>' +
           '<span class="wbs-sess-group-count">' + arr.length + '</span>' +
+          (batch ? '' : autoWorkspace) +
           '</div>';
         vis.forEach(function (s) {
           var title = s.custom_title || s.title || '(无标题)';
@@ -12490,7 +12703,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           var inherited = !!s.autoCopyWorkspace;
           var marked = !!s.autoCopySession || inherited;
           html += '<div class="wbs-sess-row">' +
-            (batch ? '<input type="checkbox" class="wbs-sess-check" data-id="' + escAttr(s.id) + '"' + sel + '>' : '') +
+            (batch ? '<input type="checkbox" class="wbs-sess-check" aria-label="' + escAttr(title) + '" data-id="' + escAttr(s.id) + '"' + sel + '>' : '') +
             '<span class="wbs-sess-main"><span class="wbs-sess-title" data-wbs-i18n-skip title="' + escAttr(title) + '">' + esc(title) + '</span>' +
             '<span class="wbs-sess-meta">' + esc(sessMetaText(s)) + '</span></span>' +
             (batch ? '' : sessSyncButton(s) + autoCopyButton('session', s.id, s.user_id, marked, inherited)) +
@@ -12536,18 +12749,28 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var parts = [current, ranges[sessionsState.range || 'all'] || ranges.all];
       if (Number(sessionsState.minBytes) > 0) parts.push('≥ ' + fmtBytes(sessionsState.minBytes));
       el.textContent = parts.join(' · ');
+      el.parentNode.title = el.textContent;
+      el.parentNode.classList.toggle('is-filtered', sessionsState.range !== 'all' || sessionsState.minBytes > 0);
+      sessionsPane.querySelectorAll('.wbs-sess-seg-btn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.classList.contains('active'))); });
     }
     function updateSessionSummary(countEl) {
       updateSessFilterSummary();
       if (!countEl) return;
+      var transfer = sessionsPane.querySelector('.wd-transfer');
+      if (transfer) transfer.hidden = sessionsState.batchMode || sessionsState.loadedScope === null;
       if (sessionsState.loadedScope === null) { countEl.textContent = ''; return; }
       // A10：账号总量是**全量口径**（含被时间/体积筛选挡掉的会话）⇒ 单独一段并显式标注，
       // 免得用户在筛选视图里把它误读成「当前列表的体积」。读不出来就不显示（不拿 0 冒充）。
       var sessTotalBytes = sessionsState.totalBytes;
-      countEl.innerHTML = '<span class="wbs-sess-summary-tag">共 ' + sessionsState.list.length + ' 个会话</span>' +
+      var countMarkup = '<span class="wbs-sess-summary-tag">共 ' + sessionsState.list.length + ' 个会话</span>' +
         ((typeof sessTotalBytes === 'number' && isFinite(sessTotalBytes) && sessTotalBytes > 0)
           ? '<span class="wbs-sess-summary-tag" title="账号全部会话的总体积（不受筛选影响）">账号总量 ' + fmtBytes(sessTotalBytes) + '</span>' : '') +
-        '<span class="wbs-sess-summary-tag wbs-sess-summary-auto"><span>自动同步</span> ' + activeAutoCopyCount() + '</span>';
+        '<button type="button" class="wbs-sess-summary-tag wbs-sess-summary-auto" aria-pressed="' + !!sessionsState.syncOnly + '" title="只看当前列表中切号时自动同步的会话"><span>只看同步</span> ' + activeAutoCopyCount() + '</button>';
+      if (countEl.__markup !== countMarkup || !countEl.firstChild) {
+        countEl.__markup = countMarkup;
+        countEl.innerHTML = countMarkup;
+      }
+      updateSessionGuideBar();
     }
     function updateAutoCopyAllButton() {
       if (!sessionsPane) return;
@@ -12556,6 +12779,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var enabled = !!sessionsState.autoCopyAll;
       button.classList.toggle('active', enabled);
       button.setAttribute('aria-checked', enabled ? 'true' : 'false');
+      button.setAttribute('aria-label', enabled ? '切号同步全部会话已开启，点击关闭' : '切号同步全部会话已关闭，点击开启');
     }
     function toggleAutoCopyAll(enabled) {
       var button = sessionsPane && sessionsPane.querySelector('#wbs-sess-auto-all');
@@ -12563,6 +12787,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var previous = !!sessionsState.autoCopyAll;
       sessionsState.autoCopyAll = !!enabled;
       button.disabled = true;
+      if (sessionsState.syncOnly) sessionsState.list = sessSizeFiltered();
       renderSessions();
       api('/api/sessions/auto-copy-all', {
         method: 'POST',
@@ -12571,13 +12796,177 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }).then(function (response) {
         sessionsState.autoCopyAll = !!(response && response.autoCopyAll);
         button.disabled = false;
+        if (sessionsState.syncOnly) sessionsState.list = sessSizeFiltered();
         renderSessions();
-        toast(sessionsState.autoCopyAll ? '已开启自动同步所有会话' : '已关闭自动同步所有会话', false, root);
+        toast(sessionsState.autoCopyAll ? '已开启切号同步全部会话：每次切号前会先同步全部会话，会话多会较慢' : '已关闭全部同步：切号时按下方空间或单条开关执行', false, root);
       }).catch(function (e) {
         sessionsState.autoCopyAll = previous;
         button.disabled = false;
+        if (sessionsState.syncOnly) sessionsState.list = sessSizeFiltered();
         renderSessions();
-        toast('自动同步所有会话设置失败: ' + (e.message || e), true, root);
+        toast('切号同步全部会话设置失败: ' + (e.message || e), true, root);
+      });
+    }
+    function autoCopyRuleCounts() {
+      var ac = sessionsState.autoCopy || {};
+      return {
+        workspaces: Array.isArray(ac.workspaces) ? ac.workspaces.slice() : [],
+        sessionIds: Array.isArray(ac.sessionIds) ? ac.sessionIds.slice() : [],
+      };
+    }
+    function updateSessionGuideBar() {
+      if (!sessionsPane) return;
+      var box = sessionsPane.querySelector('#wbs-sess-autocopy-guide');
+      var modeEl = sessionsPane.querySelector('#wbs-sess-guide-mode');
+      var briefEl = sessionsPane.querySelector('#wbs-sess-guide-brief');
+      var bodyEl = sessionsPane.querySelector('#wbs-sess-guide-body');
+      if (!box || !modeEl || !briefEl || !bodyEl) return;
+      var counts = autoCopyRuleCounts();
+      var wsN = counts.workspaces.length, sN = counts.sessionIds.length;
+      var modeOut, briefOut, modeKey;
+      if (sessionsState.autoCopyAll) {
+        modeKey = 'all';
+        modeOut = panelText('切号时同步全部会话', 'Sync all on switch');
+        briefOut = panelText('总开关已接管空间和单条规则，新增会话也会复制。', 'Includes new sessions. Individual rules are paused.');
+      } else if (sessionsState.uid === '') {
+        modeKey = 'combined';
+        modeOut = panelText('查看全部账号', 'All accounts');
+        briefOut = panelText('选择一个账号，即可查看和调整它的同步规则。', 'Choose one account to review its sync rules.');
+      } else if (wsN) {
+        modeKey = 'workspace';
+        modeOut = panelText(sN ? '按空间和单条同步' : '按空间同步', sN ? 'Spaces & sessions' : 'Whole spaces');
+        briefOut = panelText(wsN + ' 个空间' + (sN ? ' · ' + sN + ' 条指定会话' : '') + '，空间内新会话也会同步。', wsN + (wsN === 1 ? ' space' : ' spaces') + (sN ? ' · ' + sN + (sN === 1 ? ' selected session' : ' selected sessions') : '') + '. Includes new sessions in these spaces.');
+      } else if (sN) {
+        modeKey = 'session';
+        modeOut = panelText('仅单条同步', 'Selected sessions only');
+        briefOut = panelText('切号时只复制 ' + sN + ' 条指定会话及其产物。', 'Copies ' + sN + (sN === 1 ? ' selected session and its files.' : ' selected sessions and their files.'));
+      } else {
+        modeKey = 'manual';
+        modeOut = panelText('未开启自动同步', 'Auto-sync off');
+        briefOut = panelText('切号时不复制文件，需要时可手动同步。', 'No files copied on switch. Sync manually when needed.');
+      }
+      sessionsPane.dataset.guideLang = WBS_LANGUAGE;
+      if (modeEl.textContent !== modeOut) modeEl.textContent = modeOut;
+      if (briefEl.textContent !== briefOut) briefEl.textContent = briefOut;
+      if (box.getAttribute('data-mode') !== modeKey) box.setAttribute('data-mode', modeKey);
+      var canDropWs = sessionsState.uid !== '' && wsN > 0;
+      var canClearAll = sessionsState.uid !== '' && (!!sessionsState.autoCopyAll || wsN > 0 || sN > 0);
+      var sig = [WBS_LANGUAGE, modeKey, wsN, sN, canDropWs, canClearAll, sessionsState.uid || ''].join('|');
+      if (bodyEl.getAttribute('data-sig') === sig) return;
+      var openTopics = Array.from(bodyEl.querySelectorAll('.wbs-sess-guide-sec'), function (topic) { return topic.open; });
+      bodyEl.setAttribute('data-sig', sig);
+      bodyEl.innerHTML = '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">1. 会复制哪些文件到目标账号</summary>' +
+        '<p>每条命中的会话会复制：聊天正文（projects/…/&lt;会话id&gt;.jsonl 及同名目录）、任务数据、文件历史、变更记录与产物索引，以及最占地方的「会话产物目录」（workspace/sessions/&lt;id&gt;/ 下的图片、附件、修改备份等，单会话可达数百 MB、数万文件）。</p>' +
+        '<p>副本以新会话 id 落到目标账号名下，并归在同一个空间（cwd 目录标签）下显示。不会把你的项目源码文件夹整个复制过去，但对话产生的改动文件和产物会复制；切号前只等这些会话的正文阶段复制完，产物目录在切号后继续后台搬运。</p></details>' +
+        '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">2. 多账号臃肿与磁盘占用（不只是变慢）</summary>' +
+        '<p>自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 10 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。</p>' +
+        '<p>但消息正文、任务/文件历史记录、刚写入未满 10 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。</p></details>' +
+        '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">3. 最容易踩的两个坑：分叉覆盖、删除范围</summary>' +
+        '<p>两边各自聊会分叉：切到 B 号把副本继续聊了，A 号原会话也在更新。冲突弹窗里若勾「以源账号为准强制覆盖」，会丢掉目标账号那一侧新聊的内容，不要随手勾。</p>' +
+        '<p>删除有主从之分：在主账号删会级联删除其它账号的同源副本；在非主账号删只删这一份，且会先登记「本地删除抑制」，自动同步不会再把它复制回来（手动重开该会话的单条规则会清除抑制）。</p></details>' +
+        '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">4. 按场景怎么选（直接建议）</summary>' +
+        '<p>临时去另一个号接着干手上的事（多数情况推荐）：只给正在推进的几条会话开「本条自动同步」（1–5 条最划算），或直接切号后用行内「同步」手动带这一条，别为了省事开整空间。</p>' +
+        '<p>固定双号长期共用一个干净项目：只有确实需要该项目下所有新旧会话都双号可见，才开「整空间自动同步」；旧会话多的空间改用单条勾选更可控。</p>' +
+        '<p>只想换号跑别的任务、不需要旧会话：全部关闭自动同步（不预复制、不产副本，切号最快）。已经觉得臃肿或正在分叉：先关冗余空间规则，去「空间」页看各账号真实占用、选定主副本保留；分叉冲突先备份再定方向，别强覆盖。</p></details>' +
+        '<p class="wbs-sess-guide-note">规则取并集：命中顶部总开关、空间规则或单条规则任一即同步；归档会话不参与。以上开关只控制切号时自动带哪些，本身不删源会话。</p>' +
+        '<div class="wbs-sess-guide-actions">' +
+          (canDropWs ? '<button type="button" class="wbs-sess-bbtn" data-guide-act="drop-workspaces">' + (WBS_LANGUAGE === 'en' ? 'Close ' + wsN + ' space rule(s) (keep selected)' : '关闭 ' + wsN + ' 个空间规则（保留单条勾选）') + '</button>' : '') +
+          (canClearAll ? '<button type="button" class="wbs-sess-bbtn" data-guide-act="clear-all">关闭全部自动同步（切号最快）</button>' : '') +
+          '<button type="button" class="wbs-sess-bbtn" data-guide-act="open-spaces">去「空间」页看各账号占用</button>' +
+        '</div>';
+      bodyEl.querySelectorAll('.wbs-sess-guide-sec').forEach(function (topic, i) { topic.open = !!openTopics[i]; });
+      applyI18n(bodyEl);
+    }
+    function runAutoCopySeq(list, worker) {
+      return list.reduce(function (p, item) { return p.then(function () { return worker(item); }); }, Promise.resolve());
+    }
+    function openAutoCopyGuideConfirm(title, bodyHtml, okText, onOk) {
+      var titleEl = sessionsPane.querySelector('#wbs-sess-modal-title');
+      var body = sessionsPane.querySelector('#wbs-sess-modal-body');
+      var okBtn = sessionsPane.querySelector('#wbs-sess-modal-ok');
+      var cancelBtn = sessionsPane.querySelector('#wbs-sess-modal-cancel');
+      if (!titleEl || !body || !okBtn || !cancelBtn) return;
+      var current = showSessModal(true);
+      if (!current) return;
+      titleEl.textContent = title;
+      body.innerHTML = bodyHtml;
+      okBtn.textContent = okText;
+      okBtn.disabled = false;
+      cancelBtn.disabled = false;
+      setDecisionTone(body.closest('.wbs-modal-mask'), false);
+      applyI18n(body.parentElement);
+      var busy = false;
+      okBtn.onclick = function () {
+        if (busy || !current()) return;
+        busy = true;
+        okBtn.disabled = true;
+        cancelBtn.disabled = true;
+        Promise.resolve().then(onOk).then(function () {
+          if (current()) showSessModal(false);
+        }).catch(function (err) {
+          busy = false;
+          okBtn.disabled = false;
+          cancelBtn.disabled = false;
+          toast('操作未完成：' + ((err && err.message) || err), true, root);
+        });
+      };
+    }
+    function bindSessionAutoCopyGuide() {
+      var box = sessionsPane && sessionsPane.querySelector('#wbs-sess-autocopy-guide');
+      if (!box || box.__bound) return;
+      box.__bound = true;
+      box.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('button[data-guide-act]');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var act = btn.getAttribute('data-guide-act');
+        if (act === 'open-spaces') { if (typeof switchTab === 'function') switchTab('spaces'); return; }
+        var counts = autoCopyRuleCounts();
+        if (act === 'drop-workspaces') {
+          if (!counts.workspaces.length) return;
+          openAutoCopyGuideConfirm(
+            '关闭全部空间级规则？',
+            '<p>将关闭当前的 <b>' + counts.workspaces.length + '</b> 个「整空间自动同步」规则，保留你单独勾选的单条会话规则。</p><p>这<strong>不会删除任何会话</strong>，也不会取消单独勾选的会话。关闭后，空间里没被单独勾选的会话切号时不再自动带过去，切号等待会明显缩短。</p>',
+            '关闭空间规则',
+            function () {
+              var lastRules = null;
+              return runAutoCopySeq(counts.workspaces, function (cwd) {
+                return api('/api/sessions/auto-copy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uid: sessionsState.uid, kind: 'workspace', key: cwd, enabled: false }) }).then(function (r) { if (r && r.rules) lastRules = r.rules; });
+              }).then(function () {
+                if (lastRules) sessionsState.autoCopy = lastRules;
+                loadSessions(true);
+                toast('已关闭全部空间规则，仅保留单独勾选的会话（切号更快）', false, root);
+              });
+            }
+          );
+          return;
+        }
+        if (act === 'clear-all') {
+          openAutoCopyGuideConfirm(
+            '关闭全部自动同步？',
+            '<p>将关闭顶部「切号同步全部会话」以及所有空间和单条自动同步规则，切换账号变为<strong>直接切换、不预先复制会话</strong>（最快）。</p><p><strong>不会删除任何已有会话</strong>。切到目标账号后如需要某条旧会话，可点会话行右侧的「同步」按钮手动复制过去。</p>',
+            '关闭全部自动同步',
+            function () {
+              var seqP = sessionsState.autoCopyAll
+                ? api('/api/sessions/auto-copy-all', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: false }) }).then(function (r) { sessionsState.autoCopyAll = !!(r && r.autoCopyAll); updateAutoCopyAllButton(); })
+                : Promise.resolve();
+              return seqP.then(function () {
+                return runAutoCopySeq(counts.workspaces, function (cwd) {
+                  return api('/api/sessions/auto-copy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uid: sessionsState.uid, kind: 'workspace', key: cwd, enabled: false }) });
+                });
+              }).then(function () {
+                return runAutoCopySeq(counts.sessionIds, function (sid) {
+                  return api('/api/sessions/auto-copy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uid: sessionsState.uid, kind: 'session', key: sid, enabled: false }) });
+                });
+              }).then(function () {
+                sessionsState.autoCopy = { sessionIds: [], workspaces: [] };
+                loadSessions(true);
+                toast('已关闭全部自动同步：切号将直接进行，需要旧会话可手动同步', false, root);
+              });
+            }
+          );
+        }
       });
     }
     function shortWs(w) {
@@ -12601,6 +12990,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (autoBtn) {
           e.preventDefault();
           e.stopPropagation();
+          if (autoBtn.classList.contains('inherited')) {
+            toast('这条会话随所在空间整批同步，需先关闭空间标题右侧的「整空间自动同步」才能单独挑选', false, root, 'info');
+            return;
+          }
           if (autoBtn.disabled) return;
           toggleAutoCopyRule(autoBtn.getAttribute('data-auto-kind'), autoBtn.getAttribute('data-auto-key'), autoBtn.getAttribute('data-auto-uid'), autoBtn.getAttribute('aria-pressed') !== 'true');
           return;
@@ -12644,14 +13037,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function toggleAutoCopyRule(kind, key, uid, enabled) {
       if (!kind || !key || !uid) return;
       var listEl = sessionsPane.querySelector('#wbs-sess-list');
-      var snapshot = sessionsState.list.map(function (s) {
-        return { id: s.id, autoCopySession: !!s.autoCopySession, autoCopyWorkspace: !!s.autoCopyWorkspace };
-      });
-      var oldAutoCopy = sessionsState.autoCopy;
+      // 空间规则同时覆盖被关键词、体积或同步筛选暂时隐藏的行。只回滚本次修改的字段。
+      var scopeRows = sessionsState.all;
+      var changes = [];
+      var field = kind === 'workspace' ? 'autoCopyWorkspace' : 'autoCopySession';
       var changedKey = kind === 'workspace' ? canonicalWorkspaceUI(key) : String(key);
-      sessionsState.list.forEach(function (s) {
-        if (kind === 'session' && String(s.id) === changedKey && String(s.user_id || '') === String(uid)) s.autoCopySession = enabled;
-        if (kind === 'workspace' && canonicalWorkspaceUI(s.cwd) === changedKey) s.autoCopyWorkspace = enabled;
+      sessionsState.all.forEach(function (s) {
+        if (kind === 'session' ? String(s.id) !== changedKey || String(s.user_id || '') !== String(uid) : canonicalWorkspaceUI(s.cwd) !== changedKey) return;
+        changes.push({ row: s, before: s[field] });
+        s[field] = enabled;
       });
       updateAutoCopyButtons(listEl);
       api('/api/sessions/auto-copy', {
@@ -12659,17 +13053,25 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ uid: uid, kind: kind, key: key, enabled: enabled }),
       }).then(function (response) {
+        if (sessionsState.all !== scopeRows) return;
         if (response && response.rules) sessionsState.autoCopy = response.rules;
-        toast(enabled ? '已开启切换账号时自动同步' : '已关闭自动同步', false, root);
+        toast(kind === 'workspace'
+          ? (enabled ? '已开启整空间自动同步：切号前会同步该空间全部会话' : '已关闭该空间的整空间自动同步（单独勾选的会话不受影响）')
+          : (enabled ? '已开启本条自动同步：切号时带上这条会话' : '已关闭本条自动同步'), false, root);
+        if (sessionsState.syncOnly) {
+          sessionsState.list = sessSizeFiltered();
+          renderSessions();
+        }
         updateSessCount();
       }).catch(function (e) {
-        sessionsState.list.forEach(function (s) {
-          var previous = snapshot.find(function (x) { return x.id === s.id; });
-          if (previous) { s.autoCopySession = previous.autoCopySession; s.autoCopyWorkspace = previous.autoCopyWorkspace; }
-        });
-        sessionsState.autoCopy = oldAutoCopy;
-        updateAutoCopyButtons(listEl);
-        toast('自动同步设置失败: ' + (e.message || e), true, root);
+        if (sessionsState.all !== scopeRows) return;
+        changes.forEach(function (change) { change.row[field] = change.before; });
+        if (sessionsState.syncOnly) {
+          sessionsState.list = sessSizeFiltered();
+          renderSessions();
+        } else updateAutoCopyButtons(listEl);
+        updateSessCount();
+        toast('自动同步规则保存失败: ' + (e.message || e), true, root);
       });
     }
     function updateAutoCopyButtons(listEl) {
@@ -12689,13 +13091,21 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             state = !!session.autoCopySession || inherited;
           }
         }
-        var title = inherited ? '随空间自动同步' : (state ? '取消自动同步' : '切换账号时自动同步');
+        var isWs = kind === 'workspace';
+        var label = isWs ? '整空间自动同步' : (inherited ? '随空间同步' : '本条自动同步');
+        var title;
+        if (isWs) title = state ? '已开启整空间自动同步：本空间所有会话（含以后新增）切号前都会同步。点击关闭空间规则（不影响单独勾选的会话）' : '整空间自动同步未开启：开启后本空间所有会话（含以后新增）切号时都同步；空间内会话多会明显拖慢切号';
+        else if (inherited) title = '此会话跟随所在空间的「整空间自动同步」，所以这里不能单独关闭。要按单条挑选：请先关闭空间标题右侧的「整空间自动同步」，再单独勾选需要的会话';
+        else title = state ? '已开启本条自动同步：切号前会把这条会话同步到目标账号。点击取消' : '本条自动同步未开启：开启后仅这条会话在切号前同步到目标账号（不影响同空间其他会话）';
         button.classList.toggle('active', state);
         button.classList.toggle('inherited', inherited);
-        button.disabled = inherited;
+        button.disabled = false;
         button.setAttribute('aria-pressed', state ? 'true' : 'false');
         button.setAttribute('aria-label', title);
+        button.setAttribute('aria-nkega', title);
         button.setAttribute('title', title);
+        var labelEl = button.querySelector('.wbs-sess-auto-label');
+        if (labelEl && labelEl.textContent !== label) labelEl.textContent = label;
         var knob = button.querySelector('.wbs-sess-auto-switch');
         if (knob) knob.classList.toggle('on', state);
       });
@@ -12769,6 +13179,18 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     function wireSessionsPane() {
       var query = sessionsPane.querySelector('#wd-session-query');
+      var count = sessionsPane.querySelector('#wbs-sess-count');
+      function setSyncFilter(on) {
+        sessionsState.syncOnly = on;
+        sessionsState.selected = {};
+        sessionsState.list = sessSizeFiltered();
+        renderSessions();
+        var button = count.querySelector('.wbs-sess-summary-auto');
+        if (button) button.focus({ preventScroll: true });
+      }
+      count.addEventListener('click', function (e) {
+        if (e.target.closest('.wbs-sess-summary-auto')) setSyncFilter(!sessionsState.syncOnly);
+      });
       function filterSessions() {
         var value = query.value.trim().toLowerCase();
         if (value === (sessionsState.query || '')) return;
@@ -12826,6 +13248,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (syncNowBtn) {
         syncNowBtn.addEventListener('click', function () { openSyncNowModal(); });
       }
+      bindSessionAutoCopyGuide();
+      updateSessionGuideBar();
       // 暂停 / 继续同步：按钮在进度条内。动作由 renderAutoCopyProgress 写进 data-ac-action，
       // 跑动中=暂停、已暂停=继续。stopPropagation 防止冒泡到面板其它点击处理。
       var acProgBtn = sessionsPane.querySelector('#wbs-sess-progress-btn');
@@ -12875,6 +13299,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (e.target.closest && e.target.closest('[data-wd-retry-sessions]')) {
             query.focus(); loadSessions(); return;
           }
+          if (e.target.closest && e.target.closest('[data-wd-show-unsynced]')) { setSyncFilter(false); return; }
           if (e.target.closest && e.target.closest('[data-wd-clear-search]')) {
             query.value = ''; filterSessions(); query.focus(); return;
           }
@@ -12883,6 +13308,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           sessionsState.uid = undefined;
           sessionsState.range = 'all';
           sessionsState.minBytes = 0;
+          sessionsState.syncOnly = false;
           sessionsState.selected = {};
           sessionsState.wsExpanded = {};
           var accountSel = sessionsPane.querySelector('#wbs-sess-account-select');
@@ -15089,6 +15515,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         // 恢复上次停的那一页。放在 preload 之后：恢复会触发目标页的懒构建，
         // 排在后面可避免首帧闪一下「账号」再跳走。
         if (newlyOpened) { try { restorePanelTab(0); } catch (_) {} }
+        if (typeof checkSelfRepairTipInit === 'function') { try { checkSelfRepairTipInit(); checkSelfRepairTabVisit(); } catch (_) {} }
         // ⚠️ 只有「用户亲手打开」才上报：automation（daemon 程序化开合）与 restore（重注入还原）都不算。
         if (newlyOpened && !(options && (options.automation || options.restore))) {
           // 熔断：任何未知链路导致的开合自激都在这里止血（10 秒内超过 4 次就不再上报）。
@@ -15436,8 +15863,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<label class="wbs-switch"><input type="checkbox" id="wbs-sess-fork" aria-label="分支到新会话"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '<div class="wbs-nd-row">' +
-        '<span class="wbs-nd-title">输入区状态条</span>' +
-        '<span class="wbs-nd-hint">在输入框下方右侧显示实时速度与调用统计（默认开启）</span>' +
+        '<span class="wbs-nd-title">对话实时速率</span>' +
+        '<span class="wbs-nd-hint">实时显示对话生成速度与缓存命中率</span>' +
         '<label class="wbs-switch"><input type="checkbox" id="wbs-sess-composer-stats"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '<div class="wbs-nd-row">' +
@@ -15466,6 +15893,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<span class="wbs-nd-title">中文思考</span>' +
         '<span class="wbs-nd-hint">写入全局自定义指令，影响所有会话。代码和路径保留原文。</span>' +
         '<label class="wbs-switch" title="开启后模型用简体中文思考（写入全局自定义指令）"><input type="checkbox" id="wbs-sess-zh-reasoning"><span class="wbs-switch-slider"></span></label>' +
+        '</div>' +
+        '<div class="wbs-nd-row" id="wbs-account-pref-row">' +
+        '<span class="wbs-nd-title">切号同步模型与思考强度</span>' +
+        '<span class="wbs-nd-hint">把刚使用账号的默认模型与思考强度带到目标账号（不含权限设置）</span>' +
+        '<label class="wbs-switch" title="跟随源账号同步默认模型与思考强度，默认关闭"><input type="checkbox" id="wbs-account-pref-switch"><span class="wbs-switch-slider"></span></label>' +
+        '</div>' +
+        '<div class="wbs-nd-row" id="wbs-fast-switch-row">' +
+        '<span class="wbs-nd-title">切号免重启刷新（实验）</span>' +
+        '<span class="wbs-nd-hint">切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认关闭）</span>' +
+        '<label class="wbs-switch" title="实验性免重启切号，失败自动回退重启，默认关闭"><input type="checkbox" id="wbs-fast-switch"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '</div>' +
         '<div class="wbs-pcard" id="wbs-ask-card" style="display:none">' +
@@ -15844,7 +16281,59 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
       sync();
     }
+    function wireAccountPrefSync() {
+      if (!enhancePane) return;
+      var sw = enhancePane.querySelector('#wbs-account-pref-switch');
+      if (!sw) return;
+      function paint(d) { sw.checked = !!(d && d.enabled); }
+      function sync() {
+        enhanceRead(sw, function () { return api('/api/account-pref-sync'); }, function (d) {
+          if (!d || typeof d.enabled !== 'boolean') throw new Error('读取失败');
+          paint(d);
+        });
+      }
+      sw.addEventListener('change', function () {
+        var next = sw.checked;
+        sw.disabled = true;
+        api('/api/account-pref-sync-set', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ enabled: next }),
+        }).then(function (d) {
+          if (!d || !d.ok || d.enabled !== next) throw new Error('保存失败');
+          paint(d);
+          toast(next ? '已开启切号同步默认模型与思考强度' : '已关闭切号同步模型与思考强度', false, root);
+        }).catch(function (e) {
+          sw.checked = !next;
+          toast('设置失败: ' + (e.message || e), true, root);
+        }).then(function () { sw.disabled = false; });
+      });
+      sync();
+    }
     function wireEnhancePane() {
+      try { wireAccountPrefSync(); } catch (e) { /* 开关失败不影响增强页 */ }
+      try {
+        var fastSw = enhancePane.querySelector('#wbs-fast-switch');
+        if (fastSw) {
+          enhanceRead(fastSw, function () { return api('/api/fast-switch'); }, function (d) { fastSw.checked = !!(d && d.enabled); });
+          fastSw.addEventListener('change', function () {
+            var next = fastSw.checked;
+            fastSw.disabled = true;
+            api('/api/fast-switch-set', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ enabled: next }),
+            }).then(function (d) {
+              if (!d || !d.ok || d.enabled !== next) throw new Error('保存失败');
+              fastSw.checked = !!(d && d.enabled);
+              toast(next ? '已开启实验性免重启切号（失败将自动回退重启）' : '已关闭实验性免重启切号', false, root);
+            }).catch(function (e) {
+              fastSw.checked = !next;
+              toast('设置失败: ' + (e.message || e), true, root);
+            }).then(function () { fastSw.disabled = false; });
+          });
+        }
+      } catch (e) { /* 实验开关失败不影响增强页 */ }
       try { buildGatewayCard(); } catch (e) { /* 卡片失败不影响既有面板 */ }
       try { wireUpdatePolicy(); } catch (e) { /* 卡片失败不影响既有面板 */ }
       try { wireModelSwitchGuard(); } catch (e) { /* 卡片失败不影响既有面板 */ }
@@ -21408,7 +21897,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var weight = Math.max(0.008, amount / total);
         var tip = creditTip(segment);
         var attrTip = esc(tip).replace(/"/g, '&quot;');
-        return '<span class="wbs-credit-segment" style="--wbs-credit-alpha:' + creditOpacity(segment.expiresAt ? (Number(segment.expiresAt) - Date.now()) / 86400000 : null).toFixed(5) + ';flex:' + weight.toFixed(4) + ' 1 0" data-tip="' + attrTip + '" aria-label="' + attrTip + '"></span>';
+        return '<span class="wbs-credit-segment" style="--wbs-credit-alpha:' + creditOpacity(segment.expiresAt ? (Number(segment.expiresAt) - Date.now()) / 86400000 : null).toFixed(5) + ';flex:' + weight.toFixed(4) + ' 1 0" title="' + attrTip + '" data-tip="' + attrTip + '" aria-label="' + attrTip + '"></span>';
       }).join('');
       return '<div class="wbs-credit-bar" role="img" aria-label="积分到期分布">' + cells + '</div>';
     }
@@ -23648,7 +24137,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
    *   ③ **冷却期豁免** —— 用户点过「用官方查看器打开」后 10 s 内出现的 tab 一律豁免（见逃生口）。
    *  成本：一次 querySelector 实测 0.02 ms 级，600 ms 一次 ⇒ 可忽略。 */
   function mdqvAdoptTick() {
-    if (window.__wbsGeneration !== WBS_GENERATION) return;      // 旧副本停摆
+    if (window.__wbsGeneration !== WBS_GENERATION) {             // 旧副本自毁定时器，不再永久空转
+      if (mdqvAdoptTimer) { try { clearInterval(mdqvAdoptTimer); } catch (_) {} mdqvAdoptTimer = null; }
+      return;
+    }
     if (!mdqvReadEnabled() || !mdqvReadAdopt()) return;
     var tab = null;
     try {
@@ -23675,7 +24167,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       var cur = document.querySelector('.artifact-tab--active[title$=".md"], .artifact-tab--active[title$=".markdown"]');
       if (cur) cur.__wbsAdoptSkip = 1;
     } catch (e) {}
-    mdqvAdoptTimer = setInterval(mdqvAdoptTick, 600);
+    mdqvAdoptTimer = setInterval(mdqvAdoptTick, 1000); // 1s 足够接管自动打开的 md，唤醒频率减半
     try { window.__wbsMdAdoptTimer = mdqvAdoptTimer; } catch (e) {}
   }
 
@@ -24729,135 +25221,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     return m;
   }
   // 样式：参考 WorkBuddy 个人中心菜单（@image#1）——纯白卡片、圆润、简洁分区、灰色副文案
-  // ===== 统一悬浮提示 =====
-  // 面板内大量控件用原生 title 作说明：深色主题下走浏览器系统色（白底黑字），
-  // 与面板设计不符，窄屏还会被视口裁掉。这里在悬停/聚焦时把 title 内容接到
-  // 一个面板内浮层上展示，离开后原样还原。
-  //
-  // 关键点：
-  //  1) 不改动 title 的"归属"——悬停时暂存文本并移除 title，离开时还原。
-  //     移除后 i18n observer 因元素已无 title 会自动跳过，不会重新加回；
-  //     还原时 i18n 依据缓存的 source 重新计算，结果不变。
-  //  2) 已有专属浮层的控件（data-tip 多行积分、role=tooltip 的图例、带
-  //     data-wbs-tip 的实体图、正在被弹出层覆盖的控件）跳过，避免双重提示。
-  //  3) 键盘聚焦保留原生 title（无障碍朗读不受影响）；Esc 关闭浮层；
-  //     滚动/切页/关面板立即收起。
-  function initTitleTips(root, registerDisposer, translate) {
-    if (!root || !root.addEventListener) return;
-    var held = new WeakMap();       // element -> 原始 title 文本
-    var activeEl = null;
-    var tip = document.createElement('div');
-    tip.className = 'wbs-title-tip';
-    tip.setAttribute('role', 'tooltip');
-    tip.setAttribute('aria-hidden', 'true');
-    tip.hidden = true;
-    // 主题令牌 --wbx-* 定义在 .wbs-panel 上，浮层必须挂在它内部才能跟随明暗；
-    // position:fixed 使其定位不受面板容器影响。找不到 panel 时退回 root。
-    var host = root.querySelector('.wbs-panel') || root;
-    host.appendChild(tip);
-
-    function label(text) {
-      return typeof translate === 'function' ? translate(text, WBS_LANGUAGE) : text;
-    }
-    function skip(el) {
-      if (!el || el === tip) return true;
-      if (el.hasAttribute('data-tip') || el.hasAttribute('data-wbs-tip')) return true;
-      if (el.getAttribute('role') === 'tooltip') return true;
-      if (el.closest && el.closest('[data-wbs-tip-skip]')) return true;
-      if (el.closest && el.closest('.wbs-modal-mask, .wbs-ops-popover, .wd-decision')) return true;
-      return false;
-    }
-    function textOf(el) {
-      var raw = typeof held.get(el) === 'string' ? held.get(el) : el.getAttribute('title');
-      return String(raw == null ? '' : raw).trim();
-    }
-    function place(el) {
-      var r = el.getBoundingClientRect();
-      var tr = tip.getBoundingClientRect();
-      var vw = window.innerWidth || document.documentElement.clientWidth;
-      var vh = window.innerHeight || document.documentElement.clientHeight;
-      var gap = 8;
-      var left = r.left + r.width / 2 - tr.width / 2;
-      var top = r.bottom + gap;
-      if (top + tr.height > vh - 6) top = r.top - tr.height - gap;
-      if (top < 6) top = Math.max(6, Math.min(vh - tr.height - 6, r.bottom + gap));
-      left = Math.max(6, Math.min(vw - tr.width - 6, left));
-      tip.style.left = Math.round(left) + 'px';
-      tip.style.top = Math.round(top) + 'px';
-    }
-    function show(el) {
-      if (activeEl === el && !tip.hidden) { place(el); return; }
-      hide();
-      if (!el || !el.isConnected) return;
-      var text = textOf(el);
-      if (!text) return;
-      if (!held.has(el)) {
-        held.set(el, el.getAttribute('title'));
-        el.setAttribute('data-wbs-tip-hold', '1');
-        el.removeAttribute('title');
-      }
-      tip.textContent = label(text);
-      tip.hidden = false;
-      tip.setAttribute('aria-hidden', 'false');
-      activeEl = el;
-      if (el.setAttribute) el.setAttribute('aria-describedby', 'wbs-title-tip');
-      tip.id = 'wbs-title-tip';
-      place(el);
-    }
-    function hide() {
-      if (activeEl && activeEl.isConnected) {
-        var original = held.get(activeEl);
-        if (typeof original === 'string') activeEl.setAttribute('title', original);
-        activeEl.removeAttribute('data-wbs-tip-hold');
-        activeEl.removeAttribute('aria-describedby');
-      }
-      held.delete(activeEl);
-      activeEl = null;
-      tip.hidden = true;
-      tip.setAttribute('aria-hidden', 'true');
-      tip.textContent = '';
-    }
-    function target(node) {
-      if (!node || node.nodeType !== 1 || !root.contains(node)) return null;
-      var el = node.closest ? node.closest('[title], [data-wbs-tip-hold]') : null;
-      if (!el || skip(el)) return null;
-      return el;
-    }
-    function onOver(e) {
-      // 只接管鼠标/笔悬停；键盘聚焦保留原生 title，避免干扰键盘操作与无障碍朗读。
-      if (e.pointerType === 'touch') return;
-      var el = target(e.target);
-      if (!el || el === activeEl) return;
-      show(el);
-    }
-    function onOut(e) {
-      if (!activeEl) return;
-      var to = e.relatedTarget;
-      if (to && activeEl.contains && activeEl.contains(to)) return;
-      if (to && to.closest && to.closest('.wbs-title-tip')) return;
-      hide();
-    }
-    function onKey(e) { if (e.key === 'Escape' && activeEl) hide(); }
-    function onScroll() { if (activeEl) hide(); }
-
-    root.addEventListener('pointerover', onOver);
-    root.addEventListener('pointerout', onOut);
-    root.addEventListener('keydown', onKey);
-    root.addEventListener('scroll', onScroll, true);
-    registerDisposer(function () {
-      root.removeEventListener('pointerover', onOver);
-      root.removeEventListener('pointerout', onOut);
-      root.removeEventListener('keydown', onKey);
-      root.removeEventListener('scroll', onScroll, true);
-      hide();
-      if (tip.parentNode) tip.parentNode.removeChild(tip);
-    });
-    // 面板切换标签、打开关闭时统一收起，避免浮层停留在旧位置。
-    registerDisposer(function () {
-      document.removeEventListener('workdaddy:pane-change', onScroll);
-    });
-    document.addEventListener('workdaddy:pane-change', onScroll);
-  }
   // 样式：由 scripts/panel-src/ui/*.css 生成；不要直接改 scripts/inject.js。
   var css = document.createElement('style');
   css.id = 'wbs-style';
@@ -25115,7 +25478,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-ck.pending{color:var(--wb-icon-tertiary,#999)}',
     '.wbs-ck.fail{color:#f53f3f}',
     '.wbs-ops{display:flex;flex-direction:row;gap:6px;flex-shrink:0;margin-left:4px}',
-    '.wbs-icon-btn{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid transparent;padding:0;transition:all .15s;background:var(--wb-bg-hover,#f7f8fa);color:var(--wb-icon-secondary,#555)}',
+    '.wbs-icon-btn{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;border:1px solid transparent;padding:0;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;background:var(--wb-bg-hover,#f7f8fa);color:var(--wb-icon-secondary,#555)}',
     '.wbs-icon-btn svg{width:16px;height:16px;flex-shrink:0}',
     '.wbs-acc-switch:hover{background:var(--wb-bg-hover,#e8e9eb);color:var(--wb-color-text-primary,#1f1f1f)}',
     '.wbs-acc-switch.armed{background:var(--wb-button-primary-bg,#141416);color:var(--wb-button-primary-fg,#fff);border-color:var(--wb-button-primary-bg,#141416)}',
@@ -25136,7 +25499,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-health-cell{display:inline-flex;min-width:0;flex-shrink:1}',
     '.wbs-empty{text-align:center;color:var(--wb-icon-tertiary,#999);padding:28px 12px;font-size:13px;line-height:1.8}',
     '.wbs-foot{padding:12px 14px;border-top:1px solid var(--wb-border-subtle,#f0f0f0);display:flex;flex-direction:column;gap:9px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 30%,transparent)}',
-    '.wbs-logout-btn{width:100%;border:1px solid color-mix(in srgb,#f53f3f 35%,transparent);background:color-mix(in srgb,#f53f3f 8%,transparent);color:#f53f3f;border-radius:10px;padding:9px 10px;font-size:13px;cursor:pointer;transition:all .15s;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}',
+    '.wbs-logout-btn{width:100%;border:1px solid color-mix(in srgb,#f53f3f 35%,transparent);background:color-mix(in srgb,#f53f3f 8%,transparent);color:#f53f3f;border-radius:10px;padding:9px 10px;font-size:13px;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px}',
     '.wbs-logout-btn:hover{background:color-mix(in srgb,#f53f3f 14%,transparent)}',
     '.wbs-logout-btn.armed{background:#f53f3f;border-color:#f53f3f;color:#fff}',
     '.wbs-logout-btn:disabled{opacity:.5;cursor:not-allowed}',
@@ -25145,7 +25508,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-theme-label{font-size:12px;color:var(--wb-icon-tertiary,#888);flex-shrink:0;font-weight:500}',
     '.wbs-theme-select{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;outline:none;cursor:pointer;transition:border-color .15s}',
     '.wbs-theme-select:focus{border-color:var(--wb-border-strong,#bbb)}',
-    '.wbs-theme-upload{flex-shrink:0;padding:7px 12px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:all .15s}',
+    '.wbs-theme-upload{flex-shrink:0;padding:7px 12px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s}',
     '.wbs-theme-upload:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);border-color:var(--wb-border-strong,#bbb)}',
     '.wbs-ac-log-wrap{margin-top:8px;border:1px solid var(--wb-border-subtle,#f0f0f0);border-radius:9px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent);overflow:hidden}',
     '.wbs-ac-log-head{display:flex;align-items:center;justify-content:space-between;padding:5px 8px;font-size:11px;color:var(--wb-icon-secondary,#555);border-bottom:1px solid var(--wb-border-subtle,#f0f0f0)}',
@@ -25372,6 +25735,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-gw-models-hint b{color:var(--wb-color-text-secondary,#555);font-weight:600}',
     '.wbs-gw-models-diff.warn{color:#b45309;font-weight:600}',
     '.wbs-gw-pool-note{margin:2px 0 4px;font-size:11px;line-height:1.5;color:#b45309;font-weight:600;overflow-wrap:anywhere}',
+    '.wbs-self-repair-points{margin:0 0 4px;padding:10px 12px;border-radius:var(--wbx-r-control,8px);background:var(--wbx-surface-subtle,#f5f7f7);display:flex;flex-direction:column;gap:6px;color:var(--wb-color-text-secondary,#555);font-size:12px;line-height:1.5}',
+    '.wbs-self-repair-points div::before{content:"✓";margin-right:6px;color:var(--wbx-accent-strong,#166534);font-weight:700}',
+    '.wbs-self-repair-intro{flex:none;margin:0 0 8px;padding:10px 12px;border-radius:10px;border:1px solid color-mix(in srgb,var(--wbx-accent-strong,#166534) 38%,transparent);background:color-mix(in srgb,var(--wbx-accent-strong,#166534) 8%,var(--wbx-surface,#fff));box-shadow:0 4px 14px rgba(0,0,0,.06)}',
+    '.wbs-self-repair-intro-head{display:flex;align-items:center;gap:7px;margin-bottom:6px}',
+    '.wbs-self-repair-intro-head b{flex:1;min-width:0;font-size:13px;font-weight:650;color:var(--wbx-text,#1f2328)}',
+    '.wbs-self-repair-new-badge{padding:1px 6px;border-radius:5px;background:var(--wb-button-primary-bg,var(--wbx-accent-strong,#166534));color:var(--wb-button-primary-fg,#fff);font-size:10px;font-weight:700;line-height:1.4;letter-spacing:.4px}',
+    '.wbs-self-repair-intro-x{width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:16px;line-height:1;cursor:pointer;padding:0}',
+    '.wbs-self-repair-intro-x:hover{background:color-mix(in srgb,var(--wb-icon-secondary,#666) 12%,transparent)}',
+    '.wbs-self-repair-intro-body{margin:0 0 9px;font-size:12px;line-height:1.55;color:var(--wb-color-text-secondary,#555)}',
+    '.wbs-self-repair-intro-actions{display:flex;justify-content:flex-end;gap:8px}',
+    '.wbs-self-repair-intro-actions .wbs-modal-btn{padding:6px 12px}',
     'html.cb-dark .wbs-gw-pool-note,html[data-theme="dark"] .wbs-gw-pool-note{color:#f2c078}',
     'html.cb-dark .wbs-gw-models-diff.warn,html[data-theme="dark"] .wbs-gw-models-diff.warn{color:#f2c078}',
     '.wbs-gw-models-tools{margin-left:auto;display:inline-flex;gap:4px}',
@@ -25446,11 +25820,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-cost-toggle:hover{background:var(--wb-bg-hover,#f5f5f5)}',
     '#wbs-cost-card.collapsed .wbs-cost-body{display:none}',
     '#wbs-cost-card.collapsed .wbs-cost-head{margin-bottom:0}',
-    '.wbs-sess-select{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;cursor:pointer;transition:all .15s;font-family:inherit;line-height:1.2}',
+    '.wbs-sess-select{flex:1;min-width:0;padding:7px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit;line-height:1.2}',
     '.wbs-sess-select:hover{border-color:var(--wb-border-strong,#bbb)}',
     '.wbs-sess-select:focus{outline:none;border-color:var(--wbx-accent-strong)}',
     '.wbs-sess-seg{display:flex;flex:1;min-width:0;background:var(--wb-bg-tertiary,#f0f0f0);border-radius:10px;padding:3px;gap:3px}',
-    '.wbs-sess-seg-btn{flex:1;padding:6px 4px;border:none;border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap}',
+    '.wbs-sess-seg-btn{flex:1;padding:6px 4px;border:none;border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:12px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit;white-space:nowrap}',
     '.wbs-sess-seg-btn:hover{color:var(--wb-color-text-primary,#1f1f1f)}',
     '.wbs-sess-seg-btn.active{background:var(--wb-button-primary-bg,#1f1f1f);color:var(--wb-button-primary-fg,#fff);box-shadow:0 1px 4px rgba(0,0,0,.2)}',
     '.wbs-sess-progress{display:none;flex:0 0 auto;margin-bottom:8px;padding:8px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:10px;background:var(--wb-bg-tertiary,#f6f7f9)}',
@@ -25490,9 +25864,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-sess-copy-progress[hidden]{display:none!important}.wbs-sess-copy-head{display:flex;align-items:center;gap:6px;min-width:0}.wbs-sess-copy-icon{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;flex:0 0 20px;border-radius:6px;background:color-mix(in srgb,var(--wb-button-primary-bg,#1f1f1f) 9%,transparent);color:var(--wb-button-primary-bg,#1f1f1f)}.wbs-sess-copy-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;font-weight:650;color:var(--wb-color-text-primary,#1f1f1f)}.wbs-sess-copy-count{margin-left:auto;flex:0 0 auto;font-size:10.5px;font-variant-numeric:tabular-nums;color:var(--wb-icon-secondary,#667085)}',
     '.wbs-sess-copy-detail{margin:4px 0 6px 26px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10.5px;line-height:1.35;color:var(--wb-icon-tertiary,#8a8f98)}.wbs-sess-copy-track{height:4px;margin-left:26px;overflow:hidden;border-radius:999px;background:var(--wb-bg-tertiary,#e9eaed)}.wbs-sess-copy-fill{display:block;height:100%;width:0;border-radius:inherit;background:var(--wbs-primary,var(--wb-button-primary-bg,#1f1f1f));transition:width .2s ease}.wbs-sess-copy-progress.is-done .wbs-sess-copy-fill{background:#2f9e63}.wbs-sess-copy-progress.is-partial .wbs-sess-copy-fill{background:#d48a19}.wbs-sess-copy-progress.is-error .wbs-sess-copy-fill{background:#d84a4a}',
     'html.cb-dark .wbs-sess-copy-progress,html[data-theme="dark"] .wbs-sess-copy-progress,body[data-vscode-theme-name*="dark" i] .wbs-sess-copy-progress{border-color:var(--wb-border-default,rgba(255,255,255,.14));background:color-mix(in srgb,var(--wb-bg-secondary,#25262a) 88%,transparent);box-shadow:0 3px 12px rgba(0,0,0,.18)}',
-    '.wbs-sess-refresh{display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:7px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:all .15s}',
+    '.wbs-sess-refresh{display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:7px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s}',
     '.wbs-sess-refresh:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f)}',
-    '.wbs-sess-bbtn{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:7px 12px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:all .15s}',
+    '.wbs-sess-bbtn{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:7px 12px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s}',
     '.wbs-sess-bbtn:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f)}',
     '.wbs-sess-bbtn.active{background:var(--wb-button-primary-bg,#141416);color:var(--wb-button-primary-fg,#fff);border-color:var(--wb-button-primary-bg,#141416)}',
     '.wbs-sess-auto-all{display:inline-flex;align-items:center;justify-content:center;gap:5px;height:30px;flex:0 0 auto;padding:0 8px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--wb-icon-secondary,#555);font:inherit;font-size:11px;font-weight:600;line-height:1;cursor:pointer;transition:background .15s,color .15s,border-color .15s}',
@@ -25616,7 +25990,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-sess-group-name{font-size:12px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}',
     '.wbs-sess-group-type{flex-shrink:0;font-size:10px;font-weight:600;color:var(--wb-icon-secondary,#666);background:var(--wb-bg-tertiary,#f0f0f0);border-radius:5px;padding:2px 6px;margin-right:6px;letter-spacing:.5px}',
     '.wbs-sess-group-count{font-size:10px;color:var(--wb-icon-tertiary,#999);background:var(--wb-bg-tertiary,#f0f0f0);border-radius:9px;padding:1px 7px}',
-    '.wbs-sess-more{width:100%;padding:5px 8px;margin-top:4px;border:1px dashed var(--wb-border-default,#e5e5e5);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#555);font-size:11px;cursor:pointer;transition:all .15s;line-height:1}',
+    '.wbs-sess-more{width:100%;padding:5px 8px;margin-top:4px;border:1px dashed var(--wb-border-default,#e5e5e5);border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#555);font-size:11px;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;line-height:1}',
     '.wbs-sess-more:hover{border-color:var(--wb-border-strong,#bbb);color:var(--wb-color-text-primary,#1f1f1f)}',
     '.wbs-sess-row{display:flex;align-items:flex-start;gap:8px;padding:6px 8px;border:1px solid transparent;border-radius:8px;cursor:pointer;transition:background .15s}',
     '.wbs-sess-row:hover{background:var(--wb-bg-hover,#f5f5f5)}',
@@ -25640,7 +26014,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-sess-auto-switch.on{background:var(--wb-button-primary-bg,#1f1f1f)}',
     '.wbs-sess-auto-switch.on span{transform:translateX(10px);background:var(--wb-button-primary-fg,#fff)}',
     '.wbs-sess-actions{display:flex;gap:8px;justify-content:flex-end;padding-top:2px}',
-    '.wbs-sess-del{flex-shrink:0;padding:7px 12px;border:1px solid #ff6b6b;border-radius:9px;background:color-mix(in srgb,#ff6b6b 10%,transparent);color:#ff6b6b;font-size:12px;cursor:pointer;line-height:1;transition:all .15s}',
+    '.wbs-sess-del{flex-shrink:0;padding:7px 12px;border:1px solid #ff6b6b;border-radius:9px;background:color-mix(in srgb,#ff6b6b 10%,transparent);color:#ff6b6b;font-size:12px;cursor:pointer;line-height:1;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s}',
     '.wbs-sess-del:hover{background:#ff6b6b;color:#fff}',
     '.wbs-modal-mask{position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}',
     '.wbs-modal-mask.wbs-modal-mask-panel{position:absolute;inset:0;z-index:2147483645;border-radius:18px}',
@@ -25664,7 +26038,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-checkin-risk-error{font-size:12px;line-height:1.5;overflow-wrap:anywhere;margin-bottom:10px;color:var(--wb-color-text-primary,#1f1f1f)}',
     '.wbs-modal-title{font-size:13px;font-weight:700;color:var(--wbx-text);margin-bottom:10px;min-width:0;overflow-wrap:anywhere}',
     '.wbs-modal-body{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;margin-bottom:12px}',
-    '.wbs-modal-action{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;cursor:pointer;line-height:1;transition:all .15s}',
+    '.wbs-modal-action{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;cursor:pointer;line-height:1;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s}',
     '.wbs-modal-action:hover{border-color:var(--wb-border-strong,#bbb);background:var(--wb-bg-hover,#f5f5f5)}',
     '.wbs-modal-action.danger{color:#ff6b6b;border-color:color-mix(in srgb,#ff6b6b 40%,transparent)}',
     '.wbs-modal-action.danger:hover{background:#ff6b6b;color:#fff}',
@@ -25675,7 +26049,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-modal-sub{font-size:11px;color:var(--wb-icon-tertiary,#999)}',
     '.wbs-modal-warn{font-size:12px;color:#ff6b6b;line-height:1.6}',
     '.wbs-modal-actions{display:flex;gap:8px;justify-content:flex-end}',
-    '.wbs-modal-btn{padding:7px 12px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:all .15s;font-family:inherit}',
+    '.wbs-modal-btn{padding:7px 12px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit}',
     '.wbs-modal-btn:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);border-color:var(--wb-border-strong,#bbb)}',
     '.wbs-modal-btn.wbs-modal-ok{color:var(--wb-button-primary-fg,#fff);background:var(--wb-button-primary-bg,#141416);border-color:var(--wb-button-primary-bg,#141416)}',
     '.wbs-modal-btn.wbs-modal-ok:hover{background:var(--wb-button-primary-bg-hover,var(--wb-button-primary-bg,#2a2a2e));color:var(--wb-button-primary-fg,#fff)}',
@@ -25701,7 +26075,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-tab{position:relative}',
     '.wbs-tab-dot::after{content:"";position:absolute;top:6px;right:9px;width:7px;height:7px;border-radius:50%;background:#e24b4a;box-shadow:0 0 0 2px var(--wb-bg-primary,#fff)}',
     '.wbs-theme-seg{display:flex;background:var(--wb-bg-tertiary,#f0f0f0);border-radius:10px;padding:3px;gap:3px;margin-bottom:8px}',
-    '.wbs-theme-opt{flex:1;min-width:0;padding:6px 4px;border:none;border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.wbs-theme-opt{flex:1;min-width:0;padding:6px 4px;border:none;border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:12px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
     '.wbs-theme-opt:hover{color:var(--wb-color-text-primary,#1f1f1f)}',
     '.wbs-theme-opt.active{background:var(--wb-button-primary-bg,#1f1f1f);color:var(--wb-button-primary-fg,#fff);box-shadow:0 1px 4px rgba(0,0,0,.2)}',
     '.wbs-avatar-option{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font-size:10px;color:var(--wb-color-text-secondary)}.wbs-avatar-option input{position:absolute;opacity:0;width:1px;height:1px}.wbs-avatar-option img{box-sizing:border-box;width:42px;height:42px;padding:3px;object-fit:contain;border:1px solid var(--wb-border-subtle);border-radius:10px;background:var(--wb-bg-tertiary)}.wbs-avatar-option input:checked+img{border-color:var(--wb-button-primary-bg);box-shadow:0 0 0 1px var(--wb-button-primary-bg)}.wbs-avatar-option input:focus-visible+img{outline:2px solid var(--wbx-accent-strong);outline-offset:3px}',
@@ -25739,7 +26113,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-acct-stat strong{color:var(--wb-color-text-primary,#1f1f1f);font-weight:700;font-variant-numeric:tabular-nums}',
     '.wbs-acct-stat-divider{width:1px;height:18px;background:var(--wb-border-subtle,#e8e8e8);flex-shrink:0}',
     '.wbs-acct-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}',
-    '.wbs-acct-io{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 8px;border:1px solid var(--wb-border-subtle,#e6e6e6);border-radius:7px;background:var(--wb-bg-tertiary,#fafafa);color:var(--wb-color-text-secondary,#555);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;min-width:0;line-height:1.2}',
+    '.wbs-acct-io{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 8px;border:1px solid var(--wb-border-subtle,#e6e6e6);border-radius:7px;background:var(--wb-bg-tertiary,#fafafa);color:var(--wb-color-text-secondary,#555);font-size:11px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit;min-width:0;line-height:1.2}',
     '.wbs-acct-io:hover{background:var(--wb-bg-hover,#f0f0f0);border-color:var(--wb-border-default,#d5d5d5)}',
     '.wbs-acct-io svg{flex-shrink:0}',
     '.wbs-acct-io span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
@@ -25855,7 +26229,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-sync-force-warn{margin:8px 0 0;font-size:11px;line-height:1.7;color:#c98a20}',
     '.wbs-idle-note b{color:var(--wb-color-text-secondary,#555);font-weight:600}',
     '.wbs-idle-select:focus-visible,.wbs-idle-input:focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:1px}',
-    '.wbs-logout-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;padding:10px 0;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:12px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;flex-shrink:0}',
+    '.wbs-logout-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;padding:10px 0;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:12px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit;flex-shrink:0}',
     '.wbs-logout-btn:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);border-color:var(--wb-border-default,#d5d5d5)}',
     '.wbs-logout-btn.armed{background:#f53f3f;color:#fff;border-color:#f53f3f}',
     '.wbs-logout-btn svg{width:15px;height:15px}',
@@ -26103,6 +26477,35 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '#wbs-inherit-modal .wbs-inherit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:8px;font-size:11px;color:var(--wb-icon-secondary,#667085)}',
     '#wbs-inherit-modal .wbs-inherit-row .wbs-modal-btn{flex:none;padding:4px 9px;font-size:11px}',
     '#wbs-inherit-modal .wbs-inherit-empty{padding:8px 0;color:var(--wb-icon-tertiary,#888);font-size:11px}',
+    '#wbs-switch-flow-mask.wbs-modal-mask{background:rgba(15,23,42,.26);transition:opacity .16s ease;backdrop-filter:none;-webkit-backdrop-filter:none}',
+    'html.cb-dark #wbs-switch-flow-mask.wbs-modal-mask,html[data-theme="dark"] #wbs-switch-flow-mask.wbs-modal-mask{background:rgba(0,0,0,.52)}',
+    '#wbs-switch-flow-mask.is-leaving{opacity:0;pointer-events:none}',
+    '#wbs-switch-flow-mask .wbs-flow-card{box-sizing:border-box;width:min(348px,calc(100vw - 32px));max-width:calc(100vw - 32px);padding:16px 18px 13px;overflow:hidden;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.05);transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .16s ease;animation:wbs-session-copy-in .18s cubic-bezier(.2,.8,.2,1)}',
+    '#wbs-switch-flow-mask.is-leaving .wbs-flow-card{transform:scale(.98);opacity:0}',
+    '#wbs-switch-flow-mask .wbs-flow-head{display:flex;align-items:center;gap:9px;margin:0 0 10px}',
+    '#wbs-switch-flow-mask .wbs-flow-title{margin:0;font-size:14px;font-weight:650;line-height:1.4;color:var(--wbx-text,#1f2328);flex:1;min-width:0}',
+    '#wbs-switch-flow-mask .wbs-flow-spin{box-sizing:border-box;width:15px;height:15px;flex:0 0 15px;border:2px solid color-mix(in srgb,var(--wb-button-primary-bg,#1f2328) 18%,transparent);border-top-color:var(--wb-button-primary-bg,#1f2328);border-radius:50%;animation:wbs-modal-btn-spin .72s linear infinite}',
+    'html.cb-dark #wbs-switch-flow-mask .wbs-flow-title,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-title{color:#e6e8eb}',
+    '#wbs-switch-flow-mask .wbs-flow-steps{display:flex;gap:5px;margin:0 0 10px}',
+    '#wbs-switch-flow-mask .wbs-flow-step{flex:1;min-width:0;text-align:center;padding:3px 4px;border-radius:6px;background:color-mix(in srgb,var(--wb-icon-secondary,#667085) 7%,transparent);color:var(--wb-icon-tertiary,#8a8f98);font-size:11px;line-height:1.4;white-space:nowrap;transition:background .18s ease,color .18s ease}',
+    '#wbs-switch-flow-mask .wbs-flow-step.is-active{background:color-mix(in srgb,#3b6ef6 11%,transparent);color:#2b5ce6;font-weight:600}',
+    '#wbs-switch-flow-mask .wbs-flow-step.is-done{color:#2b5ce6;background:color-mix(in srgb,#3b6ef6 5%,transparent)}',
+    '#wbs-switch-flow-mask .wbs-flow-route{margin:0 0 9px;font-size:12px;line-height:1.45;color:var(--wb-icon-secondary,#667085);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '#wbs-switch-flow-mask .wbs-flow-track{position:relative;height:5px;margin:0 0 9px;overflow:hidden;border-radius:999px;background:color-mix(in srgb,#3b6ef6 13%,transparent)}',
+    '#wbs-switch-flow-mask .wbs-flow-fill{display:block;height:100%;width:100%;border-radius:inherit;background:#3b6ef6;transform:scaleX(0);transform-origin:0 50%;transition:transform .24s ease}',
+    '#wbs-switch-flow-mask .wbs-flow-track.is-indeterminate .wbs-flow-fill{width:100%;transform:scaleX(.45);transform-origin:50% 50%;animation:wbs-auto-discover-pulse 1.2s ease-in-out infinite}',
+    '#wbs-switch-flow-mask .wbs-flow-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 3px;font-size:12px;line-height:1.45}',
+    '#wbs-switch-flow-mask .wbs-flow-count{min-width:0;font-weight:550;color:var(--wbx-text,#1f2328);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}',
+    '#wbs-switch-flow-mask .wbs-flow-pct{flex:0 0 auto;font-size:11.5px;color:var(--wb-icon-secondary,#667085);font-variant-numeric:tabular-nums}',
+    '#wbs-switch-flow-mask .wbs-flow-detail{min-height:17px;margin:0;font-size:11px;line-height:1.55;color:var(--wb-icon-tertiary,#8a8f98);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '#wbs-switch-flow-mask .wbs-flow-actions{display:flex;justify-content:flex-end;gap:8px;margin:11px 0 0}',
+    '#wbs-switch-flow-mask .wbs-flow-btn{padding:6px 12px;font-size:12px;line-height:1.3;border-radius:8px;color:var(--wb-icon-secondary,#667085)}',
+    '#wbs-switch-flow-mask .wbs-flow-btn:disabled{opacity:.55;cursor:not-allowed}',
+    '@media (prefers-reduced-motion: reduce){#wbs-switch-flow-mask .wbs-flow-card,#wbs-switch-flow-mask .wbs-flow-spin,#wbs-switch-flow-mask .wbs-flow-track.is-indeterminate .wbs-flow-fill{animation:none}}',
+    'html.cb-dark #wbs-switch-flow-mask .wbs-flow-step.is-active,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-step.is-active{background:color-mix(in srgb,#60a5fa 18%,transparent);color:#8db8ff}',
+    'html.cb-dark #wbs-switch-flow-mask .wbs-flow-step.is-done,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-step.is-done{color:#8db8ff;background:transparent}',
+    'html.cb-dark #wbs-switch-flow-mask .wbs-flow-fill,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-fill{background:#60a5fa}',
+    'html.cb-dark #wbs-switch-flow-mask .wbs-flow-spin,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-spin{border-color:color-mix(in srgb,#60a5fa 22%,transparent);border-top-color:#60a5fa}',
     'html[data-wbs-motion="lite"] .wbs-fab .wd-bot-face path,html[data-wbs-motion="lite"] .wbs-fab .button{animation:none!important;-webkit-animation:none!important}',
     'html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important;-webkit-animation:none!important}',
     'html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation:none!important;-webkit-animation:none!important}',
@@ -26253,7 +26656,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-bbtn.wbs-sess-delbtn:hover,.wbs-panel .wbs-auto-toolbar .wbs-sess-bbtn.wbs-sess-delbtn:hover{background:var(--wbx-surface-sunken);color:var(--wbx-danger)}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-bbtn.wbs-sess-done,.wbs-panel .wbs-sess-toolbar .wbs-sess-bbtn.primary{border-color:var(--wbx-accent-strong);background:var(--wbx-accent-strong);color:var(--wbx-on-accent)}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-bbtn.wbs-sess-done:hover,.wbs-panel .wbs-sess-toolbar .wbs-sess-bbtn.primary:hover{border-color:var(--wbx-accent-strong-hover);background:var(--wbx-accent-strong-hover);color:var(--wbx-on-accent)}',
-    '.wbs-panel [data-pane="sessions"]>#wbs-cost-card{flex:0 0 auto;min-height:auto;margin:0;padding:var(--wbx-s3) var(--surface-pad);border:0;border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline);border-radius:0;background:var(--wbx-surface)}',
     '.wbs-panel #wbs-cost-card .wbs-cost-head{gap:var(--wbx-s2);margin-bottom:var(--wbx-s1)}',
     '.wbs-panel #wbs-cost-card .wbs-cost-title{font-size:var(--wbx-fs-card-title);font-weight:600;color:var(--wbx-text)}',
     '.wbs-panel #wbs-cost-card .wbs-cost-badge{padding:0;border-radius:0;background:transparent;color:var(--wbx-text-muted);font-size:var(--wbx-fs-meta);font-weight:400}',
@@ -26284,26 +26686,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel #wbs-cost-card .wbs-cost-empty{padding:var(--wbx-s2) 0;font-size:var(--wbx-fs-meta);line-height:1.5;color:var(--wbx-text-muted)}',
     '@container sessions (max-width:460px){.wbs-panel #wbs-cost-card .wbs-cost-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wbs-panel #wbs-cost-card .wbs-cost-cell:nth-child(3){border-left:0;border-top:var(--wbx-hairline-w) solid var(--wbx-hairline)}.wbs-panel #wbs-cost-card .wbs-cost-cell:nth-child(4){border-top:var(--wbx-hairline-w) solid var(--wbx-hairline)}}',
     '.wbs-panel [data-pane="sessions"]>#wbs-sess-main-card{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:var(--wbx-surface);overflow-y:auto;scrollbar-width:thin}',
-    '.wbs-panel .wbs-sess-toolbar{display:flex;align-items:flex-start;flex-wrap:wrap;gap:var(--wbx-s2);flex:0 0 auto;margin:0;padding:var(--wbx-s3) var(--surface-pad);background:var(--wbx-surface-subtle);border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline)}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-account-row{flex:1 1 150px;max-width:200px;min-width:0;gap:var(--wbx-s1)}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-flabel{width:auto;font-size:var(--wbx-fs-meta);color:var(--wbx-text-muted)}',
     '.wbs-panel .wbs-sess-toolbar #wbs-sess-account-select{flex:1;min-width:0;max-width:100%;height:var(--wbx-btn-h);padding:var(--wbx-s1) var(--wbx-s2);border:var(--wbx-hairline-w) solid var(--wbx-border-control);border-radius:var(--wbx-r-control);background:var(--wbx-surface);color:var(--wbx-text);font:500 var(--wbx-fs-meta)/1.4 var(--wbx-font-body);cursor:pointer}',
-    '.wbs-panel .wbs-sess-toolbar-actions{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:var(--wbx-s2);flex:1 1 auto;min-width:0}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-auto-all{height:var(--wbx-btn-h);padding:0 var(--wbx-s2);border:var(--wbx-hairline-w) solid transparent;border-radius:var(--wbx-r-control);background:transparent;color:var(--wbx-text-secondary);font:500 var(--wbx-fs-meta)/1.2 var(--wbx-font-body);gap:var(--wbx-s1)}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-auto-all:hover{background:var(--wbx-surface-sunken);color:var(--wbx-text)}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-auto-all.active{border-color:transparent;background:var(--wbx-accent-soft);color:var(--wbx-accent-strong);box-shadow:none}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-auto-all-box{width:15px;height:15px;flex-basis:15px;color:inherit}',
-    '.wbs-panel .wbs-sess-toolbar .wbs-sess-tools{min-width:0;margin-left:var(--wbx-s1)}',
-    '.wbs-panel .wbs-sess-toolbar .wbs-sess-tools[open]{flex:1 0 100%}',
-    '.wbs-panel .wbs-sess-toolbar .wbs-sess-tools[open]>summary{margin-left:auto}',
-    '.wbs-panel .wbs-sess-tools-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:var(--wbx-s1);margin-top:var(--wbx-s1)}',
-    '.wbs-panel .wbs-sess-tools-panel .wbs-sess-bbtn{width:100%;justify-content:flex-start}',
-    '.wbs-panel .wbs-sess-toolbar .wbs-sess-count{flex:1 0 100%;margin-left:0;min-height:0;gap:var(--wbx-s1);font-size:var(--wbx-fs-meta);color:var(--wbx-text-muted)}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-summary-tag{font-size:var(--wbx-fs-meta);line-height:1.5;color:var(--wbx-text-muted);white-space:normal}',
-    '.wbs-panel .wbs-sess-toolbar .wbs-sess-summary-auto::before{content:"·";margin-right:var(--wbx-s1);opacity:.7}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-batchbar{flex:1 0 100%;display:flex;align-items:center;flex-wrap:wrap;gap:var(--wbx-s2);min-width:0;margin:0;padding:0;border:none;background:transparent}',
     '.wbs-panel .wbs-sess-toolbar .wbs-sess-batch-count{font-size:var(--wbx-fs-meta);color:var(--wbx-text-muted);white-space:nowrap}',
-    '.wbs-panel .wbs-sess-filter-panel{margin:0;padding:var(--wbx-s2) var(--surface-pad);border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline);background:var(--wbx-surface)}',
     '.wbs-panel .wbs-sess-filter-panel>summary{min-height:var(--wbx-btn-h)}',
     '.wbs-panel .wbs-sess-filter-summary{min-width:0;font-weight:400;color:var(--wbx-text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
     '.wbs-panel .wbs-sess-filter-panel>.wbs-sess-filters{display:flex;flex-direction:column;align-items:stretch;flex-wrap:wrap;gap:var(--wbx-s1);margin:var(--wbx-s2) 0 0}',
@@ -26322,13 +26714,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel #wbs-cloud-card .wbs-cloud-btn{height:var(--wbx-btn-h);border:var(--wbx-hairline-w) solid var(--wbx-hairline);border-radius:var(--wbx-r-control);background:var(--wbx-surface);color:var(--wbx-text-secondary);font:500 var(--wbx-fs-meta)/1.2 var(--wbx-font-body)}',
     '.wbs-panel #wbs-cloud-card .wbs-cloud-btn:hover{background:var(--wbx-surface-sunken);color:var(--wbx-text)}',
     '.wbs-panel [data-pane="sessions"] .wbs-sess-list{display:flex;flex:0 0 auto;flex-direction:column;gap:0;min-height:0;overflow-y:visible;margin:0;padding:0 0 var(--wbx-s2)}',
-    '.wbs-panel [data-pane="sessions"] .wbs-sess-group{flex:0 0 auto;padding:0;border:0;border-bottom:var(--wbx-hairline-w) solid var(--wbx-hairline);border-radius:0;background:var(--wbx-surface)}',
-    '.wbs-panel [data-pane="sessions"] .wbs-sess-group-head{align-items:center;gap:var(--wbx-s2);margin:0;padding:var(--wbx-s2) var(--surface-pad);border:0;background:var(--wbx-surface-subtle)}',
     '.wbs-panel [data-pane="sessions"] .wbs-sess-group-name{font-size:var(--wbx-fs-meta);font-weight:500;color:var(--wbx-text-secondary)}',
-    '.wbs-panel [data-pane="sessions"] .wbs-sess-group-type{margin-right:var(--wbx-s1);padding:0;border:0;border-radius:0;background:transparent;color:var(--wbx-text-muted);font-size:var(--wbx-fs-meta);font-weight:400;letter-spacing:0}',
-    '.wbs-panel [data-pane="sessions"] .wbs-sess-group-count{padding:0;border-radius:0;background:transparent;color:var(--wbx-text-muted);font-size:var(--wbx-fs-meta)}',
-    '.wbs-panel [data-pane="sessions"] .wbs-sess-row{align-items:center;gap:var(--wbx-s2);padding:var(--wbx-s2) var(--surface-pad);border:0;border-radius:0;background:transparent}',
-    '.wbs-panel [data-pane="sessions"] .wbs-sess-row+.wbs-sess-row{border-top:var(--wbx-hairline-w) solid var(--wbx-hairline)}',
     '.wbs-panel [data-pane="sessions"] .wbs-sess-row:hover{background:var(--wbx-surface-subtle)}',
     '.wbs-panel [data-pane="sessions"] .wbs-sess-row:has(input:checked){border-color:var(--wbx-hairline);background:var(--wbx-accent-soft)}',
     '.wbs-panel [data-pane="sessions"] .wbs-sess-main{gap:2px;min-width:0}',
@@ -26410,18 +26796,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel.wbs-primary-nav:not(.wbs-quick) .wd-find.wd-list-search{order:0;flex:1 1 120px;min-width:0;margin:0;min-height:36px;gap:var(--wbx-s2);padding-inline:var(--wbx-s2)}',
     '.wbs-panel.wbs-primary-nav .wd-list-search>svg{flex:none}',
     '.wbs-panel.wbs-primary-nav :is(.wbs-auto-toolbar,.wbs-sess-toolbar){align-items:center;background:var(--wbx-surface);gap:var(--wd-gap);padding:var(--wbx-s3) var(--surface-pad) var(--wbx-s2);border:0}',
-    '.wbs-panel.wbs-primary-nav .wbs-sess-toolbar .wbs-sess-account-row{flex:0 1 36%;max-width:180px}',
     '.wbs-panel.wbs-primary-nav .wbs-sess-toolbar #wbs-sess-account-select{height:36px;max-width:100%;border-color:var(--wd-line);font-size:var(--wbx-fs-tab)}',
-    '.wbs-panel.wbs-primary-nav .wbs-sess-toolbar-actions{flex:1 0 100%;gap:var(--wd-gap);justify-content:flex-start;align-items:center}',
     '.wbs-panel.wbs-primary-nav .wbs-sess-toolbar-actions[hidden]{display:none}',
-    '.wbs-panel.wbs-primary-nav .wbs-sess-toolbar .wbs-sess-tools{margin-inline-start:auto}',
-    '.wbs-panel.wbs-primary-nav .wbs-sess-toolbar .wbs-sess-count{display:flex;flex-wrap:wrap;gap:var(--wbx-s1) var(--wbx-s3);color:var(--wd-sub);align-items:center}',
-    '.wbs-panel.wbs-primary-nav .wbs-sess-toolbar .wbs-sess-summary-auto:before{content:none}',
     '.wbs-panel.wbs-primary-nav .wbs-sess-toolbar .wbs-sess-summary-tag:first-child{font-weight:600;color:var(--wbx-text)}',
-    '.wbs-panel.wbs-primary-nav :is(.wbs-sess-filter-panel,#wbs-cloud-card .wbs-cloud-head){padding-block:var(--wbx-s1);border-top:1px solid var(--wd-line);border-bottom:0}',
-    '.wbs-panel.wbs-primary-nav .wbs-sess-filter-panel>summary{width:100%}',
-    '.wbs-panel.wbs-primary-nav .wbs-sess-filter-summary{flex:1;min-width:0;text-align:right}',
-    '.wbs-panel.wbs-primary-nav #wbs-cost-card{padding-block:var(--wbx-s2);max-height:43%;overflow:auto;background:var(--wd-wash)}',
     '.wbs-panel.wbs-primary-nav #wbs-cost-card .wbs-cost-head{flex:none;flex-wrap:wrap;gap:var(--wbx-s1) var(--wd-gap)}',
     '.wbs-panel.wbs-primary-nav #wbs-cost-body{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:var(--wd-gap);min-width:0}',
     '.wbs-panel.wbs-primary-nav #wbs-cost-card.collapsed #wbs-cost-body{display:none}',
@@ -26433,10 +26810,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel .wd-cost-model{margin-left:var(--wbx-s2);font-size:var(--wd-meta);color:var(--wd-sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
     '.wbs-panel.wbs-primary-nav #wbs-cost-card .wbs-cost-explain{margin:0}',
     '.wbs-panel.wbs-primary-nav #wbs-cost-body :is(.wbs-cost-explain[open],.wbs-cost-warn,.wbs-cost-empty){grid-column:1/-1;overflow-wrap:anywhere}',
-    '.wbs-panel.wbs-primary-nav [data-pane="sessions"] .wbs-sess-group-head{background:var(--wd-wash);padding-block:var(--wbx-s1)}',
-    '.wbs-panel.wbs-primary-nav [data-pane="sessions"] .wbs-sess-group-name{font-weight:600;color:var(--wbx-text);font-size:var(--wbx-fs-tab)}',
-    '.wbs-panel.wbs-primary-nav [data-pane="sessions"] .wbs-sess-group-count{font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}',
-    '.wbs-panel.wbs-primary-nav [data-pane="sessions"] .wbs-sess-row{padding-block:var(--wbx-s3)}',
     '.wbs-panel.wbs-primary-nav [data-pane="sessions"] .wbs-sess-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}',
     '.wbs-panel.wbs-primary-nav .wbs-auto-toolbar .wbs-pcard-title[hidden],.wbs-panel.wbs-primary-nav .wbs-auto-enabled[hidden]{display:none}',
     '.wbs-panel.wbs-primary-nav .wbs-auto-toolbar #wbs-auto-new{height:36px;background:var(--wd-ink);color:var(--wbx-on-accent);border-color:transparent}',
@@ -26456,9 +26829,94 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-panel.wbs-primary-nav [data-pane="automations"] .wbs-day-summary:not([hidden]){border-top:1px solid var(--wd-line);border-bottom:0;background:var(--wd-wash);flex:none;order:5;overflow-wrap:anywhere}',
     '.wbs-panel.wbs-primary-nav .wbs-auto-row:only-child .wbs-auto-more-menu{top:100%;bottom:auto}',
     '.wbs-panel.wbs-primary-nav .wbs-auto-more-menu{max-height:180px;overflow-y:auto}',
-    '@container sessions (max-width:370px){.wbs-panel.wbs-primary-nav #wbs-cost-card .wbs-cost-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wbs-panel.wbs-primary-nav .wbs-sess-toolbar .wbs-sess-auto-all{padding:0}.wbs-panel.wbs-primary-nav .wbs-sess-filter-panel .wbs-sess-flabel{width:auto}.wbs-panel.wbs-primary-nav [data-pane="sessions"] .wbs-sess-row .wbs-sess-auto-label{display:none}}',
     '@container automations (max-width:380px){.wbs-panel .wd-task-status button{padding-inline:var(--wbx-s1)}.wbs-panel.wbs-primary-nav .wbs-auto-row .wbs-auto-state-line{margin-inline-start:0}.wbs-panel.wbs-primary-nav .wbs-auto-toolbar .wbs-auto-tools{margin-inline-start:auto}}',
     '@container (max-width:370px){.wbs-panel.wbs-primary-nav :is(.wbs-sess-toolbar,.wbs-auto-toolbar,.wd-task-status,.wbs-auto-row,.wbs-sess-filter-panel){--surface-pad:var(--wbx-s3)}}',
+    '.wbs-panel #wbs-sess-autocopy-guide>summary::-webkit-details-marker{display:none}',
+    '.wbs-panel .wbs-sess-guide-body{display:flex;flex-direction:column;gap:var(--wbx-s2);padding:var(--wbx-s2) 0 2px}',
+    '.wbs-panel #wbs-sess-autocopy-guide:not([open]) > .wbs-sess-guide-body{display:none}',
+    '.wbs-panel .wbs-sess-guide-body:not(:empty){margin-top:var(--wbx-s1)}',
+    '.wbs-panel .wbs-sess-guide-note{margin:2px 0 0;color:var(--wbx-text-muted);line-height:1.5}',
+    '.wbs-panel .wbs-sess-guide-actions{display:flex;flex-wrap:wrap;gap:var(--wbx-s2);margin-top:2px}',
+    '.wbs-panel .wbs-sess-guide-h{font-size:var(--wbx-fs-meta);font-weight:600;color:var(--wbx-text)}',
+    '.wbs-panel .wbs-sess-guide-sec p{margin:3px 0 0;font-size:var(--wbx-fs-meta);line-height:1.55;color:var(--wbx-text-secondary);overflow-wrap:anywhere}',
+    '.wbs-panel #wbs-sess-main-card{--journal-gap:var(--wbx-s3);--journal-line:var(--wbx-hairline);--journal-tint:color-mix(in srgb,var(--wbx-accent-soft) 64%,var(--wbx-surface));--journal-ink:var(--wbx-accent-strong);--journal-radius:14px;--journal-pad:var(--wbx-s4);overscroll-behavior:contain}',
+    '.wbs-panel #wbs-sess-main-card .wbs-sess-toolbar{display:flex;flex-flow:row wrap;align-items:center;gap:var(--wbx-s1) var(--wbx-s2);flex:none;margin:0;padding:var(--journal-gap) var(--journal-pad) var(--wbx-s1);background:var(--wbx-surface);border:none}',
+    '.wbs-panel .wd-transfer:not([hidden]){position:relative;display:block;flex:1 0 100%;min-width:0;box-sizing:border-box;overflow:hidden;padding:var(--journal-gap) var(--journal-pad);background:var(--journal-tint);border-radius:var(--journal-radius);color:var(--journal-ink)}',
+    '.wbs-panel .wd-transfer-art{position:absolute;inset:auto 0 0 auto;width:min(35%,202px);pointer-events:none}',
+    '.wbs-panel .wd-transfer:has(>#wbs-sess-autocopy-guide[open]) .wd-transfer-art{display:none}',
+    '.wbs-panel #wbs-sess-autocopy-guide{position:relative;min-width:0;font-size:var(--wbx-fs-meta)}',
+    '.wbs-panel #wbs-sess-autocopy-guide>summary{display:flex;align-items:center;flex-wrap:wrap;gap:var(--wbx-s1) var(--wbx-s3);width:69%;cursor:pointer;list-style:none;border-radius:var(--wbx-r-control)}',
+    '.wbs-panel #wbs-sess-autocopy-guide[open]>summary{width:100%}',
+    '.wbs-panel .wbs-sess-guide-mode{font:650 17px/1.35 var(--wbx-font-body);color:var(--wbx-text)}',
+    '.wbs-panel .wbs-sess-guide-help,.wbs-panel .wbs-sess-filter-label{display:inline-flex;align-items:center;gap:var(--wbx-s1);white-space:nowrap}',
+    '.wbs-panel .wbs-sess-guide-help{color:var(--journal-ink);font-weight:500;min-height:24px}',
+    '.wbs-panel #wbs-sess-autocopy-guide[open] .wbs-sess-guide-help svg{transform:rotate(180deg)}',
+    '.wbs-panel .wbs-sess-guide-brief{flex:1 0 100%;line-height:1.55;color:color-mix(in srgb,var(--wbx-text) 38%,var(--wbx-text-secondary));font-variant-numeric:tabular-nums}',
+    '.wbs-panel .wd-transfer-controls{display:flex;max-width:72%;align-items:center;flex-wrap:wrap;gap:var(--wbx-s2);position:relative;margin-top:var(--wbx-s2)}',
+    '.wbs-panel .wd-transfer #wbs-sess-sync-now{background:var(--journal-ink);border-color:transparent;color:var(--wbx-on-accent);font-weight:600;gap:var(--wbx-s2);min-height:30px}',
+    '.wbs-panel .wd-transfer #wbs-sess-sync-now:hover{background:var(--wbx-accent-strong-hover)}',
+    '.wbs-panel .wd-transfer #wbs-sess-auto-all{color:var(--wbx-text);min-height:30px}',
+    '.wbs-panel .wd-transfer #wbs-sess-auto-all.active{color:var(--journal-ink);background:var(--wbx-surface)}',
+    '.wbs-panel #wbs-sess-auto-all .wbs-sess-auto-all-box{color:inherit}',
+    '.wbs-panel #wbs-sess-guide-body{gap:0;color:var(--wbx-text);margin-top:var(--wbx-s2);border-top:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
+    '.wbs-panel .wd-transfer .wbs-sess-guide-sec{padding:0;border:0}',
+    '.wbs-panel .wd-transfer .wbs-sess-guide-sec:not([open])>p{display:none}',
+    '.wbs-panel .wd-transfer .wbs-sess-guide-h{display:list-item;padding-block:var(--wbx-s2);cursor:pointer;margin:0;line-height:1.45;list-style-position:inside}',
+    '.wbs-panel .wd-transfer .wbs-sess-guide-h::marker{color:var(--journal-ink)}',
+    '.wbs-panel .wd-transfer .wbs-sess-guide-sec p,.wbs-panel .wd-transfer .wbs-sess-guide-note{margin:0 0 var(--wbx-s2);color:color-mix(in srgb,var(--wbx-text) 45%,var(--wbx-text-secondary));line-height:1.65}',
+    '.wbs-panel .wd-transfer .wbs-sess-guide-actions button{height:auto;white-space:normal;line-height:1.5}',
+    '.wbs-panel #wbs-sess-main-card #wbs-cost-card{flex:1 0 100%;min-width:0;margin:0;padding:var(--wbx-s1) 0 var(--wbx-s2);border-bottom:1px solid var(--journal-line);background:transparent;overflow:visible;max-height:none}',
+    '.wbs-panel #wbs-sess-main-card #wbs-cost-card .wbs-cost-head{margin:0}',
+    '.wbs-panel #wbs-cost-card .wbs-cost-v{font-variant-numeric:tabular-nums;letter-spacing:-.02em}',
+    '.wbs-panel #wbs-sess-main-card .wbs-cost-cell+.wbs-cost-cell{border-left:1px solid var(--journal-line);padding-inline-start:var(--journal-gap)}',
+    '.wbs-panel #wbs-sess-main-card .wbs-cost-head-actions button{color:var(--wbx-text-secondary)}',
+    '.wbs-panel .wd-sess-findbar{display:flex;align-items:center;flex-wrap:wrap;flex:1 0 100%;gap:var(--wbx-s2);min-width:0;padding-top:var(--wbx-s2)}',
+    '.wbs-panel .wd-sess-findbar .wbs-sess-account-row{flex:0 1 28%;max-width:180px;min-width:0}',
+    '.wbs-panel .wd-sess-findbar .wbs-sess-tools{margin:0;min-width:0}',
+    '.wbs-panel .wd-sess-findbar .wbs-sess-tools>summary{min-height:34px;padding-inline:var(--wbx-s2);border:1px solid var(--journal-line);border-radius:var(--wbx-r-control);gap:var(--wbx-s1);color:var(--wbx-text)}',
+    '.wbs-panel .wd-sess-findbar .wbs-sess-tools[open]{flex:1 0 100%}',
+    '.wbs-panel .wd-sess-findbar .wbs-sess-tools[open]>summary{margin-left:auto;background:var(--journal-tint);color:var(--journal-ink)}',
+    '.wbs-panel .wbs-sess-tools[open]>.wbs-sess-tools-panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--wbx-s2);margin-top:var(--wbx-s2)}',
+    '.wbs-panel .wd-sess-findbar #wbs-cloud-card{grid-column:1/-1;background:var(--wbx-surface-subtle);border-radius:var(--wbx-r-control);border:none}',
+    '.wbs-panel .wd-sess-findbar #wbs-cloud-card .wbs-cloud-head{padding:var(--wbx-s2) var(--journal-gap)}',
+    '.wbs-panel #wbs-sess-count{display:flex;flex:1 1 auto;align-items:center;gap:var(--journal-gap);margin:0;min-width:0;flex-wrap:wrap;font-size:var(--wbx-fs-meta);font-variant-numeric:tabular-nums}',
+    '.wbs-panel #wbs-sess-count>:first-child{color:var(--wbx-text);font-weight:600}',
+    '.wbs-panel #wbs-sess-count .wbs-sess-summary-auto{display:inline-flex;align-items:center;background:transparent;color:var(--journal-ink);min-height:28px;padding:0 var(--wbx-s2);border:1px solid var(--journal-line);border-radius:var(--wbx-r-control);font-family:inherit;font-weight:500;cursor:pointer}',
+    '.wbs-panel #wbs-sess-count .wbs-sess-summary-auto:before{content:none}',
+    '.wbs-panel #wbs-sess-count .wbs-sess-summary-auto:hover{background:var(--journal-tint)}',
+    '.wbs-panel #wbs-sess-count .wbs-sess-summary-auto[aria-pressed="true"]{background:var(--journal-ink);color:var(--wbx-on-accent);border-color:transparent}',
+    '.wbs-panel #wbs-sess-count .wbs-sess-summary-auto[aria-pressed="true"]:before{content:"";width:8px;height:4px;border:solid currentColor;border-width:0 0 1.5px 1.5px;transform:rotate(-45deg) translateY(-1px)}',
+    '.wbs-panel #wbs-sess-main-card .wbs-sess-filter-panel{margin:0 0 0 auto;padding:0;border:0;min-width:0;max-width:100%}',
+    '.wbs-panel .wbs-sess-filter-panel>summary{padding:0 var(--wbx-s1);box-sizing:border-box}',
+    '.wbs-panel .wbs-sess-filter-panel>summary:not(.is-filtered) .wbs-sess-filter-summary{display:none}',
+    '.wbs-panel .wbs-sess-filter-panel[open]>summary .wbs-sess-filter-summary{display:inline}',
+    '.wbs-panel .wbs-sess-filter-panel>summary.is-filtered,.wbs-panel .wbs-sess-filter-panel>summary.is-filtered .wbs-sess-filter-summary{color:var(--journal-ink);font-weight:600}',
+    '.wbs-panel .wbs-sess-filter-panel[open]{flex:1 0 100%;padding-bottom:var(--wbx-s2)}',
+    '.wbs-panel .wbs-sess-filter-panel[open]>summary{width:100%}',
+    '.wbs-panel .wbs-sess-filter-summary{flex:1;min-width:0;text-align:right}',
+    '.wbs-panel .wbs-sess-filter-panel:not([open])>.wbs-sess-filters,.wbs-panel .wbs-sess-tools:not([open])>.wbs-sess-tools-panel{display:none}',
+    '.wbs-panel #wbs-sess-list{gap:var(--journal-gap);padding:var(--wbx-s1) var(--journal-pad) var(--journal-pad)}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-group{flex:none;padding:0;min-width:0;border:1px solid var(--journal-line);border-radius:var(--journal-radius);background:var(--wbx-surface);overflow:clip}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-group-head{align-items:center;gap:var(--wbx-s2);margin:0;padding:var(--wbx-s1) var(--journal-gap);min-height:32px;border:0;background:var(--wbx-surface-subtle)}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-group-name{display:flex;align-items:center;flex:0 1 auto;gap:var(--wbx-s2);min-width:0;color:var(--wbx-text);font-weight:600;font-size:var(--wbx-fs-tab)}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-group-name>[data-wbs-i18n-skip]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-group-type{display:inline-flex;align-items:center;gap:var(--wbx-s1);padding:0;margin:0;background:transparent;color:var(--journal-ink);font-weight:500;font-size:var(--wbx-fs-meta)}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-group-count{font:500 var(--wbx-fs-meta)/1.4 var(--wbx-font-body);color:var(--wbx-text-secondary);margin-right:auto;font-variant-numeric:tabular-nums;background:var(--wbx-surface-sunken);border-radius:var(--wbx-r-control);padding:1px 6px}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-row{align-items:center;gap:var(--wbx-s2);padding:var(--wbx-s2) var(--journal-gap);border:0;border-radius:0;min-height:40px;background:transparent;cursor:default}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-row+.wbs-sess-row{border-top:1px solid var(--journal-line)}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-row:hover,.wbs-panel #wbs-sess-list .wbs-sess-row:focus-within{background:var(--wbx-surface-subtle)}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-row:has(input:checked){background:var(--journal-tint)}',
+    '.wbs-panel #wbs-sess-list input[type="checkbox"]{accent-color:var(--journal-ink);cursor:pointer}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-more{text-align:center;min-height:32px}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-auto-switch:not(.on){background:color-mix(in srgb,var(--wbx-text-secondary) 55%,var(--wbx-surface))}',
+    '.wbs-panel #wbs-sess-list .wbs-sess-auto.inherited{color:var(--journal-ink);cursor:help;opacity:1;gap:var(--wbx-s1);padding-inline:var(--wbx-s2);background:var(--journal-tint);border-radius:var(--wbx-r-control)}',
+    '.wbs-panel .wbs-sess-auto.inherited .wbs-sess-auto-switch,.wbs-panel .wbs-sess-auto:not(.inherited) .wd-sess-link{display:none}',
+    '.wbs-panel #wbs-sess-main-card :is(summary,button,select,input[type="checkbox"]):focus-visible{outline:2px solid var(--journal-ink);outline-offset:1px}',
+    '@container sessions (max-width:520px){.wbs-panel .wd-transfer-art{width:27%}}',
+    '@container sessions (max-width:460px){.wbs-panel #wbs-sess-main-card{--journal-pad:var(--wbx-s3);--journal-gap:var(--wbx-s2)}.wbs-panel .wd-transfer-art{width:24%}.wbs-panel .wd-transfer-controls{max-width:80%}.wbs-panel #wbs-sess-autocopy-guide>summary{width:85%}.wbs-panel .wd-sess-findbar .wbs-sess-tools{flex:1 0 100%}.wbs-panel .wd-sess-findbar .wbs-sess-tools>summary{min-height:26px;border:0;padding:0}.wbs-panel #wbs-sess-count{gap:var(--wbx-s2);flex:1 1 190px}.wbs-panel #wbs-sess-main-card .wbs-sess-filter-panel .wbs-sess-flabel{width:auto}.wbs-panel #wbs-sess-main-card .wbs-sess-seg-btn{white-space:normal;padding-inline:var(--wbx-s1)}}',
+    '@container sessions (max-width:380px){.wbs-panel #wbs-cost-card .wbs-cost-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wbs-panel #wbs-sess-main-card .wbs-cost-cell:nth-child(3){border:0;padding:0}.wbs-panel .wd-transfer-controls{max-width:100%}.wbs-panel #wbs-sess-main-card .wbs-sess-auto-all{padding:0}.wbs-panel #wbs-sess-main-card .wd-transfer-art{display:none}.wbs-panel #wbs-sess-main-card #wbs-sess-autocopy-guide>summary{width:100%}.wbs-panel #wbs-sess-list .wbs-sess-row .wbs-sess-auto:not(.inherited) .wbs-sess-auto-label{display:none}.wbs-panel #wbs-sess-list .wbs-sess-group-head{flex-wrap:wrap}.wbs-panel #wbs-sess-list .wbs-sess-group-name{max-width:75%}.wbs-panel #wbs-sess-main-card .wbs-sess-seg{flex-wrap:wrap}}',
+    '@container sessions (max-width:360px){.wbs-panel #wbs-sess-main-card .wbs-sess-seg-btn{flex:1 0 40%}}',
+    '@media(prefers-reduced-motion:reduce){.wbs-panel #wbs-sess-main-card :is(button,.wbs-sess-row,.wbs-sess-auto-switch,.wbs-sess-auto-switch span){transition:none}}',
     '.wbs-panel.wbs-primary-nav{--wd-ink:var(--wbx-accent-strong);--wd-sub:var(--wbx-text-secondary);--wd-line:var(--wbx-hairline);--wd-wash:var(--wbx-surface-subtle);--wd-pad:var(--wbx-s4);--wd-gap:var(--wbx-s2);--wd-r:var(--wbx-r-card);--wd-meta:var(--wbx-fs-meta);--wd-sun:var(--wd-light);--wd-ridge:var(--wd-art);--wd-forest:var(--wd-mount);--wd-part0:#cc7932;--wd-part1:#7894ca;--wd-part2:#279580;--wd-part3:#929ba7;--wd-hero:var(--wd-sky);--wd-inset:13px;--wd-secondary:color-mix(in srgb,var(--wbx-surface) 85%,var(--wd-part1));font-variant-numeric:tabular-nums}',
     '.wbs-panel.wbs-primary-nav .wbs-head .wd-eye svg{width:17px;height:17px}.wbs-panel.wbs-primary-nav .wbs-head .wd-eye:after{display:none}',
     '.wbs-primary-nav [data-hub]{display:inline-flex;align-items:center;justify-content:center;gap:var(--wbx-s1);padding:var(--wbx-s1);min-height:30px;min-width:30px;border:0;border-radius:var(--wbx-r-control);background:transparent;color:var(--wd-ink);font:500 var(--wbx-fs-btn)/1.4 var(--wbx-font-body);cursor:pointer}',
@@ -27036,8 +27494,23 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '@media(max-width:340px){.wbs-tab span{white-space:normal;line-height:1.3}.wbs-tab{white-space:normal;text-overflow:clip;min-height:40px}.wbs-panel .wbs-sess-filters,.wbs-panel .wbs-sess-batchbar,.wbs-panel .wbs-model-batchbar{flex-wrap:wrap}.wbs-card .wbs-name,.wbs-card .wbs-info{min-width:0}.wbs-card :is(.wbs-val,.wbs-blur-val,.wbs-mask-val){text-align:right}.wbs-space-hero span{font-size:var(--wbx-fs-meta);white-space:normal;text-overflow:clip}.wbs-empty button,.wbs-auto-empty button,.wbs-space-empty button{min-height:var(--wbx-touch)}}',
     '@media(prefers-reduced-motion:reduce){.wbs-panel{--wbx-dur-fast:.01ms;--wbx-dur-base:.01ms;--wbx-dur-pop:.01ms;--wbx-shift:0px}}',
     '@media(prefers-reduced-motion:reduce){.wbs-panel *{animation-duration:.01ms;animation-iteration-count:1;transition-duration:.01ms}}',
-    '.wbs-title-tip{position:fixed;z-index:2147483640;box-sizing:border-box;max-width:min(320px,calc(100vw - 16px));padding:7px 10px;border-radius:var(--wbx-r-control,8px);border:1px solid var(--wbx-hairline,#E1E7EF);background:var(--wbx-surface,#fff);color:var(--wbx-text,#0F1722);box-shadow:var(--wbx-shadow-popover,0 12px 32px rgba(15,23,34,.14));font:400 var(--wbx-fs-meta,12px)/1.55 var(--wbx-font-body,-apple-system,sans-serif);white-space:pre-wrap;overflow-wrap:anywhere;pointer-events:none;opacity:1;transition:opacity var(--wbx-dur-fast,120ms) var(--wbx-ease,cubic-bezier(.4,0,.2,1))}',
-    '.wbs-title-tip[hidden]{display:none}',
+    '#wbs-switch-flow-mask .wbs-flow-card{transition:transform .18s ease,opacity .16s ease}',
+    '.wbs-panel .wbs-switch .wbs-switch-slider{background:color-mix(in srgb,var(--wb-icon-secondary,#667085) 24%,var(--wbx-surface,#fff));box-shadow:none}',
+    '.wbs-panel .wbs-switch .wbs-switch-slider:before{background:var(--wbx-surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.22)}',
+    '.wbs-panel .wbs-switch input:checked + .wbs-switch-slider{background:var(--wb-button-primary-bg,var(--wbx-accent-strong,#166534));box-shadow:none}',
+    '.wbs-panel .wbs-switch input:checked + .wbs-switch-slider:before{background:var(--wb-button-primary-fg,var(--wbx-surface,#fff))}',
+    '.wbs-panel [data-pane="models"] .wbs-sess-bbtn,.wbs-panel [data-pane="models"] select{border-color:var(--wbx-hairline,#e5e5e5)}',
+    '.wbs-panel details.wbs-auto-tools:not([open]) > .wbs-auto-tools-panel{display:none}',
+    '.wbs-panel .wbs-auto-tools-panel .wbs-sess-bbtn{border-color:var(--wbx-hairline,#e5e5e5);background:var(--wbx-surface)}',
+    '.wbs-panel .wbs-space-sec-head,.wbs-panel .wbs-space-row{grid-template-columns:minmax(0,1fr) minmax(88px,auto) minmax(62px,auto)}',
+    '.wbs-panel .wbs-space-sec-head > :nth-child(2),.wbs-panel .wbs-space-sec-head > :nth-child(3){justify-self:end;text-align:right}',
+    '.wbs-panel .wbs-space-caret{position:static;display:inline-block;margin:0 0 0 3px;font-size:10px;opacity:.75}',
+    '.wbs-panel .wbs-sess-summary-auto{gap:4px}',
+    '#wbs-cloud-card .wbs-cloud-body{padding:4px 12px 8px}',
+    '#wbs-cloud-card .wbs-cloud-btn{border-color:var(--wbx-hairline,#e5e5e5);background:var(--wbx-surface)}',
+    '.wbs-panel .wbs-password-field input:focus,.wbs-panel .wbs-login-modal input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--wb-button-primary-bg,#166534) 12%,transparent)}',
+    '.wbs-token-stats-modal .wbs-modal-actions .wbs-modal-btn,.wbs-usage-board-modal .wbs-modal-actions .wbs-modal-btn{min-width:72px;padding:7px 16px;border:1px solid var(--wb-border-default,#d0d5dd);border-radius:8px;background:var(--wbx-surface,#fff);color:var(--wbx-text,#1f2328);justify-content:center;display:inline-flex;align-items:center}',
+    '.wbs-sess-tools-panel .wbs-sess-bbtn,.wbs-sess-filter-panel .wbs-sess-bbtn{min-width:0;flex:0 1 auto}',
 
   ].join('');
   (document.head || document.documentElement).appendChild(css);

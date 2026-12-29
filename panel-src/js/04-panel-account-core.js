@@ -162,13 +162,6 @@
       return popup;
     }
 
-    function creditPopoverHtml(segment) {
-      var lines = String(segment.getAttribute('data-tip') || '').split('\n');
-      return '<div class="wbs-daily-popover-head"><strong>' + esc(lines[0] || '积分') + '</strong></div>' +
-        '<div class="wbs-credit-tip-value"><i class="credit"></i><b>' + esc(lines[1] || '') + '</b></div>' +
-        '<div class="wbs-daily-manual">' + esc(lines.slice(2).join(' · ') || '有效期未知') + '</div>';
-    }
-
     function creditOwnersPopoverHtml(label, sources) {
       var list = Array.isArray(sources) ? sources : [];
       var rows = list.map(function (source) {
@@ -186,26 +179,10 @@
       hideStatusPopover(previous);
     }
 
-    function showCreditTooltip(segment) {
-      if (!segment || !segment.getAttribute('data-tip')) return;
-      showStatusPopover(segment, creditPopoverHtml(segment), 'credit', 'above');
-    }
 
     if (accountsPane) {
       var accountImportMode = 'encrypted';
-      listen(accountsPane, 'mouseover', function (event) {
-        var segment = findCreditSegment(event.target);
-        if (!segment || segment === creditTooltipSegment) return;
-        creditTooltipSegment = segment;
-        showCreditTooltip(segment);
-      });
-      listen(accountsPane, 'mouseout', function (event) {
-        var from = findCreditSegment(event.target);
-        var to = findCreditSegment(event.relatedTarget);
-        if (from && from !== to) hideCreditTooltip();
-      });
-      listen(accountsPane, 'scroll', hideCreditTooltip, true);
-      listen(window, 'resize', hideCreditTooltip);
+      // 积分分段提示改用原生 title（渲染时已写入 title 属性），不再在 mouseover 时创建自定义浮层。
       registerDisposer(function () {
         hideCreditTooltip();
         if (statusPopover) { statusPopover.remove(); statusPopover = null; }
@@ -313,7 +290,7 @@
       toolRow.parentNode.appendChild(accountTools);
       accountTools.appendChild(toolRow);
       var toolNames = { 'usage-board': '用量看板', 'thinking-perf': '模型效率', 'export': '导出账号',
-        'import': '导入账号', 'account-more': '账号排序', 'ops': '上下文体检' };
+        'import': '导入账号', 'account-more': '账号设置', 'ops': '上下文体检' };
       Object.keys(toolNames).forEach(function (action) {
         var control = accountsPane.querySelector('[data-act="' + action + '"]');
         if (!control) return;

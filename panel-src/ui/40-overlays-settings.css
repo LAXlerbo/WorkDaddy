@@ -23,7 +23,7 @@ html.cb-dark .wbs-modal-mask,html[data-theme="dark"] .wbs-modal-mask{background:
 .wbs-checkin-risk-error{font-size:12px;line-height:1.5;overflow-wrap:anywhere;margin-bottom:10px;color:var(--wb-color-text-primary,#1f1f1f)}
 .wbs-modal-title{font-size:13px;font-weight:700;color:var(--wbx-text);margin-bottom:10px;min-width:0;overflow-wrap:anywhere}
 .wbs-modal-body{display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;margin-bottom:12px}
-.wbs-modal-action{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;cursor:pointer;line-height:1;transition:all .15s}
+.wbs-modal-action{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-color-text-primary,#1f1f1f);font-size:12px;cursor:pointer;line-height:1;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s}
 .wbs-modal-action:hover{border-color:var(--wb-border-strong,#bbb);background:var(--wb-bg-hover,#f5f5f5)}
 .wbs-modal-action.danger{color:#ff6b6b;border-color:color-mix(in srgb,#ff6b6b 40%,transparent)}
 .wbs-modal-action.danger:hover{background:#ff6b6b;color:#fff}
@@ -35,7 +35,7 @@ html.cb-dark .wbs-modal-mask,html[data-theme="dark"] .wbs-modal-mask{background:
 .wbs-modal-warn{font-size:12px;color:#ff6b6b;line-height:1.6}
 .wbs-modal-actions{display:flex;gap:8px;justify-content:flex-end}
 /* 会话弹窗按钮：取消和确定分别跟随主题的次级/主按钮颜色 */
-.wbs-modal-btn{padding:7px 12px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:all .15s;font-family:inherit}
+.wbs-modal-btn{padding:7px 12px;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:9px;background:var(--wb-bg-popover,#fff);color:var(--wb-icon-secondary,#555);font-size:12px;cursor:pointer;line-height:1;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit}
 .wbs-modal-btn:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);border-color:var(--wb-border-strong,#bbb)}
 .wbs-modal-btn.wbs-modal-ok{color:var(--wb-button-primary-fg,#fff);background:var(--wb-button-primary-bg,#141416);border-color:var(--wb-button-primary-bg,#141416)}
 .wbs-modal-btn.wbs-modal-ok:hover{background:var(--wb-button-primary-bg-hover,var(--wb-button-primary-bg,#2a2a2e));color:var(--wb-button-primary-fg,#fff)}
@@ -64,7 +64,7 @@ html.cb-dark .wbs-fork-tooltip,html[data-theme="dark"] .wbs-fork-tooltip,body[da
 .wbs-tab-dot::after{content:"";position:absolute;top:6px;right:9px;width:7px;height:7px;border-radius:50%;background:#e24b4a;box-shadow:0 0 0 2px var(--wb-bg-primary,#fff)}
 /* 主题切换 segmented（默认 / WorkDaddy / 官方内置深色主题）：样式与下方壁纸来源切换按钮统一 */
 .wbs-theme-seg{display:flex;background:var(--wb-bg-tertiary,#f0f0f0);border-radius:10px;padding:3px;gap:3px;margin-bottom:8px}
-.wbs-theme-opt{flex:1;min-width:0;padding:6px 4px;border:none;border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:12px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wbs-theme-opt{flex:1;min-width:0;padding:6px 4px;border:none;border-radius:8px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:12px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wbs-theme-opt:hover{color:var(--wb-color-text-primary,#1f1f1f)}
 .wbs-theme-opt.active{background:var(--wb-button-primary-bg,#1f1f1f);color:var(--wb-button-primary-fg,#fff);box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .wbs-avatar-option{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font-size:10px;color:var(--wb-color-text-secondary)}.wbs-avatar-option input{position:absolute;opacity:0;width:1px;height:1px}.wbs-avatar-option img{box-sizing:border-box;width:42px;height:42px;padding:3px;object-fit:contain;border:1px solid var(--wb-border-subtle);border-radius:10px;background:var(--wb-bg-tertiary)}.wbs-avatar-option input:checked+img{border-color:var(--wb-button-primary-bg);box-shadow:0 0 0 1px var(--wb-button-primary-bg)}.wbs-avatar-option input:focus-visible+img{outline:2px solid var(--wbx-accent-strong);outline-offset:3px}
@@ -104,7 +104,7 @@ html.cb-dark .wbs-credit-summary-popover,html[data-theme="dark"] .wbs-credit-sum
 .wbs-acct-stat strong{color:var(--wb-color-text-primary,#1f1f1f);font-weight:700;font-variant-numeric:tabular-nums}
 .wbs-acct-stat-divider{width:1px;height:18px;background:var(--wb-border-subtle,#e8e8e8);flex-shrink:0}
 .wbs-acct-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
-.wbs-acct-io{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 8px;border:1px solid var(--wb-border-subtle,#e6e6e6);border-radius:7px;background:var(--wb-bg-tertiary,#fafafa);color:var(--wb-color-text-secondary,#555);font-size:11px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;min-width:0;line-height:1.2}
+.wbs-acct-io{display:inline-flex;align-items:center;justify-content:center;gap:4px;padding:5px 8px;border:1px solid var(--wb-border-subtle,#e6e6e6);border-radius:7px;background:var(--wb-bg-tertiary,#fafafa);color:var(--wb-color-text-secondary,#555);font-size:11px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit;min-width:0;line-height:1.2}
 .wbs-acct-io:hover{background:var(--wb-bg-hover,#f0f0f0);border-color:var(--wb-border-default,#d5d5d5)}
 .wbs-acct-io svg{flex-shrink:0}
 .wbs-acct-io span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -230,7 +230,7 @@ html.cb-dark .wbs-credit-summary-popover,html[data-theme="dark"] .wbs-credit-sum
 .wbs-sync-force-warn{margin:8px 0 0;font-size:11px;line-height:1.7;color:#c98a20}
 .wbs-idle-note b{color:var(--wb-color-text-secondary,#555);font-weight:600}
 .wbs-idle-select:focus-visible,.wbs-idle-input:focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:1px}
-.wbs-logout-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;padding:10px 0;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:12px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;font-family:inherit;flex-shrink:0}
+.wbs-logout-btn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;padding:10px 0;border:1px solid var(--wb-border-default,#e5e5e5);border-radius:12px;background:transparent;color:var(--wb-icon-secondary,#666);font-size:13px;font-weight:600;cursor:pointer;transition:background-color .15s,border-color .15s,color .15s,transform .15s,opacity .15s;font-family:inherit;flex-shrink:0}
 .wbs-logout-btn:hover{background:var(--wb-bg-hover,#f5f5f5);color:var(--wb-color-text-primary,#1f1f1f);border-color:var(--wb-border-default,#d5d5d5)}
 .wbs-logout-btn.armed{background:#f53f3f;color:#fff;border-color:#f53f3f}
 .wbs-logout-btn svg{width:15px;height:15px}
@@ -497,3 +497,32 @@ html.cb-dark .wbs-mdp-dock,html[data-theme="dark"] .wbs-mdp-dock{background:var(
 #wbs-inherit-modal .wbs-inherit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:8px;font-size:11px;color:var(--wb-icon-secondary,#667085)}
 #wbs-inherit-modal .wbs-inherit-row .wbs-modal-btn{flex:none;padding:4px 9px;font-size:11px}
 #wbs-inherit-modal .wbs-inherit-empty{padding:8px 0;color:var(--wb-icon-tertiary,#888);font-size:11px}
+#wbs-switch-flow-mask.wbs-modal-mask{background:rgba(15,23,42,.26);transition:opacity .16s ease;backdrop-filter:none;-webkit-backdrop-filter:none}
+html.cb-dark #wbs-switch-flow-mask.wbs-modal-mask,html[data-theme="dark"] #wbs-switch-flow-mask.wbs-modal-mask{background:rgba(0,0,0,.52)}
+#wbs-switch-flow-mask.is-leaving{opacity:0;pointer-events:none}
+#wbs-switch-flow-mask .wbs-flow-card{box-sizing:border-box;width:min(348px,calc(100vw - 32px));max-width:calc(100vw - 32px);padding:16px 18px 13px;overflow:hidden;border-radius:14px;box-shadow:0 14px 36px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.05);transition:transform .18s cubic-bezier(.2,.8,.2,1),opacity .16s ease;animation:wbs-session-copy-in .18s cubic-bezier(.2,.8,.2,1)}
+#wbs-switch-flow-mask.is-leaving .wbs-flow-card{transform:scale(.98);opacity:0}
+#wbs-switch-flow-mask .wbs-flow-head{display:flex;align-items:center;gap:9px;margin:0 0 10px}
+#wbs-switch-flow-mask .wbs-flow-title{margin:0;font-size:14px;font-weight:650;line-height:1.4;color:var(--wbx-text,#1f2328);flex:1;min-width:0}
+#wbs-switch-flow-mask .wbs-flow-spin{box-sizing:border-box;width:15px;height:15px;flex:0 0 15px;border:2px solid color-mix(in srgb,var(--wb-button-primary-bg,#1f2328) 18%,transparent);border-top-color:var(--wb-button-primary-bg,#1f2328);border-radius:50%;animation:wbs-modal-btn-spin .72s linear infinite}
+html.cb-dark #wbs-switch-flow-mask .wbs-flow-title,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-title{color:#e6e8eb}
+#wbs-switch-flow-mask .wbs-flow-steps{display:flex;gap:5px;margin:0 0 10px}
+#wbs-switch-flow-mask .wbs-flow-step{flex:1;min-width:0;text-align:center;padding:3px 4px;border-radius:6px;background:color-mix(in srgb,var(--wb-icon-secondary,#667085) 7%,transparent);color:var(--wb-icon-tertiary,#8a8f98);font-size:11px;line-height:1.4;white-space:nowrap;transition:background .18s ease,color .18s ease}
+#wbs-switch-flow-mask .wbs-flow-step.is-active{background:color-mix(in srgb,#3b6ef6 11%,transparent);color:#2b5ce6;font-weight:600}
+#wbs-switch-flow-mask .wbs-flow-step.is-done{color:#2b5ce6;background:color-mix(in srgb,#3b6ef6 5%,transparent)}
+#wbs-switch-flow-mask .wbs-flow-route{margin:0 0 9px;font-size:12px;line-height:1.45;color:var(--wb-icon-secondary,#667085);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wbs-switch-flow-mask .wbs-flow-track{position:relative;height:5px;margin:0 0 9px;overflow:hidden;border-radius:999px;background:color-mix(in srgb,#3b6ef6 13%,transparent)}
+#wbs-switch-flow-mask .wbs-flow-fill{display:block;height:100%;width:100%;border-radius:inherit;background:#3b6ef6;transform:scaleX(0);transform-origin:0 50%;transition:transform .24s ease}
+#wbs-switch-flow-mask .wbs-flow-track.is-indeterminate .wbs-flow-fill{width:100%;transform:scaleX(.45);transform-origin:50% 50%;animation:wbs-auto-discover-pulse 1.2s ease-in-out infinite}
+#wbs-switch-flow-mask .wbs-flow-meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 3px;font-size:12px;line-height:1.45}
+#wbs-switch-flow-mask .wbs-flow-count{min-width:0;font-weight:550;color:var(--wbx-text,#1f2328);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
+#wbs-switch-flow-mask .wbs-flow-pct{flex:0 0 auto;font-size:11.5px;color:var(--wb-icon-secondary,#667085);font-variant-numeric:tabular-nums}
+#wbs-switch-flow-mask .wbs-flow-detail{min-height:17px;margin:0;font-size:11px;line-height:1.55;color:var(--wb-icon-tertiary,#8a8f98);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wbs-switch-flow-mask .wbs-flow-actions{display:flex;justify-content:flex-end;gap:8px;margin:11px 0 0}
+#wbs-switch-flow-mask .wbs-flow-btn{padding:6px 12px;font-size:12px;line-height:1.3;border-radius:8px;color:var(--wb-icon-secondary,#667085)}
+#wbs-switch-flow-mask .wbs-flow-btn:disabled{opacity:.55;cursor:not-allowed}
+@media (prefers-reduced-motion: reduce){#wbs-switch-flow-mask .wbs-flow-card,#wbs-switch-flow-mask .wbs-flow-spin,#wbs-switch-flow-mask .wbs-flow-track.is-indeterminate .wbs-flow-fill{animation:none}}
+html.cb-dark #wbs-switch-flow-mask .wbs-flow-step.is-active,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-step.is-active{background:color-mix(in srgb,#60a5fa 18%,transparent);color:#8db8ff}
+html.cb-dark #wbs-switch-flow-mask .wbs-flow-step.is-done,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-step.is-done{color:#8db8ff;background:transparent}
+html.cb-dark #wbs-switch-flow-mask .wbs-flow-fill,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-fill{background:#60a5fa}
+html.cb-dark #wbs-switch-flow-mask .wbs-flow-spin,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-spin{border-color:color-mix(in srgb,#60a5fa 22%,transparent);border-top-color:#60a5fa}

@@ -1377,7 +1377,7 @@
         var weight = Math.max(0.008, amount / total);
         var tip = creditTip(segment);
         var attrTip = esc(tip).replace(/"/g, '&quot;');
-        return '<span class="wbs-credit-segment" style="--wbs-credit-alpha:' + creditOpacity(segment.expiresAt ? (Number(segment.expiresAt) - Date.now()) / 86400000 : null).toFixed(5) + ';flex:' + weight.toFixed(4) + ' 1 0" data-tip="' + attrTip + '" aria-label="' + attrTip + '"></span>';
+        return '<span class="wbs-credit-segment" style="--wbs-credit-alpha:' + creditOpacity(segment.expiresAt ? (Number(segment.expiresAt) - Date.now()) / 86400000 : null).toFixed(5) + ';flex:' + weight.toFixed(4) + ' 1 0" title="' + attrTip + '" data-tip="' + attrTip + '" aria-label="' + attrTip + '"></span>';
       }).join('');
       return '<div class="wbs-credit-bar" role="img" aria-label="积分到期分布">' + cells + '</div>';
     }

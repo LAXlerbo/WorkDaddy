@@ -1075,6 +1075,12 @@
       return composerHasContent(ed);
     }
     var composerStats = (function () {
+      // 代际自清理：热重注入或 daemon 重启重挂产生多份实例时，只有最新代允许保留状态条与定时器，
+      // 旧实例在下一次检查中发现代际过期即自停并移除 DOM（防止私有 el 被删后下一轮又 append 复活）。
+      window.__wbsComposerStatsGen = (Number(window.__wbsComposerStatsGen) || 0) + 1;
+      var gen = window.__wbsComposerStatsGen;
+      function isLatestGen() { return window.__wbsComposerStatsGen === gen; }
+      var registry = window.__wbsComposerStatsRegistry || (window.__wbsComposerStatsRegistry = []);
       var el = null, timer = null, enabled = false, sid = '', epoch = 0, busy = false;
       var lastCost = null, lastRead = 0, observed = 0, due = 0;
       var MODE_KEY = 'workdaddy.session.composerStatsMode', mode = 'stream';
@@ -1178,6 +1184,7 @@
         sid = id; epoch++; busy = false; lastCost = null; observed = 0; lastRead = 0; due = 0;
       }
       function place() {
+        if (!isLatestGen()) { setEnabled(false); return false; }
         if (!enabled) return false;
         var match = WBS_COMPAT.findComposerToolbar(document), anchor = match && match.element;
         var area = anchor && anchor.closest('.conversation-input-area');
@@ -1190,9 +1197,10 @@
         }
         var id = sessionId(), changed = id !== sid;
         if (changed) reset(id);
+        // 每次挂载前都清扫非本实例持有的同 id 节点：两个按钮同处 grid-area 1/1 右对齐会完全重叠。
+        var stale = document.querySelectorAll('#wbs-composer-stats');
+        for (var i = 0; i < stale.length; i++) { if (stale[i] !== el) stale[i].remove(); }
         if (!el) {
-          var stale = document.querySelectorAll('#wbs-composer-stats');
-          for (var i = 0; i < stale.length; i++) stale[i].remove();
           el = document.createElement('button');
           el.type = 'button'; el.id = 'wbs-composer-stats'; el.className = 'wbs-composer-stats';
           el.setAttribute('data-wbs-i18n-skip', '1');
@@ -1217,6 +1225,7 @@
       }
       function refresh() { return !document.hidden && place() ? readCost() : Promise.resolve(); }
       function tick() {
+        if (!isLatestGen()) { setEnabled(false); return; }
         if (document.hidden || !place()) return;
         var st = currentStream(), now = Date.now();
         // 每秒只检查状态；结算后合并刷新，避开服务端 5 秒缓存，不逐帧扫描日志。
@@ -1228,17 +1237,25 @@
         draw();
       }
       function setEnabled(v) {
-        var next = !!v;
-        if (next === enabled) return;
-        enabled = next;
-        if (timer) { clearInterval(timer); timer = null; }
-        if (!enabled) {
+        var next = !!v && isLatestGen();
+        if (!next) {
+          enabled = false;
+          if (timer) { clearInterval(timer); timer = null; }
           if (el) { el.remove(); el = null; }
           reset(''); return;
         }
+        if (enabled) return;
+        enabled = true;
         refresh(); timer = setInterval(tick, 1000);
       }
-      return { setEnabled: setEnabled, sync: place, refresh: refresh, toggle: toggle };
+      var ctrl = { setEnabled: setEnabled, sync: place, refresh: refresh, toggle: toggle };
+      registry.push(ctrl);
+      // 新实例启动时停掉注册表里所有历史代实例（不止 window.__wbsComposerStats 最后一个引用，杜绝漏网）。
+      for (var ri = 0; ri < registry.length - 1; ri++) {
+        try { if (registry[ri] && typeof registry[ri].setEnabled === 'function') registry[ri].setEnabled(false); } catch (e) {}
+      }
+      if (registry.length > 20) registry.splice(0, registry.length - 20);
+      return ctrl;
     })();
     try { window.__wbsComposerStats = composerStats; } catch (_) {}
     composerStats.setEnabled(!!sessState.composerStats);
@@ -1256,6 +1273,7 @@
       clearTimeout(stashSyncThrottle);
       // 节流 30ms：比 120ms 响应更快（接近原生 React 按钮的体感），仍能合并快速连续触发
       stashSyncThrottle = setBuildTimeout(function () {
+        if (!alive) return;
         composerStats.sync();
         // 登录、设置等页面没有会话锚点时隐藏两个按钮；不保留上个页面的固定坐标。
         if (isWelcomePage() || !insertStash()) {

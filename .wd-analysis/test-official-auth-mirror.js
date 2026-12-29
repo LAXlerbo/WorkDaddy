@@ -33,6 +33,17 @@ function writeAuth(file, uid) {
   }), 'utf8');
 }
 
+// platform.js 的扩展登录目录根按平台不同：Windows %LOCALAPPDATA%、macOS ~/Library/Application Support、
+// Linux $XDG_DATA_HOME。测试夹具必须跟随宿主机平台，否则 macOS/Linux 下写出的文件不在 lib.js 的扫描范围内。
+function legacyAuthDir(tmp) {
+  const support = process.platform === 'win32'
+    ? path.join(tmp, 'localappdata')
+    : process.platform === 'darwin'
+      ? path.join(tmp, 'home', 'Library', 'Application Support')
+      : path.join(tmp, 'xdg-data');
+  return path.join(support, 'CodeBuddyExtension', 'Data', 'Public', 'auth');
+}
+
 function runIsolated(tmp, extraEnv, code) {
   const env = Object.assign({}, process.env, {
     WBSWITCH_PROFILE: 'workbuddy-cn',
@@ -43,6 +54,8 @@ function runIsolated(tmp, extraEnv, code) {
     CODEBUDDY_CONFIG_DIR: path.join(tmp, 'config'),
     HOME: path.join(tmp, 'home'),
     USERPROFILE: path.join(tmp, 'home'),
+    XDG_DATA_HOME: path.join(tmp, 'xdg-data'),
+    XDG_CONFIG_HOME: path.join(tmp, 'xdg-config'),
   }, extraEnv);
   if (!Object.prototype.hasOwnProperty.call(extraEnv || {}, 'CODEBUDDY_AUTH_FILE_PATH')) delete env.CODEBUDDY_AUTH_FILE_PATH;
   const out = execFileSync(process.execPath, ['-e', code, LIB], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
@@ -55,7 +68,7 @@ try {
   const tmpA = path.join(tmp, 'caseA');
   const officialA = path.join(tmpA, 'home', '.workbuddy', 'auth', 'workbuddy-desktop.info');
   writeAuth(officialA, 'u-initial');
-  const legacyA = path.join(tmpA, 'localappdata', 'CodeBuddyExtension', 'Data', 'Public', 'auth', 'workbuddy-desktop.info');
+  const legacyA = path.join(legacyAuthDir(tmpA), 'workbuddy-desktop.info');
   writeAuth(legacyA, 'u-old');
   writeAuth(path.join(tmpA, 'data', 'accounts', 'u-target.info'), 'u-target');
   const a = runIsolated(tmpA, {}, `
@@ -78,7 +91,7 @@ try {
   const tmpB = path.join(tmp, 'caseB');
   const officialB = path.join(tmpB, 'home', '.workbuddy', 'auth', 'workbuddy-desktop.info');
   writeAuth(officialB, 'u-b');
-  const legacyDirB = path.join(tmpB, 'localappdata', 'CodeBuddyExtension', 'Data', 'Public', 'auth');
+  const legacyDirB = legacyAuthDir(tmpB);
   writeAuth(path.join(tmpB, 'data', 'accounts', 'u-b.info'), 'u-b');
   const b = runIsolated(tmpB, {}, `
     const lib = require(process.argv[1]);
@@ -91,7 +104,7 @@ try {
 
   // C
   const tmpC = path.join(tmp, 'caseC');
-  const legacyC = path.join(tmpC, 'localappdata', 'CodeBuddyExtension', 'Data', 'Public', 'auth', 'workbuddy-desktop.info');
+  const legacyC = path.join(legacyAuthDir(tmpC), 'workbuddy-desktop.info');
   writeAuth(legacyC, 'u-c');
   writeAuth(path.join(tmpC, 'data', 'accounts', 'u-c.info'), 'u-c');
   const c = runIsolated(tmpC, {}, `

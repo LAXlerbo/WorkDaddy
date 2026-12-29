@@ -79,8 +79,9 @@ test('A13 静默刷新不退出批量模式', () => {
 });
 
 test('A14 静默刷新保住滚动位置', () => {
-  assert.match(loadFn, /var listScroll = silent \? listEl\.scrollTop : 0;/);
-  assert.match(loadFn, /if \(silent\) listEl\.scrollTop = listScroll;/);
+  assert.ok(loadFn.includes("var scroller = sessionsPane.querySelector('#wbs-sess-main-card') || listEl;"));
+  assert.match(loadFn, /var listScroll = silent \? scroller\.scrollTop : 0;/);
+  assert.match(loadFn, /if \(silent\) scroller\.scrollTop = listScroll;/);
 });
 
 test('A15 静默失败不清空列表（网络抖一下不该把界面擦成错误页）', () => {

@@ -72,8 +72,8 @@
         '<label class="wbs-switch"><input type="checkbox" id="wbs-sess-fork" aria-label="分支到新会话"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '<div class="wbs-nd-row">' +
-        '<span class="wbs-nd-title">输入区状态条</span>' +
-        '<span class="wbs-nd-hint">在输入框下方右侧显示实时速度与调用统计（默认开启）</span>' +
+        '<span class="wbs-nd-title">对话实时速率</span>' +
+        '<span class="wbs-nd-hint">实时显示对话生成速度与缓存命中率</span>' +
         '<label class="wbs-switch"><input type="checkbox" id="wbs-sess-composer-stats"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '<div class="wbs-nd-row">' +
@@ -102,6 +102,16 @@
         '<span class="wbs-nd-title">中文思考</span>' +
         '<span class="wbs-nd-hint">写入全局自定义指令，影响所有会话。代码和路径保留原文。</span>' +
         '<label class="wbs-switch" title="开启后模型用简体中文思考（写入全局自定义指令）"><input type="checkbox" id="wbs-sess-zh-reasoning"><span class="wbs-switch-slider"></span></label>' +
+        '</div>' +
+        '<div class="wbs-nd-row" id="wbs-account-pref-row">' +
+        '<span class="wbs-nd-title">切号同步模型与思考强度</span>' +
+        '<span class="wbs-nd-hint">把刚使用账号的默认模型与思考强度带到目标账号（不含权限设置）</span>' +
+        '<label class="wbs-switch" title="跟随源账号同步默认模型与思考强度，默认关闭"><input type="checkbox" id="wbs-account-pref-switch"><span class="wbs-switch-slider"></span></label>' +
+        '</div>' +
+        '<div class="wbs-nd-row" id="wbs-fast-switch-row">' +
+        '<span class="wbs-nd-title">切号免重启刷新（实验）</span>' +
+        '<span class="wbs-nd-hint">切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认关闭）</span>' +
+        '<label class="wbs-switch" title="实验性免重启切号，失败自动回退重启，默认关闭"><input type="checkbox" id="wbs-fast-switch"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '</div>' +
         '<div class="wbs-pcard" id="wbs-ask-card" style="display:none">' +
@@ -480,7 +490,59 @@
       });
       sync();
     }
+    function wireAccountPrefSync() {
+      if (!enhancePane) return;
+      var sw = enhancePane.querySelector('#wbs-account-pref-switch');
+      if (!sw) return;
+      function paint(d) { sw.checked = !!(d && d.enabled); }
+      function sync() {
+        enhanceRead(sw, function () { return api('/api/account-pref-sync'); }, function (d) {
+          if (!d || typeof d.enabled !== 'boolean') throw new Error('读取失败');
+          paint(d);
+        });
+      }
+      sw.addEventListener('change', function () {
+        var next = sw.checked;
+        sw.disabled = true;
+        api('/api/account-pref-sync-set', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ enabled: next }),
+        }).then(function (d) {
+          if (!d || !d.ok || d.enabled !== next) throw new Error('保存失败');
+          paint(d);
+          toast(next ? '已开启切号同步默认模型与思考强度' : '已关闭切号同步模型与思考强度', false, root);
+        }).catch(function (e) {
+          sw.checked = !next;
+          toast('设置失败: ' + (e.message || e), true, root);
+        }).then(function () { sw.disabled = false; });
+      });
+      sync();
+    }
     function wireEnhancePane() {
+      try { wireAccountPrefSync(); } catch (e) { /* 开关失败不影响增强页 */ }
+      try {
+        var fastSw = enhancePane.querySelector('#wbs-fast-switch');
+        if (fastSw) {
+          enhanceRead(fastSw, function () { return api('/api/fast-switch'); }, function (d) { fastSw.checked = !!(d && d.enabled); });
+          fastSw.addEventListener('change', function () {
+            var next = fastSw.checked;
+            fastSw.disabled = true;
+            api('/api/fast-switch-set', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ enabled: next }),
+            }).then(function (d) {
+              if (!d || !d.ok || d.enabled !== next) throw new Error('保存失败');
+              fastSw.checked = !!(d && d.enabled);
+              toast(next ? '已开启实验性免重启切号（失败将自动回退重启）' : '已关闭实验性免重启切号', false, root);
+            }).catch(function (e) {
+              fastSw.checked = !next;
+              toast('设置失败: ' + (e.message || e), true, root);
+            }).then(function () { fastSw.disabled = false; });
+          });
+        }
+      } catch (e) { /* 实验开关失败不影响增强页 */ }
       try { buildGatewayCard(); } catch (e) { /* 卡片失败不影响既有面板 */ }
       try { wireUpdatePolicy(); } catch (e) { /* 卡片失败不影响既有面板 */ }
       try { wireModelSwitchGuard(); } catch (e) { /* 卡片失败不影响既有面板 */ }

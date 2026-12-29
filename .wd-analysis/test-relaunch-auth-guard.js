@@ -35,6 +35,17 @@ function writeJson(file, text) {
   fs.writeFileSync(file, text, 'utf8');
   return file;
 }
+
+// platform.js 的扩展登录目录根按平台不同；测试夹具必须跟随宿主机平台。
+function legacyAuthDir(tmp) {
+  const support = process.platform === 'win32'
+    ? path.join(tmp, 'localappdata')
+    : process.platform === 'darwin'
+      ? path.join(tmp, 'home', 'Library', 'Application Support')
+      : path.join(tmp, 'xdg-data');
+  return path.join(support, 'CodeBuddyExtension', 'Data', 'Public', 'auth');
+}
+
 function isolatedEnv(tmp, extra) {
   const env = Object.assign({}, process.env, {
     WBSWITCH_PROFILE: 'workbuddy-cn',
@@ -45,6 +56,8 @@ function isolatedEnv(tmp, extra) {
     CODEBUDDY_CONFIG_DIR: path.join(tmp, 'home', '.workbuddy'),
     HOME: path.join(tmp, 'home'),
     USERPROFILE: path.join(tmp, 'home'),
+    XDG_DATA_HOME: path.join(tmp, 'xdg-data'),
+    XDG_CONFIG_HOME: path.join(tmp, 'xdg-config'),
   }, extra || {});
   if (!extra || !('CODEBUDDY_AUTH_FILE_PATH' in extra)) delete env.CODEBUDDY_AUTH_FILE_PATH;
   if (!extra || !('WBSWITCH_AUTH_FILE' in extra)) delete env.WBSWITCH_AUTH_FILE;
@@ -76,7 +89,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-relaunch-guard-'));
     writeJson(officialReg + '.logged-out', 'marker-keep');
     // 备份目标账号（lib backupPath 期望 utf8 json）
     writeJson(path.join(tmpA, 'data', 'accounts', 'u-target.info'), authDoc('u-target'));
-    const legacyDir = path.join(tmpA, 'localappdata', 'CodeBuddyExtension', 'Data', 'Public', 'auth');
+    const legacyDir = legacyAuthDir(tmpA);
 
     const out = execFileSync(process.execPath, ['-e', `
       const lib = require(process.argv[1]);

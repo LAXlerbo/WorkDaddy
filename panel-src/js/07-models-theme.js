@@ -1590,6 +1590,7 @@
         // 恢复上次停的那一页。放在 preload 之后：恢复会触发目标页的懒构建，
         // 排在后面可避免首帧闪一下「账号」再跳走。
         if (newlyOpened) { try { restorePanelTab(0); } catch (_) {} }
+        if (typeof checkSelfRepairTipInit === 'function') { try { checkSelfRepairTipInit(); checkSelfRepairTabVisit(); } catch (_) {} }
         // ⚠️ 只有「用户亲手打开」才上报：automation（daemon 程序化开合）与 restore（重注入还原）都不算。
         if (newlyOpened && !(options && (options.automation || options.restore))) {
           // 熔断：任何未知链路导致的开合自激都在这里止血（10 秒内超过 4 次就不再上报）。

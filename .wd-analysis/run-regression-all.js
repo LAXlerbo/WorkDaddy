@@ -71,7 +71,15 @@ const SUITES = [
   ['test-memory-inheritance.js', 28],
   ['test-memory-cross-channel.js', 13],  // AI 工作交接：来源隔离、确认快照、模型请求、异常及面板编辑复制
   ['test-memory-paths.js', 27],  // 两处体检的账号目录、档案范围及旧版兼容
-  ['test-memory-governance.js', 106],  // B2 记忆治理巡检：三层分层判据（云端/用户级/工作区/日档）+ 四类错层假阳性必须被排掉（中缀路径 / HTTP 路由 / 通配 / `..`）+ 死指针只认反引号路径且排占位符 + **只提醒不自动改写**（fix.kind 恒为 paste、counts.autoFixable 恒为 0、无 /api/memory-audit/fix 路由）+ mac 白名单两处 + CRLF 纪律
+  ['test-memory-governance.js', 106],
+  ['test-sentry-frames.js', 12],
+  ['test-session-db-busy.js', 14],
+  ['test-account-pref-sync.js', 17],
+  ['test-fast-switch-nav.js', 18],
+  ['test-plan-sort-slim.js', 15],
+  ['test-switch-settle-hardlink.js', 14],
+  ['test-switch-flow-modal.js', 13],
+  ['test-visual-audit-polish.js', 15], ['test-self-repair-automation.js', 27], ['test-self-repair-onboarding.js', 18], ['test-session-autocopy-semantics.js', 32], ['test-composer-stats-singleton.js', 10],  // B2 记忆治理巡检：三层分层判据（云端/用户级/工作区/日档）+ 四类错层假阳性必须被排掉（中缀路径 / HTTP 路由 / 通配 / `..`）+ 死指针只认反引号路径且排占位符 + **只提醒不自动改写**（fix.kind 恒为 paste、counts.autoFixable 恒为 0、无 /api/memory-audit/fix 路由）+ mac 白名单两处 + CRLF 纪律
   ['test-structured-error.js', 102],  // F2 第二期（渲染层结构化错误）+ A3（模型级冷却）：形状无关扫描（多字段容错/不误报/循环与深度安全）+ 合成观测「无信号时与 F2 之前逐字相同」+ CDP 表达式自包含且伪页面真跑（幂等/抗 adapter 重建/sink 不外抛/环上限）+ isUsableForFailover 第 4 参 modelId（不传零变化）+ pickFailoverTarget 透传 + 切片反向守卫 + mac 白名单
   ['test-usage-unified-credit.js', 52],  // 2026-09-23 统一用量看板积分口径：同 id 只计一次（含旧实现 3× 对照）+ 权威源 credit_usage_records 三维聚合 + 兜底去重 + 窗口过滤 + 看板模板占位符/转义/内联脚本可解析 + daemon queryCredit 接线与「分子分母同区间」守卫；同日补 F 组（会话排行标题装配）：来源标注不留空白 + 第三方已给标题**也要脱敏**（官方自动标题＝首条提问截断）+ 血缘接回原始 id（缺 sessionIndex 就接不回）+ 查不到留空计 unresolved 不编造 + 快照只收非空真标题
   ['test-session-titles.js', 18],  // 2026-09-23 会话排行标题多源解析（修「未命名会话」）：解析优先级不许乱序（db→血缘→快照→正文 aiTitle→客户端缓存→首条提问）+ 两套 id 桥接（副本 jsonl 文件名 ↔ 内容 sessionId 互为别名，正反双向）+ 脱敏（凭据/手机号一律打码，含官方标题）+ 纪律（查不到返回空不编造 / 快照只增不减 / root 缺失只砍正文桥接不抛）
@@ -193,7 +201,7 @@ const SUITES = [
   // 到期 alpha 反转、积分归属富悬浮与 P2 反馈闭环。含纯函数真跑（alpha / fold）。
   ['test-panel-source-sync.js', 6],  // 2026-12-16 面板源码拆分到 panel-src/{js,ui}；inject.js 为生成物且必须同步
   ['test-panel-overview.js', 15],  // 今日账号摘要、同步进展与临期积分
-  ['test-tooltip.js', 23],  // 统一悬浮提示：title 接管/还原、i18n、Esc、切页、滚动收起
+  ['test-tooltip.js', 14],  // 原生 title 提示：不劫持/移除 title、无自定义浮层、积分分段 title、无 MutationObserver 触发
   ['test-panel-ux-phase2.js', 75],  // 2026-12-08 补 Bug1 切号强制关限流弹窗/uid 不串号（F1-F10）+ Bug2 Phase2 文案 i18n（G1-G10）：55 → 75
   // 2026-12-08 自动接管防无限循环专项：全池限流首轮即停、切号 0 次、双向窗口与 tried 去重。
   ['test-failover-loop-guard.js', 20],

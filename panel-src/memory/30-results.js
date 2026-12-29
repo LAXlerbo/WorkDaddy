@@ -2,6 +2,8 @@
     if (!ui || disposed) return;
     const focus = list.contains(document.activeElement) ? document.activeElement.dataset.key : '';
     const y = ui.scroll.scrollTop;
+    ui.writeLock=undefined; // Newly rendered actions also need the current lock.
+    list.dataset.view=mode();
     list.replaceChildren();
     if (S.loading) list.append(note(t('读取中…','Loading…')));
     else if (S.viewError) list.append(row(el('span','ckm-err',S.viewError),button(t('重试','Retry'),()=>reload())));
@@ -25,13 +27,21 @@
     const names={order:['订单','Order'],money:['金额','Amount'],shipment:['船期','Shipping'],party:['客户','Client'],tech:['技术','Technical'],decision:['决定','Decision'],contact:['联系人','Contact']};
     return Object.hasOwn(names,k)?t(...names[k]):t('其他','Other');
   }
+  // Ranked matches need not be contiguous. Only mark an actual literal occurrence.
+  function readingText(cls,text,query) {
+    const node=el('div',cls), source=String(text??''), word=query.trim();
+    const at=word ? source.indexOf(word) : -1;
+    if (at<0) node.textContent=source;
+    else node.append(source.slice(0,at),el('mark','ckm-match',word),source.slice(at+word.length));
+    return node;
+  }
   function factCard(f,editable=true) {
     const card=el('article','ckm-fact'+(f.expired?' off':''));
     const head=row(el('span','ckm-fact-k k-'+f.kind,kindLabel(f.kind)),note(stamp(f.validFrom||f.createdAt)));
     if (f.expired) head.append(el('span','ckm-bad',t('已失效','Expired')+' · '+stamp(f.validTo)));
     if (f.exact) head.append(note(t('精确匹配','Exact match')));
     if (f.hits) head.append(el('span','ckm-hitn',t('命中 ','Used ')+num(f.hits)+t(' 次',' times')));
-    card.append(head,el('div','ckm-fact-text',f.text));
+    card.append(head,readingText('ckm-fact-text',f.text,editable?S.fq:''));
     if (editable) {
       const bar=row(); bar.classList.add('ckm-fact-foot');
       if (f.srcSegId) bar.append(button(t('看原话','View source'),()=>showSource(f),'ckm-fact-src','src'+f.id));
@@ -44,7 +54,8 @@
   function renderFacts() {
     const n=S.facts.length;
     const cap=S.fq.trim()?30:200;
-    list.append(note(t('本会话 · 显示 '+n+' 条事实','This session · '+n+' facts shown')+(n===cap?t('（已达显示上限）',' (limit reached)'):'')+(S.fstat?.live!=null?t('　全库有效 ',' · Library live: ')+num(S.fstat.live):'')));
+    const summary=note((S.fq.trim()?t('本会话匹配 ','Matches in this session: '):t('本会话事实 ','Session facts: '))+num(n)+(n===cap?t('（已达显示上限）',' (limit reached)'):''));
+    summary.classList.add('ckm-result-heading'); list.append(summary);
     if (!n) {
       const tip=S.fq ? t('没有匹配的事实。试试其他关键词或包含已失效的事实。','No match. Try other words or include expired facts.') : !session()?.indexed ? t('这条会话还没有索引。先索引对话，再提炼事实。','Index the conversation before extracting facts.') : t('这里会显示从对话中提炼的结论。可立即提炼，或在设置中开启自动提炼。','Extract facts now or enable auto-extraction in Settings.');
       list.append(empty(tip));
@@ -76,10 +87,11 @@
       const head=row(el('span','ckm-fact-k',roleName(timeline?'user':r.role)),note([r.time,r.tool,r.seq!=null?'#'+r.seq:''].filter(Boolean).join(' · ')));
       if (r.dup>1) head.append(el('span','ckm-dup','×'+r.dup));
       if (searching && r.lastHit!==undefined) head.append(el('span','ckm-hitn',r.lastHit?t('上次命中 ','Last hit ')+stamp(r.lastHit):t('首次命中','First hit')));
-      const text=String(r.text||''); const message=el('div','ckm-text',text.slice(0,600));
+      const text=String(r.text||''), query=searching?S.q:'';
+      const message=readingText('ckm-text',text.slice(0,600),query);
       card.append(head,message);
       if (text.length>600) {
-        const more=button(t('展开全文','Show full message'),()=>{ message.textContent=text; more.remove(); }); card.append(more);
+        const more=button(t('展开全文','Show full message'),()=>{ message.replaceWith(readingText('ckm-text',text,query)); more.remove(); }); card.append(more);
       }
       for (const c of r.context||[]) if (!c.self) card.append(note(roleName(c.role)+' · '+(c.time||'')+'　'+c.text));
       list.append(card);
@@ -95,12 +107,14 @@
     const remove=button(t('删除选中','Remove selected')+' ('+n+')',()=>dropMany(selected),'danger','selected');
     remove.disabled=!n||!!S.busy||!S.stat?.available||S.stat.memoryUiVersion!==45;
     if (n) remove.dataset.write='1';
-    list.append(row(all,remove,action(t('删除列表全部','Remove all listed'),()=>dropMany(ids),'danger','dropall')));
+    const batch=row(all,remove,el('span','ckm-grow'),action(t('删除列表全部','Remove all listed'),()=>dropMany(ids),'danger','dropall'));
+    batch.classList.add('ckm-batch'); list.append(batch);
     for (const item of arr) {
       const check=el('input'); check.type='checkbox'; check.className='ckm-mgr-cb'; check.checked=S.picked.has(item.sid); check.dataset.key='pick'+item.sid;
       check.onchange=()=>{if(check.checked) S.picked.add(item.sid); else S.picked.delete(item.sid); render();};
       const label=el('label','ckm-mgr-label');
-      const main=el('span','ckm-grow',titleOf(item.sid));
+      const main=el('span','ckm-grow');
+      main.append(el('span','ckm-mgr-title',item.title || item.sid.slice(0,8)));
       main.append(note([item.short,item.sizeMB+' MB',num(item.valid)+t(' 条有效',' memories'),item.active?t('当前','Current'):'',item.followed?t('跟踪中','Tracked'):''].filter(Boolean).join(' · ')));
       label.append(check,main);
       const line=row(label,button(t('查看','View'),()=>pickSession(item.sid)),action(t('删除','Remove'),()=>dropMany([item.sid]),'danger','drop'+item.sid));

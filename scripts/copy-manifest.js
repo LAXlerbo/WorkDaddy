@@ -274,6 +274,9 @@ function sortPlan(plan, options = {}) {
   const uid = String(options.uid || '');
   const now = num(options.now) || Date.now();
   const measure = typeof options.measure === 'function' ? options.measure : null;
+  // 预同步瘦身：skipMeasure=true 时绝不做现场同步递归体积分档（排序先后不影响复制/跳过判据）。
+  // 缓存可信用缓存、不可信用缓存值标 stale、未命中记 0（字段必须都是数字，避免比较器 NaN）。
+  const skipMeasure = options.skipMeasure === true;
   const measured = [];
   const tiers = { 0: 0, 1: 0, 2: 0, 3: 0 };
   let fromList = 0;
@@ -292,6 +295,12 @@ function sortPlan(plan, options = {}) {
       out.sizeSource = hit.payloadSplit === false ? 'manifest-no-payload' : 'manifest';
       if (hit.payloadSplit !== false) listSplit += 1;
       fromList += 1;
+    } else if (skipMeasure) {
+      out.bytes = hit ? num(hit.bytes) : 0;
+      out.files = hit ? num(hit.files) : 0;
+      out.workspaceBytes = hit ? num(hit.payloadBytes) : 0;
+      out.workspaceFiles = hit ? num(hit.payloadFiles) : 0;
+      out.sizeSource = hit ? 'manifest-stale' : 'unmeasured';
     } else if (measure) {
       const stats = measure(wbHome, id) || {};
       out.bytes = num(stats.bytes);

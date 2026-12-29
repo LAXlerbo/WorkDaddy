@@ -142,7 +142,7 @@
   languageObserver=new MutationObserver(localize); languageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-wbs-language']});
   window.__ckm={state:S, mount, teardown, activate, render, search:doSearch, recent:()=>change('recent'), timeline:()=>change('timeline'), status:refresh, sessions:refresh, pick:pickSession, follow:toggleFollow, followMany, indexNow:actIndex, drop:()=>dropMany([targetSid()]), bind:reportBind, openSid:readOpenSid};
   mount();
-  track(setInterval(mount,1200));
+  track(setInterval(mount,4000));
   track(setTimeout(reportBind,600));
   track(setInterval(reportBind,2000));
   track(setInterval(()=>{ if (visible()) refresh(true); },8000));

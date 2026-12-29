@@ -40,9 +40,10 @@ section('A. P-1 复制跳过特殊文件（daemon.js:fs.cp 加 filter）');
 const cpCall = /fsMod\.promises\.cp\(from, to, \{[\s\S]{0,400}?\}\)/.exec(daemonSrc);
 ok(!!cpCall && /filter:\s*onlyCopyable/.test(cpCall[0]),
   'A1 复制调用带 filter（否则 socket / 设备文件会让整份复制失败）', cpCall ? cpCall[0].slice(0, 120) : 'not found');
-ok(/const onlyCopyable = \(src\) => \{[\s\S]{0,400}?isSymbolicLink\(\)/.test(daemonSrc),
+ok(daemonSrc.includes('const onlyCopyable = (src, dest) => isCopyableSessionEntry(fsMod, src, dest);')
+  && /function isCopyableSessionEntry\([\s\S]{0,500}?isSymbolicLink\(\)/.test(daemonSrc),
   'A2 ⭐⭐ filter **放行符号链接**（少了它 = 静默丢链接，那才是真回归）');
-ok(/const onlyCopyable = \(src\) => \{[\s\S]{0,400}?catch \(_\) \{ return false; \}/.test(daemonSrc),
+ok(/function isCopyableSessionEntry\([\s\S]{0,200}?try \{ st = fsMod\.lstatSync\(src\); \} catch \(_\) \{ return false; \}/.test(daemonSrc),
   'A3 filter 有 try/catch（EACCES 本身就发生在 lstat ⇒ 必须兜住，不能让它冒泡）');
 
 // 行为层：在与生产**等价**的 filter 下真跑一次 fs.cp，验证「链接被复制、目录/文件正常」

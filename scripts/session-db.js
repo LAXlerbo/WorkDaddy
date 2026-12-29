@@ -390,13 +390,69 @@ function runCli(command, args, input) {
   });
 }
 
+// 写锁争用兜底：WorkBuddy 宿主与 daemon 共用 sessions 库，并发写入时会撞 SQLITE_BUSY。
+// ⚠️ node:sqlite 是同步执行：PRAGMA busy_timeout 太长会在锁未释放时把整个 daemon 事件循环
+// 卡死（实测设 2000ms 时同进程 setTimeout 的释放锁回调也被阻塞到超时后才跑）。
+// 因此刻意用小超时（默认 250ms）+ 异步退避重试：让出事件循环给外部释放锁与面板请求。
+const DEFAULT_DB_BUSY_TIMEOUT_MS = 250;
+const DEFAULT_DB_WRITE_ATTEMPTS = 5;
+
+function normalizeBusyTimeoutMs(value) {
+  if (value === undefined || value === null || value === '') return DEFAULT_DB_BUSY_TIMEOUT_MS;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return DEFAULT_DB_BUSY_TIMEOUT_MS;
+  return Math.min(30000, Math.floor(n));
+}
+
+function normalizeWriteAttempts(value) {
+  if (value === undefined || value === null || value === '') return DEFAULT_DB_WRITE_ATTEMPTS;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(8, Math.floor(n));
+}
+
+function isSqliteBusyError(error) {
+  const code = String((error && (error.code || error.errcode)) || '');
+  return /SQLITE_BUSY|SQLITE_LOCKED/i.test(code) || /database is locked|database table is locked|sqlite busy|sqlite locked|database is busy|\blocked\b|\bbusy\b/i.test(String((error && error.message) || error || ''));
+}
+
+function delayMs(ms) {
+  if (!ms) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function applyBusyTimeout(db, busyTimeoutMs) {
+  if (!db || typeof db.exec !== 'function' || busyTimeoutMs <= 0) return;
+  try { db.exec('PRAGMA busy_timeout = ' + busyTimeoutMs); } catch (_) {}
+}
+
 function createSessionDb(options = {}) {
   const dbPath = String(options.dbPath || '');
   if (!dbPath) throw new Error('缺少 sqlite 数据库路径');
+  const busyTimeoutMs = normalizeBusyTimeoutMs(options.busyTimeoutMs);
+  const writeAttempts = normalizeWriteAttempts(options.writeAttempts);
+  const backoffBaseMs = options.backoffBaseMs !== undefined && options.backoffBaseMs !== null
+    ? Math.max(0, Number(options.backoffBaseMs) || 0) : 80;
   const sqliteModule = options.disableNodeSqlite
     ? null
     : (Object.prototype.hasOwnProperty.call(options, 'nodeSqlite') ? options.nodeSqlite : loadNodeSqlite());
   const sqliteCommand = options.sqliteCommand || process.env.WORKDADDY_SQLITE3 || 'sqlite3';
+
+  async function runWithBusyRetry(fn, label) {
+    let lastError = null;
+    for (let attempt = 0; attempt < writeAttempts; attempt += 1) {
+      if (attempt > 0) await delayMs(backoffBaseMs * attempt);
+      try {
+        return await fn();
+      } catch (error) {
+        lastError = error;
+        if (!isSqliteBusyError(error) || attempt >= writeAttempts - 1) {
+          throw new Error(`${label}: ${String((error && error.message) || error)}`);
+        }
+      }
+    }
+    throw new Error(`${label}: ${String((lastError && lastError.message) || lastError)}`);
+  }
 
   if (sqliteModule && typeof sqliteModule.DatabaseSync === 'function') {
     return {
@@ -406,6 +462,7 @@ function createSessionDb(options = {}) {
         let db;
         try {
           db = new sqliteModule.DatabaseSync(dbPath, { readOnly: true });
+          applyBusyTimeout(db, busyTimeoutMs);
           return db.prepare(sql).all(...values).map((row) => Object.fromEntries(Object.entries(row)));
         } catch (error) {
           throw new Error(`sqlite 查询失败: ${error.message}`);
@@ -415,43 +472,49 @@ function createSessionDb(options = {}) {
       },
       async run(sql, params = []) {
         const values = normalizeParameters(sql, params);
-        let db;
-        try {
-          db = new sqliteModule.DatabaseSync(dbPath);
-          const result = db.prepare(sql).run(...values);
-          return { changes: Number(result.changes), lastInsertRowid: result.lastInsertRowid };
-        } catch (error) {
-          throw new Error(`sqlite 写入失败: ${error.message}`);
-        } finally {
-          if (db) { try { db.close(); } catch (_) {} }
-        }
+        return runWithBusyRetry(async () => {
+          let db;
+          try {
+            db = new sqliteModule.DatabaseSync(dbPath);
+            applyBusyTimeout(db, busyTimeoutMs);
+            const result = db.prepare(sql).run(...values);
+            return { changes: Number(result.changes), lastInsertRowid: result.lastInsertRowid };
+          } finally {
+            if (db) { try { db.close(); } catch (_) {} }
+          }
+        }, 'sqlite 写入失败');
       },
       async transaction(statements) {
         const preparedStatements = normalizeTransactionStatements(statements);
-        let db;
-        try {
-          db = new sqliteModule.DatabaseSync(dbPath);
-          db.exec('BEGIN IMMEDIATE');
-          const results = preparedStatements.map((statement) => {
-            const result = db.prepare(statement.sql).run(...statement.params);
-            return { changes: Number(result.changes), lastInsertRowid: result.lastInsertRowid };
-          });
-          db.exec('COMMIT');
-          return results;
-        } catch (error) {
-          if (db) { try { db.exec('ROLLBACK'); } catch (_) {} }
-          throw new Error(`sqlite 事务失败: ${error.message}`);
-        } finally {
-          if (db) { try { db.close(); } catch (_) {} }
-        }
+        return runWithBusyRetry(async () => {
+          let db;
+          try {
+            db = new sqliteModule.DatabaseSync(dbPath);
+            applyBusyTimeout(db, busyTimeoutMs);
+            db.exec('BEGIN IMMEDIATE');
+            const results = preparedStatements.map((statement) => {
+              const result = db.prepare(statement.sql).run(...statement.params);
+              return { changes: Number(result.changes), lastInsertRowid: result.lastInsertRowid };
+            });
+            db.exec('COMMIT');
+            return results;
+          } catch (error) {
+            if (db) { try { db.exec('ROLLBACK'); } catch (_) {} }
+            throw error;
+          } finally {
+            if (db) { try { db.close(); } catch (_) {} }
+          }
+        }, 'sqlite 事务失败');
       },
     };
   }
 
+  const pragmaLine = busyTimeoutMs > 0 ? `PRAGMA busy_timeout = ${busyTimeoutMs};\n` : '';
   return {
     backend: 'sqlite3-cli',
     async all(sql, params = []) {
       const compiled = bindCliSql(sql, params);
+      // 只读 -json 模式不能拼 PRAGMA 输出（部分 SQLite 版本会多返回一行 busy_timeout），避免破坏 JSON 数组形状。
       const stdout = await runCli(sqliteCommand, ['-readonly', '-json', dbPath], `${compiled}\n`);
       if (!stdout.trim()) return [];
       try {
@@ -464,8 +527,10 @@ function createSessionDb(options = {}) {
     },
     async run(sql, params = []) {
       const compiled = bindCliSql(sql, params);
-      await runCli(sqliteCommand, [dbPath], `${compiled}\n`);
-      return { changes: null, lastInsertRowid: null };
+      return runWithBusyRetry(async () => {
+        await runCli(sqliteCommand, [dbPath], `${pragmaLine}${compiled}\n`);
+        return { changes: null, lastInsertRowid: null };
+      }, 'sqlite 写入失败');
     },
     async transaction(statements) {
       const preparedStatements = normalizeTransactionStatements(statements);
@@ -473,7 +538,9 @@ function createSessionDb(options = {}) {
         const compiled = bindCliSql(statement.sql, statement.params);
         return statement.hasTrailingSemicolon ? compiled : compiled + '\n;';
       }).join('\n');
-      await runCli(sqliteCommand, ['-bail', dbPath], `BEGIN IMMEDIATE;\n${sql}\nCOMMIT;\n`);
+      await runWithBusyRetry(async () => {
+        await runCli(sqliteCommand, ['-bail', dbPath], `${pragmaLine}BEGIN IMMEDIATE;\n${sql}\nCOMMIT;\n`);
+      }, 'sqlite 事务失败');
       return preparedStatements.map(() => ({ changes: null, lastInsertRowid: null }));
     },
   };
@@ -481,6 +548,8 @@ function createSessionDb(options = {}) {
 
 module.exports = {
   bindCliSql,
+  isSqliteBusyError,
+  normalizeBusyTimeoutMs,
   createSessionDb,
   normalizeSessionIdBatch,
   parameterCount,

@@ -10,7 +10,7 @@
   const S = window.__ckmState = {
     mode: ['facts','recent','timeline','search','manage'].includes(old.mode) ? old.mode : 'facts',
     selSid: old.selSid || '', fq: old.fq || '', q: old.q || '', deep: !!old.deep, fexp: !!old.fexp,
-    adv:false, detail:false, injOpen:false, fent:false, fcons:false, entPick:'', consOpen:'',
+    adv:false, detail:false, handoffOpen:false, injOpen:false, fent:false, fcons:false, entPick:'', consOpen:'',
     sessions:[], list:null, stat:null, inj:null, tsw:null, facts:[], items:[], hits:[], ents:[],
     picked:new Set(), busy:'', note:'', err:'', loading:false, ready:false, stale:false
   };

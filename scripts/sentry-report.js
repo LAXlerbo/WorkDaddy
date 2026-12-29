@@ -13,7 +13,7 @@ const https = require('https');
 const crypto = require('crypto');
 const plat = require('./platform.js');
 
-const DEFAULT_DSN = 'https://6cc1bae83102c222717df3b6e74ae9d4@o4511947624939520.ingest.us.sentry.io/4511947692572672';
+const DEFAULT_DSN = 'https://bd48bee6c95aecb6aeead25953e79e8e@o4512683011604480.ingest.us.sentry.io/4512683061542913';
 const CLIENT = 'workdaddy-sentry/1';
 const HOME = os.homedir();
 const PROFILE_ID = String(process.env.WBSWITCH_PROFILE || 'workbuddy-cn').trim().toLowerCase();
@@ -260,6 +260,30 @@ async function flushOutbox() {
   }
 }
 
+// 把 V8 的 stack 字符串转成 Sentry 约定的 frames（由外向内：调用者在前、抛出点在最后）。
+function parseStackFrames(stack) {
+  if (typeof stack !== 'string' || !stack) return [];
+  const frames = [];
+  for (const rawLine of stack.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line.startsWith('at ')) continue;
+    const m = /^at\s+(?:(.+?)\s+\((.+):(\d+):(\d+)\)|(.+):(\d+):(\d+))$/.exec(line);
+    if (!m) continue;
+    const filename = m[2] || m[5];
+    const lineno = Number(m[3] || m[6]);
+    const colno = Number(m[4] || m[7]);
+    if (!Number.isFinite(lineno) || !Number.isFinite(colno)) continue;
+    frames.push({
+      filename: redactText(filename).slice(0, 300),
+      function: m[1] ? String(m[1]).slice(0, 120) : null,
+      lineno,
+      colno,
+      in_app: !filename.startsWith('node:'),
+    });
+  }
+  return frames.slice(0, 50).reverse();
+}
+
 function makeEvent({ stage, message, level = 'error', tags = {}, extra = {}, exception = null }) {
   const version = readVersion();
   const event = {
@@ -291,7 +315,7 @@ function makeEvent({ stage, message, level = 'error', tags = {}, extra = {}, exc
   };
   if (exception) {
     const error = exception instanceof Error ? exception : new Error(String(exception));
-    event.exception = { values: [{ type: error.name || 'Error', value: redactText(error.message), stacktrace: { frames: [] } }] };
+    event.exception = { values: [{ type: error.name || 'Error', value: redactText(error.message), stacktrace: { frames: parseStackFrames(error.stack) } }] };
     if (error.stack) event.extra.stack = redactText(error.stack);
   }
   return event;
@@ -374,6 +398,7 @@ async function cli() {
 
 module.exports = {
   persistentInstallationId,
+  parseStackFrames,
   captureMessage,
   captureException,
   flushOutbox,

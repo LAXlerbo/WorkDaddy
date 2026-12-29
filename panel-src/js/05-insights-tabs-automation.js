@@ -244,6 +244,10 @@
     var fullSize = null;
     function panelText(zh, en) { return WBS_LANGUAGE === 'en' ? en : zh; }
     function updatePanelLabels() {
+      if (sessionsPane && sessionsPane.dataset.built && sessionsPane.dataset.guideLang !== WBS_LANGUAGE) {
+        updateSessionGuideBar();
+        updateSessFilterSummary();
+      }
       var compact = panel.classList.contains('wbs-quick');
       if (dashboard) dashboard.paint();
       if (panelShell) panelShell.sync(compact);
@@ -332,6 +336,49 @@
     try { window.__wbsRememberTab = rememberTab; } catch (_) {}
     try { window.__wbsRestoreTab = restorePanelTab; } catch (_) {}
 
+    var SELF_REPAIR_TASK_ID = 'plugin-self-repair';
+    var SELF_REPAIR_SEEN_KEY = 'wbs.selfRepairIntro.seen.v1';
+    var SELF_REPAIR_TOAST_ID = 'wbs-self-repair-guide-toast';
+    var SELF_REPAIR_SCRIPT_TIP_MSG = '新增「Agent 插件自动修复」：遇到插件异常可交给 Agent 自查修复。打开左侧「自动化」tab 查看详情。';
+    function selfRepairTipSeen() {
+      try { return localStorage.getItem(SELF_REPAIR_SEEN_KEY) === '1'; } catch (_) { return false; }
+    }
+    function writeSelfRepairTipSeen() {
+      try { localStorage.setItem(SELF_REPAIR_SEEN_KEY, '1'); } catch (_) {}
+    }
+    function setSelfRepairTabDot(on) {
+      var tabs = root.querySelectorAll('.wbs-tab[data-tab="automations"]');
+      for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle('wbs-tab-dot', !!on);
+    }
+    function dismissSelfRepairScriptTip() {
+      try { if (window.__wbsToastRuntime && window.__wbsToastRuntime.dismiss) window.__wbsToastRuntime.dismiss(SELF_REPAIR_TOAST_ID); } catch (_) {}
+    }
+    function checkSelfRepairTipInit() {
+      if (selfRepairTipSeen()) { setSelfRepairTabDot(false); return; }
+      setSelfRepairTabDot(true);
+      if (window.__wbsSelfRepairTipToastFired) return;
+      window.__wbsSelfRepairTipToastFired = true;
+      try {
+        if (window.__wbsToastRuntime && window.__wbsToastRuntime.show) {
+          window.__wbsToastRuntime.show({ id: SELF_REPAIR_TOAST_ID, level: 'info', duration: 60000, message: SELF_REPAIR_SCRIPT_TIP_MSG });
+          return;
+        }
+      } catch (_) {}
+      toast(SELF_REPAIR_SCRIPT_TIP_MSG, false, root);
+    }
+    function checkSelfRepairTabVisit() {
+      if (selfRepairTipSeen()) return;
+      var pane = root.querySelector('.wbs-pane[data-pane="automations"]');
+      if (!pane || !pane.classList.contains('active')) return;
+      writeSelfRepairTipSeen();
+      setSelfRepairTabDot(false);
+      dismissSelfRepairScriptTip();
+      if (automationPane && typeof automationPane.__wbsShowSelfRepairIntro === 'function') {
+        try { automationPane.__wbsShowSelfRepairIntro(); } catch (_) {}
+      }
+    }
+    checkSelfRepairTipInit();
+
     function switchTab(name) {
       if (name !== 'account' && dashboard) dashboard.preferences.close(false);
       if (name !== 'models') closeModelOverlays();
@@ -389,6 +436,7 @@
       }
       if (name === 'about' && aboutPane && !aboutPane.dataset.built) buildAboutPane();
       if (name === 'settings' && settingsPane && !settingsPane.dataset.built) buildSettingsPane();
+      if (name === 'automations') checkSelfRepairTabVisit();
     }
     var tabBtns = root.querySelectorAll('.wbs-tab');
     for (var ti = 0; ti < tabBtns.length; ti++) {
@@ -400,7 +448,7 @@
     function buildAutomationPane() {
       if (!automationPane) return;
       automationPane.dataset.built = '1';
-      var automationState = { tasks: [], runs: [], examples: [], selected: {}, batchMode: false, editingId: null, pollTimer: null, reviewPollTimer: null, reviewingId: null, stopping: {}, agentDraft: '', agentCreating: false, discovery: null, discoveryLoading: true, discoveryError: '' };
+      var automationState = { tasks: [], runs: [], examples: [], selected: {}, batchMode: false, editingId: null, pollTimer: null, reviewPollTimer: null, reviewingId: null, stopping: {}, agentDraft: '', agentCreating: false, selfRepairStarting: false, discovery: null, discoveryLoading: true, discoveryError: '' };
       function defaultTask() {
         return { schemaVersion: 3, id: 'task_' + Date.now().toString(36), name: '新自动化任务', description: '', enabled: true, concurrency: { policy: 'skip' }, trigger: { type: 'manual', oncePerNavigation: true }, variables: {}, steps: [] };
       }
@@ -502,7 +550,11 @@
           });
         }
         // 列表里可展示的任务（隐藏掉入口已在别处的内置任务）
-        var found = automationState.tasks.filter(matchesTask);
+        var found = automationState.tasks.filter(matchesTask).sort(function (a, b) {
+          var ap = a && a.id === SELF_REPAIR_TASK_ID ? 0 : 1;
+          var bp = b && b.id === SELF_REPAIR_TASK_ID ? 0 : 1;
+          return ap - bp;
+        });
         var totals = { all: found.length, running: 0, attention: 0, off: 0, ready: 0 };
         var visibleTasks = found.filter(function (task) {
           var flag = taskFlag(task);
@@ -545,7 +597,8 @@
           var action = running ? '<button type="button" class="wbs-auto-icon wbs-auto-run-btn is-running' + (stopping ? ' is-stopping' : '') + '" data-auto-stop="' + escAttr(run.id) + '" title="' + (stopping ? '正在安全停止' : '停止本次执行') + '" aria-label="' + (stopping ? '正在安全停止' : '停止本次执行') + '" aria-busy="true"' + (stopping ? ' disabled' : '') + '>' + (stopping ? AUTO_STOPPING_SVG : AUTO_STOP_SVG) + '</button>'
             : task.manualRunnable ? '<button type="button" class="wbs-auto-icon wbs-auto-run-btn" data-auto-run="' + escAttr(task.id) + '" title="立即运行" aria-label="立即运行">' + MODEL_ENABLE_SVG + '</button>' : '';
           var reviewing = automationState.reviewingId === task.id;
-          var more = '<details class="wbs-auto-more"><summary title="更多任务操作" aria-label="更多任务操作">' + AUTO_MORE_SVG + '</summary><div class="wbs-auto-more-menu"><button type="button" class="wbs-auto-menu-item" data-auto-review="' + escAttr(task.id) + '"' + (automationState.reviewingId ? ' disabled' : '') + '>' + (reviewing ? '评估中…' : '安全评估') + '</button><button type="button" class="wbs-auto-menu-item" data-auto-logs="' + escAttr(task.id) + '">运行日志</button><button type="button" class="wbs-auto-menu-item" data-auto-edit="' + escAttr(task.id) + '">编辑</button><button type="button" class="wbs-auto-menu-item" data-auto-copy="' + escAttr(task.id) + '">复制</button><button type="button" class="wbs-auto-menu-item danger" data-auto-delete="' + escAttr(task.id) + '">删除</button></div></details>';
+          var selfRepairMenuItem = task.id === SELF_REPAIR_TASK_ID ? '<button type="button" class="wbs-auto-menu-item" data-auto-self-repair="1">Agent 自查修复</button>' : '';
+          var more = '<details class="wbs-auto-more"><summary title="更多任务操作" aria-label="更多任务操作">' + AUTO_MORE_SVG + '</summary><div class="wbs-auto-more-menu">' + selfRepairMenuItem + '<button type="button" class="wbs-auto-menu-item" data-auto-review="' + escAttr(task.id) + '"' + (automationState.reviewingId ? ' disabled' : '') + '>' + (reviewing ? '评估中…' : '安全评估') + '</button><button type="button" class="wbs-auto-menu-item" data-auto-logs="' + escAttr(task.id) + '">运行日志</button><button type="button" class="wbs-auto-menu-item" data-auto-edit="' + escAttr(task.id) + '">编辑</button><button type="button" class="wbs-auto-menu-item" data-auto-copy="' + escAttr(task.id) + '">复制</button><button type="button" class="wbs-auto-menu-item danger" data-auto-delete="' + escAttr(task.id) + '">删除</button></div></details>';
           row.innerHTML = '<div class="wbs-auto-row-head">' + check +
             '<div class="wbs-auto-main"><div class="wbs-auto-name"' + (wbsBuiltinAutomationText(task, 'name') ? '' : ' data-wbs-i18n-skip="1"') + ' title="' + escAttr(task.name) + '">' + esc(task.name) + '</div>' +
             (task.description ? '<div class="wbs-auto-description"' + (wbsBuiltinAutomationText(task, 'description') ? '' : ' data-wbs-i18n-skip="1"') + ' title="' + escAttr(task.description) + '">' + esc(task.description) + '</div>' : '') +
@@ -1259,6 +1312,64 @@
         });
         submit.addEventListener('click', function () { generateAgentTask(mask); });
       }
+      function showSelfRepairDialog(opts) {
+        opts = opts || {};
+        closePanelModal((panel || root).querySelector('#wbs-auto-self-repair-mask'));
+        var mask = document.createElement('div'); mask.id = 'wbs-auto-self-repair-mask'; mask.className = 'wbs-modal-mask wbs-modal-mask-panel wbs-auto-dialog-mask';
+        mask.innerHTML = '<div class="wbs-modal wbs-auto-agent-modal wbs-auto-self-repair-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-auto-self-repair-title"><div class="wbs-modal-title" id="wbs-auto-self-repair-title">插件自查修复</div><p class="wbs-auto-agent-intro">当插件出现面板打不开、悬浮球消失或功能异常且无法自行恢复时，把排障交给 WorkBuddy Agent，在新的会话里自动检查并修复。</p><div class="wbs-self-repair-points"><div>先只读检查后台状态、CDP 连接和 daemon.log 近期报错</div><div>面板丢失时自动重新注入；后台卡死时只重启后台服务</div><div>涉及重启客户端或修改文件前会先征求你的同意</div><div>不打印令牌、不删除账号与会话数据，结尾附脱敏反馈总结</div></div><p class="wbs-auto-agent-hint">将在新的 WorkBuddy 会话中执行；若调试连接已断开，可点「复制提示词」手动发给 Agent。</p><div class="wbs-auto-import-error" id="wbs-auto-self-repair-error" role="alert" hidden></div><div class="wbs-modal-actions"><button class="wbs-modal-btn" data-auto-close type="button">取消</button><button class="wbs-modal-btn" id="wbs-auto-self-repair-copy" type="button">复制提示词</button><button class="wbs-modal-btn wbs-modal-ok" id="wbs-auto-self-repair-submit" type="button">交给 Agent 自查修复</button></div></div>';
+        mountAutomationModal(mask);
+        var promptCache = opts.prompt || '';
+        var copyBtn = mask.querySelector('#wbs-auto-self-repair-copy');
+        var submitBtn = mask.querySelector('#wbs-auto-self-repair-submit');
+        var errBox = mask.querySelector('#wbs-auto-self-repair-error');
+        if (opts.error) {
+          errBox.hidden = false;
+          errBox.textContent = String(opts.error) + (WBS_LANGUAGE === 'en' ? ' — you can copy the prompt instead and paste it to the Agent manually.' : ' — 可点击「复制提示词」后手动发给 Agent。');
+        }
+        api('/api/self-repair/prompt?lang=' + (WBS_LANGUAGE === 'en' ? 'en' : 'zh')).then(function (res) {
+          if (res && res.prompt && !opts.prompt) promptCache = res.prompt;
+        }).catch(function () {});
+        function doCopy(text) {
+          function fallback() {
+            try {
+              var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+              document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+              return true;
+            } catch (_) { return false; }
+          }
+          var showDone = function (ok) {
+            copyBtn.textContent = ok ? '已复制' : '复制失败';
+            applyI18n(mask);
+            setTimeout(function () { if (copyBtn && copyBtn.ownerDocument && copyBtn.isConnected) { copyBtn.textContent = '复制提示词'; applyI18n(mask); } }, 1500);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () { showDone(true); }, function () { showDone(fallback()); });
+          } else showDone(fallback());
+        }
+        copyBtn.addEventListener('click', function () {
+          if (promptCache) return doCopy(promptCache);
+          api('/api/self-repair/prompt?lang=' + (WBS_LANGUAGE === 'en' ? 'en' : 'zh')).then(function (res) {
+            promptCache = (res && res.prompt) || '';
+            if (promptCache) doCopy(promptCache);
+          }).catch(function (e) { errBox.hidden = false; errBox.textContent = e.message || '获取提示词失败'; });
+        });
+        submitBtn.addEventListener('click', function () {
+          if (automationState.selfRepairStarting) return;
+          automationState.selfRepairStarting = true;
+          submitBtn.disabled = true;
+          closePanelModal(mask);
+          setOpen(false);
+          api('/api/self-repair/agent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ language: WBS_LANGUAGE }) }).then(function () {
+            automationState.selfRepairStarting = false;
+            toast('已启动 Agent 自查修复，请在新的排障会话中查看进展', false, root);
+          }).catch(function (error) {
+            automationState.selfRepairStarting = false;
+            setOpen(true, { automation: true }); switchTab('automations');
+            var fallbackPrompt = (error && error.payload && error.payload.prompt) || promptCache || '';
+            showSelfRepairDialog({ error: (error && error.message) || '启动失败', prompt: fallbackPrompt });
+          });
+        });
+      }
       function exportAutomationTasks() {
         var ids = selectedIds();
         if (!ids.length || automationState.exporting) return;
@@ -1331,7 +1442,7 @@
         if (typeof window.__wbsStartAutomationPicker === 'function') window.__wbsStartAutomationPicker();
         else toast('元素拾取器尚未加载', true, root);
       }
-      automationPane.innerHTML = '<div class="wbs-pcard wbs-auto-card"><div class="wbs-auto-toolbar"><div class="wbs-pcard-title">任务列表<span class="wbs-pcard-sub" id="wbs-auto-count"></span></div><button class="wbs-sess-bbtn wbs-auto-new-btn" type="button" id="wbs-auto-new">新建任务</button><details class="wbs-auto-tools"><summary>自动化工具</summary><div class="wbs-auto-tools-panel"><div class="wbs-auto-normal-actions" id="wbs-auto-normal-actions"><button class="wbs-sess-bbtn wbs-auto-pick-btn is-loading" type="button" id="wbs-auto-discover" disabled>' + AUTO_DISCOVER_SVG + '<span>正在发现…</span></button><button class="wbs-sess-bbtn wbs-auto-pick-btn" type="button" id="wbs-auto-pick">' + AUTO_PICK_SVG + '<span>拾取元素</span></button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-create">让 WorkBuddy 帮我创建</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-sched">定时发送</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-import" title="选择 JSON 或 ZIP 任务文件">' + IMPORT_ICON + '<span>导入</span></button><input type="file" id="wbs-auto-import-file" accept=".json,.zip,application/json,application/zip" hidden><button class="wbs-sess-bbtn" type="button" id="wbs-auto-batch">批量操作</button><button type="button" class="wbs-auto-textbtn" id="wbs-auto-cap">查看接口说明</button></div><div class="wbs-auto-batch-actions" id="wbs-auto-batch-actions" style="display:none"><span class="wbs-auto-batch-count" id="wbs-auto-batch-count">已选 0</span><button class="wbs-sess-bbtn" type="button" id="wbs-auto-select-all">全选</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-export" disabled>' + EXPORT_ICON + '<span>导出</span></button><button class="wbs-sess-bbtn wbs-sess-delbtn" type="button" id="wbs-auto-batch-apply">' + TRASH_SVG + '<span>删除选中</span></button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-batch-cancel">取消</button></div></div></details></div><div class="wbs-auto-list" id="wbs-auto-list"></div></div>';
+      automationPane.innerHTML = '<div class="wbs-pcard wbs-auto-card"><div class="wbs-auto-toolbar"><div class="wbs-pcard-title">任务列表<span class="wbs-pcard-sub" id="wbs-auto-count"></span></div><button class="wbs-sess-bbtn wbs-auto-new-btn" type="button" id="wbs-auto-new">新建任务</button><details class="wbs-auto-tools"><summary>自动化工具</summary><div class="wbs-auto-tools-panel"><div class="wbs-auto-normal-actions" id="wbs-auto-normal-actions"><button class="wbs-sess-bbtn wbs-auto-pick-btn is-loading" type="button" id="wbs-auto-discover" disabled>' + AUTO_DISCOVER_SVG + '<span>正在发现…</span></button><button class="wbs-sess-bbtn wbs-auto-pick-btn" type="button" id="wbs-auto-pick">' + AUTO_PICK_SVG + '<span>拾取元素</span></button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-create">让 WorkBuddy 帮我创建</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-self-repair">插件自查修复</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-sched">定时发送</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-import" title="选择 JSON 或 ZIP 任务文件">' + IMPORT_ICON + '<span>导入</span></button><input type="file" id="wbs-auto-import-file" accept=".json,.zip,application/json,application/zip" hidden><button class="wbs-sess-bbtn" type="button" id="wbs-auto-batch">批量操作</button><button type="button" class="wbs-auto-textbtn" id="wbs-auto-cap">查看接口说明</button></div><div class="wbs-auto-batch-actions" id="wbs-auto-batch-actions" style="display:none"><span class="wbs-auto-batch-count" id="wbs-auto-batch-count">已选 0</span><button class="wbs-sess-bbtn" type="button" id="wbs-auto-select-all">全选</button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-export" disabled>' + EXPORT_ICON + '<span>导出</span></button><button class="wbs-sess-bbtn wbs-sess-delbtn" type="button" id="wbs-auto-batch-apply">' + TRASH_SVG + '<span>删除选中</span></button><button class="wbs-sess-bbtn" type="button" id="wbs-auto-batch-cancel">取消</button></div></div></details></div><div class="wbs-auto-list" id="wbs-auto-list"></div></div>';
       var taskCard = automationPane.querySelector('.wbs-auto-card');
       var taskToolbar = taskCard.querySelector('.wbs-auto-toolbar');
       var taskList = taskCard.querySelector('#wbs-auto-list');
@@ -1474,6 +1585,7 @@
       automationPane.querySelector('#wbs-auto-pick').addEventListener('click', startPicker);
       automationPane.querySelector('#wbs-auto-cap').addEventListener('click', showCapabilities);
       automationPane.querySelector('#wbs-auto-create').addEventListener('click', showExamples);
+      automationPane.querySelector('#wbs-auto-self-repair').addEventListener('click', function () { showSelfRepairDialog(); });
       automationPane.querySelector('#wbs-auto-discover').addEventListener('click', showAutomationDiscovery);
       automationPane.querySelector('#wbs-auto-batch').addEventListener('click', function () { automationState.batchMode = true; automationPane.querySelector('#wbs-auto-normal-actions').style.display = 'none'; automationPane.querySelector('#wbs-auto-batch-actions').style.display = 'flex'; syncBatchControls(); render(); });
       automationPane.querySelector('#wbs-auto-select-all').addEventListener('click', function () { var shouldSelect = !allSelected(); selectableTasks().forEach(function (task) { automationState.selected[task.id] = shouldSelect; }); render(); syncBatchControls(); });
@@ -1497,10 +1609,11 @@
           .finally(function () { e.target.disabled = false; });
       });
       automationPane.querySelector('#wbs-auto-list').addEventListener('click', function (e) {
-        var button = e.target.closest && e.target.closest('button[data-auto-run],button[data-auto-stop],button[data-auto-logs],button[data-auto-edit],button[data-auto-copy],button[data-auto-delete],button[data-auto-review]');
+        var button = e.target.closest && e.target.closest('button[data-auto-run],button[data-auto-stop],button[data-auto-logs],button[data-auto-edit],button[data-auto-copy],button[data-auto-delete],button[data-auto-review],button[data-auto-self-repair]');
         if (!button || !automationPane.querySelector('#wbs-auto-list').contains(button)) return;
         e.preventDefault();
         e.stopPropagation();
+        if (button.getAttribute('data-auto-self-repair')) { showSelfRepairDialog(); return; }
         var id = button.getAttribute('data-auto-run') || button.getAttribute('data-auto-stop') || button.getAttribute('data-auto-logs') || button.getAttribute('data-auto-edit') || button.getAttribute('data-auto-copy') || button.getAttribute('data-auto-delete') || button.getAttribute('data-auto-review');
         if (!id) return;
         var task = automationState.tasks.filter(function (item) { return item.id === id; })[0];
@@ -1551,6 +1664,26 @@
       // （强制布局）。2026-09-23 实测：面板全程关闭时它仍以 ~0.7Hz 重绘，独占主线程 42%。
       // 改为「可见才轮询」；切到本页时由 switchTab 主动补一次 load。
       automationPane.__wbsReload = load;
+      automationPane.__wbsShowSelfRepairIntro = showSelfRepairIntroBanner;
+      function showSelfRepairIntroBanner() {
+        if (!automationPane) return;
+        var old = automationPane.querySelector('#wbs-self-repair-intro');
+        if (old) return;
+        var banner = document.createElement('div');
+        banner.id = 'wbs-self-repair-intro';
+        banner.className = 'wbs-self-repair-intro';
+        banner.setAttribute('role', 'region');
+        banner.setAttribute('aria-label', '新功能提示');
+        banner.innerHTML = '<div class="wbs-self-repair-intro-head"><span class="wbs-self-repair-new-badge" data-wbs-i18n-skip="1">NEW</span><b>新功能：Agent 插件自动修复</b><button type="button" class="wbs-self-repair-intro-x" data-sr-intro-close aria-label="关闭提示">×</button></div>' +
+          '<p class="wbs-self-repair-intro-body">插件异常（如面板丢失、后台卡死、功能无响应）时，现在可一键交给 Agent 自动排查并做无损修复。后台也已新增自动巡检与恢复引导，任务默认排在第一位。</p>' +
+          '<div class="wbs-self-repair-intro-actions"><button type="button" class="wbs-modal-btn" data-sr-intro-close>知道了</button><button type="button" class="wbs-modal-btn wbs-modal-ok" data-sr-intro-run>立即体验 Agent 自查修复</button></div>';
+        function closeBanner() { if (banner.parentNode) banner.parentNode.removeChild(banner); }
+        banner.querySelectorAll('[data-sr-intro-close]').forEach(function (btn) { btn.addEventListener('click', closeBanner); });
+        banner.querySelector('[data-sr-intro-run]').addEventListener('click', function () { closeBanner(); showSelfRepairDialog(); });
+        var listEl = automationPane.querySelector('#wbs-auto-list');
+        if (listEl && listEl.parentNode) listEl.parentNode.insertBefore(banner, listEl); else automationPane.appendChild(banner);
+        applyI18n(banner);
+      }
       automationState.pollTimer = setInterval(function () {
         if (!wbsPanelShown() || !wbsTabActive("automations")) return;
         load();

@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 3,
+  "id": "plugin-self-repair",
+  "revision": 1,
+  "name": "插件健康自检与 Agent 修复引导",
+  "description": "每 30 分钟及打开面板时检查后台接口与面板悬浮球注入；异常时先自动无损重注入，恢复失败则提示你一键交给 Agent 自查修复（不切号、不发消息、不消耗积分）。",
+  "enabled": true,
+  "trigger": {
+    "type": "panelOpened",
+    "types": [
+      "panelOpened"
+    ],
+    "oncePerNavigation": true
+  },
+  "schedule": {
+    "type": "interval",
+    "minutes": 30
+  },
+  "variables": {},
+  "steps": [
+    {
+      "op": "logic.catch",
+      "steps": [
+        {
+          "op": "http.request",
+          "method": "GET",
+          "url": "http://workdaddy.local/api/status",
+          "timeoutMs": 5000,
+          "saveAs": "st"
+        },
+        {
+          "op": "logic.assert",
+          "condition": {
+            "left": "{{vars.st.json.ok}}",
+            "operator": "truthy"
+          },
+          "message": "后台状态接口返回异常"
+        },
+        {
+          "op": "logic.if",
+          "condition": {
+            "left": "{{vars.st.json.client.running}}",
+            "operator": "equals",
+            "right": false
+          },
+          "then": [
+            {
+              "op": "log.write",
+              "message": "客户端未运行，本次自检跳过页面注入检查",
+              "params": {}
+            }
+          ],
+          "else": [
+            {
+              "op": "logic.retry",
+              "times": 3,
+              "delayMs": 1500,
+              "steps": [
+                {
+                  "op": "dom.find",
+                  "locator": {
+                    "kind": "css",
+                    "value": ".wbs-fab",
+                    "visible": false
+                  }
+                }
+              ]
+            },
+            {
+              "op": "log.write",
+              "message": "自检正常：后台在线且面板已挂载",
+              "params": {}
+            }
+          ]
+        }
+      ],
+      "onError": [
+        {
+          "op": "log.write",
+          "message": "自检发现异常，开始自动尝试面板重注入 {reason}",
+          "params": {
+            "reason": "{{vars.error.message}}"
+          }
+        },
+        {
+          "op": "logic.catch",
+          "steps": [
+            {
+              "op": "http.request",
+              "method": "POST",
+              "url": "http://workdaddy.local/api/inject",
+              "body": {},
+              "timeoutMs": 20000,
+              "saveAs": "inj"
+            },
+            {
+              "op": "logic.assert",
+              "condition": {
+                "left": "{{vars.inj.json.ok}}",
+                "operator": "truthy"
+              },
+              "message": "自动重新注入未成功"
+            },
+            {
+              "op": "logic.delay",
+              "ms": 2000
+            },
+            {
+              "op": "dom.find",
+              "locator": {
+                "kind": "css",
+                "value": ".wbs-fab",
+                "visible": false
+              }
+            },
+            {
+              "op": "vars.set",
+              "key": "healed",
+              "value": true
+            }
+          ],
+          "onError": [
+            {
+              "op": "vars.set",
+              "key": "healed",
+              "value": false
+            }
+          ]
+        },
+        {
+          "op": "logic.if",
+          "condition": {
+            "left": "{{vars.healed}}",
+            "operator": "truthy"
+          },
+          "then": [
+            {
+              "op": "logic.catch",
+              "steps": [
+                {
+                  "op": "notify.toast",
+                  "level": "success",
+                  "duration": 8000,
+                  "id": "wbs-self-repair-healed",
+                  "message": "检测到 WorkDaddy 运行异常，已自动重新注入恢复。若仍有功能异常，请点「自动化工具 → 插件自查修复」交给 Agent 排查。"
+                }
+              ],
+              "onError": []
+            }
+          ],
+          "else": [
+            {
+              "op": "log.write",
+              "message": "自动恢复未成功，提示用户使用 Agent 自查修复 {reason}",
+              "params": {
+                "reason": "{{vars.error.message}}"
+              }
+            },
+            {
+              "op": "logic.catch",
+              "steps": [
+                {
+                  "op": "notify.toast",
+                  "level": "warning",
+                  "duration": 60000,
+                  "id": "wbs-self-repair-alert",
+                  "message": "WorkDaddy 插件异常，自动恢复未成功。请到「自动化 → 自动化工具 → 插件自查修复」或点本任务的「Agent 修复」菜单，让 Agent 自动自查排障。"
+                }
+              ],
+              "onError": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "onSuccess": [],
+  "onFailure": []
+}

@@ -24,15 +24,15 @@ const TPL = `<!DOCTYPE html>
 :root{
   --bg:#f6f7f9; --surface:#fff; --surface2:#fafbfc; --line:#e6e8ec; --line2:#eef0f3;
   --tx:#16181d; --tx2:#5b6472; --tx3:#8b93a1;
-  --acc:#2563eb;
-  --c-i:#2563eb; --c-o:#f59e0b; --c-cr:#14b8a6; --c-cw:#a855f7; --c-th:#ec4899; --c-credit:#ef4444;
+  --acc:#166534;
+  --c-i:#166534; --c-o:#f59e0b; --c-cr:#14b8a6; --c-cw:#a855f7; --c-th:#ec4899; --c-credit:#ef4444;
   --warn:#b45309; --warn-bg:#fffbeb; --warn-line:#fde68a;
   --radius:12px; --radius-s:8px;
 }
 html[data-theme="dark"]{
   --bg:#0f1115; --surface:#171a20; --surface2:#1c2029; --line:#272c36; --line2:#22262f;
   --tx:#e8eaee; --tx2:#a4acba; --tx3:#79818f;
-  --acc:#60a5fa;
+  --acc:#16a34a;
   --warn:#fbbf24; --warn-bg:#2a2313; --warn-line:#4a3c17;
 }
 *{box-sizing:border-box}

@@ -276,7 +276,10 @@
    *   ③ **冷却期豁免** —— 用户点过「用官方查看器打开」后 10 s 内出现的 tab 一律豁免（见逃生口）。
    *  成本：一次 querySelector 实测 0.02 ms 级，600 ms 一次 ⇒ 可忽略。 */
   function mdqvAdoptTick() {
-    if (window.__wbsGeneration !== WBS_GENERATION) return;      // 旧副本停摆
+    if (window.__wbsGeneration !== WBS_GENERATION) {             // 旧副本自毁定时器，不再永久空转
+      if (mdqvAdoptTimer) { try { clearInterval(mdqvAdoptTimer); } catch (_) {} mdqvAdoptTimer = null; }
+      return;
+    }
     if (!mdqvReadEnabled() || !mdqvReadAdopt()) return;
     var tab = null;
     try {
@@ -303,7 +306,7 @@
       var cur = document.querySelector('.artifact-tab--active[title$=".md"], .artifact-tab--active[title$=".markdown"]');
       if (cur) cur.__wbsAdoptSkip = 1;
     } catch (e) {}
-    mdqvAdoptTimer = setInterval(mdqvAdoptTick, 600);
+    mdqvAdoptTimer = setInterval(mdqvAdoptTick, 1000); // 1s 足够接管自动打开的 md，唤醒频率减半
     try { window.__wbsMdAdoptTimer = mdqvAdoptTimer; } catch (e) {}
   }
 

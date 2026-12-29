@@ -1,5 +1,5 @@
     // ===== 会话 pane（构建：账号/时间筛选 + 按空间分组[默认2条/展开10条] + 刷新 + 批量操作[迁移/删除]）=====
-    var sessionsState = { uid: undefined, currentUid: '', range: 'all', minBytes: 0, all: [], totalBytes: null, list: [], selected: {}, wsExpanded: {}, accounts: [], batchMode: false, autoCopy: null, autoCopyAll: false, autoCopyJob: null, autoCopyPollTimer: null };
+    var sessionsState = { uid: undefined, currentUid: '', range: 'all', minBytes: 0, all: [], totalBytes: null, list: [], syncOnly: false, selected: {}, wsExpanded: {}, accounts: [], batchMode: false, autoCopy: null, autoCopyAll: false, autoCopyJob: null, autoCopyPollTimer: null };
     function isTaskSessionRecordUI(s) {
       // 任务（未选择项目/一次性）会话：以官方 is_playground=1 为准。
       // 普通工作区也用 WorkBuddy\\YYYY-MM-DD-HH-MM-SS 命名，仅凭 cwd 无法区分。
@@ -180,7 +180,7 @@
         costCard.__wbsFoldBound = 1;
         setupFoldCard(costCard, function (collapsed) {
           if (!toggleBtn) return;
-          toggleBtn.textContent = collapsed ? '\u2304' : '\u2303';
+          toggleBtn.innerHTML = shellIcon(collapsed ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6', 16);
           // aria-label 必须跟折叠态相反：收起后读屏应提示「展开」，不能仍播报「折叠」。
           toggleBtn.setAttribute('aria-label', collapsed ? '展开成本详情' : '折叠成本详情');
           applyI18n(toggleBtn);
@@ -229,32 +229,61 @@
       if (!sessionsPane) return;
       sessionsPane.dataset.built = '1';
       sessionsPane.innerHTML =
-        '<div class="wbs-pcard" id="wbs-cost-card">' +
+        '<div class="wbs-pcard" id="wbs-sess-main-card">' +
+        '<div class="wbs-sess-toolbar">' +
+        '<div class="wd-transfer wbs-sess-toolbar-actions">' +
+        '<svg class="wd-transfer-art" viewBox="0 0 202 108" aria-hidden="true" focusable="false" fill="currentColor">' +
+        '<circle cx="154" cy="42" r="24" opacity=".1"/><path opacity=".08" d="M0 108Q44 95 71 71T116 61L143 70Q155 73 176 50T211 37V108Z"/>' +
+        '<path opacity=".12" d="M16 108Q56 93 89 76T147 72Q176 66 206 47V108Z"/><path opacity=".18" d="M60 108Q95 84 127 85T203 66V108Z"/>' +
+        '<path opacity=".28" d="M99 108Q138 96 162 95T207 83V108Z"/><path d="M9 85C15 51 84 70 84 42C84 23 54 38 71 46S108 45 131 30" stroke="currentColor" stroke-width="1.35" stroke-dasharray="3 4" fill="none" opacity=".6" stroke-linecap="round"/>' +
+        '<g stroke="currentColor" stroke-linejoin="round" stroke-width="1.6"><path d="M126 22L172 9L153 45L143 30Z" fill="var(--wbx-surface)"/><path d="M143 30L172 9L136 27L137 38Z"/><path d="M137 38L143 30L146 35Z" opacity=".6"/></g></svg>' +
+        '<details class="wbs-sess-autocopy-guide" id="wbs-sess-autocopy-guide">' +
+        '<summary><span class="wbs-sess-guide-mode" id="wbs-sess-guide-mode">读取中…</span><span class="wbs-sess-guide-help">同步说明' + shellIcon('M6 9l6 6 6-6', 13) + '</span><span class="wbs-sess-guide-brief" id="wbs-sess-guide-brief"></span></summary>' +
+        '<div class="wbs-sess-guide-body" id="wbs-sess-guide-body"></div>' +
+        '</details>' +
+        '<div class="wd-transfer-controls">' +
+        // 立即同步：以当前账号为源，把已开启自动复制的会话同步到指定账号。不切号、不刷新页面。
+        '<button class="wbs-sess-bbtn" type="button" id="wbs-sess-sync-now" title="立即同步：不切换账号，把当前账号已开启自动复制的会话同步到指定账号"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg><span>立即同步</span></button>' +
+        '<button class="wbs-sess-auto-all" type="button" id="wbs-sess-auto-all" role="checkbox" aria-checked="false" aria-label="切号同步全部会话" title="总开关：开启后每次切号前会把当前账号所有会话同步到目标账号（含之后新增）再完成切号，会话多会较慢。开启时下方空间和单条开关由它统一接管">' +
+        '<span class="wbs-sess-auto-all-box" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="2"/><path class="wbs-sess-auto-all-check" d="m4.5 8 2.2 2.2L11.5 5.5"/></svg></span>' +
+        '<span class="wbs-sess-auto-all-label">切号同步全部会话</span>' +
+        '</button>' +
+        '</div></div>' +
+        '<div class="wd-sess-cost" id="wbs-cost-card">' +
         '<div class="wbs-cost-head">' +
         '<span class="wbs-cost-title">当前会话成本</span>' +
         '<span class="wbs-cost-badge" id="wbs-cost-badge">读取中…</span>' +
         '<div class="wbs-cost-head-actions">' +
-        '<button class="wbs-cost-toggle" type="button" id="wbs-cost-toggle" title="折叠/展开成本详情" aria-expanded="true" aria-label="折叠成本详情">\u2303</button>' +
-        '<button class="wbs-cost-copy" type="button" id="wbs-cost-copy" title="复制整个会话为 Markdown" aria-label="复制会话为 Markdown"><span aria-hidden="true">\u29c9</span></button>' +
-        '<button class="wbs-cost-refresh" type="button" id="wbs-cost-refresh" title="重新读取" aria-label="重新读取成本"><span aria-hidden="true">\u21bb</span></button>' +
+        '<button class="wbs-cost-toggle" type="button" id="wbs-cost-toggle" title="折叠/展开成本详情" aria-expanded="true" aria-label="折叠成本详情" aria-controls="wbs-cost-body">\u2303</button>' +
+        '<button class="wbs-cost-copy" type="button" id="wbs-cost-copy" title="复制整个会话为 Markdown" aria-label="复制会话为 Markdown">' + shellIcon('M9 9h11v12H9zM15 6V3H4v12h2', 16) + '</button>' +
+        '<button class="wbs-cost-refresh" type="button" id="wbs-cost-refresh" title="重新读取" aria-label="重新读取成本">' + shellIcon('M20 5v6h-6M20 11a8 8 0 1 0-2 7', 16) + '</button>' +
         '</div>' +
         '</div>' +
         '<div class="wbs-cost-body" id="wbs-cost-body"></div>' +
         '</div>' +
-        '<div class="wbs-pcard" id="wbs-sess-main-card">' +
-        '<div class="wbs-sess-toolbar">' +
+        '<div class="wd-sess-findbar">' +
         '<label class="wd-find wd-list-search">' + shellIcon('M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6') + '<input type="search" id="wd-session-query" placeholder="搜索会话或空间" aria-label="搜索会话或空间" autocomplete="off" spellcheck="false" aria-controls="wbs-sess-list"></label>' +
         '<div class="wbs-sess-filter-row wbs-sess-account-row"><select class="wbs-sess-select" id="wbs-sess-account-select" aria-label="选择要查看的账号" title="选择要查看的账号"><option value="">加载中…</option></select></div>' +
-        '<div class="wbs-sess-toolbar-actions">' +
-        // 立即同步：以当前账号为源，把已开启自动复制的会话同步到指定账号。不切号、不刷新页面。
-        '<button class="wbs-sess-bbtn" type="button" id="wbs-sess-sync-now" title="立即同步：不切换账号，把当前账号已开启自动复制的会话同步到指定账号"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg><span>立即同步</span></button>' +
-        '<button class="wbs-sess-auto-all" type="button" id="wbs-sess-auto-all" role="checkbox" aria-checked="false" aria-label="自动复制所有会话" title="切换账号时自动复制当前账号的所有会话，包括之后新增的会话">' +
-        '<span class="wbs-sess-auto-all-box" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="12" height="12" rx="2"/><path class="wbs-sess-auto-all-check" d="m4.5 8 2.2 2.2L11.5 5.5"/></svg></span>' +
-        '<span class="wbs-sess-auto-all-label">自动同步所有会话</span>' +
-        '</button>' +
-        '<details class="wbs-sess-tools"><summary>会话工具</summary><div class="wbs-sess-tools-panel">' +
+        '<details class="wbs-sess-tools"><summary>' + shellIcon('M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4', 15) + '会话工具</summary><div class="wbs-sess-tools-panel">' +
         '<button class="wbs-sess-bbtn" type="button" id="wbs-sess-batch">批量操作</button>' +
         '<button class="wbs-sess-bbtn" type="button" id="wbs-sess-import" title="从加密文件导入会话">' + IMPORT_ICON + '<span>导入</span></button>' +
+        // 云端残留：桌面删除只删本机，手机端/其它电脑读的是云端那份（删除不会通知云端）。
+        // 这里做「检测 + 清理」；跨账号的残留必须切到那个账号才删得掉（云侧按当前登录账号鉴权）。
+        '<div class="wbs-cloud-card collapsed" id="wbs-cloud-card">' +
+        '<div class="wbs-cloud-head" id="wbs-cloud-head" role="button" tabindex="0" aria-expanded="false">' +
+        '<span class="wbs-cloud-caret" aria-hidden="true"></span>' +
+        '<span class="wbs-cloud-title">云端残留</span>' +
+        '<span class="wbs-cloud-summary" id="wbs-cloud-summary"></span>' +
+        '</div>' +
+        '<div class="wbs-cloud-body wbs-fold-body" id="wbs-cloud-body">' +
+        '<div class="wbs-cloud-note">删除会话只删本机；手机端、其它电脑看到的是云端那份，不会跟着消失。</div>' +
+        '<div class="wbs-cloud-bar">' +
+        '<button class="wbs-sess-bbtn" type="button" id="wbs-cloud-check">检测</button>' +
+        '<span class="wbs-cloud-status" id="wbs-cloud-status"></span>' +
+        '</div>' +
+        '<div class="wbs-cloud-result" id="wbs-cloud-result"></div>' +
+        '</div>' +
+        '</div>' +
         '</div></details>' +
         '</div>' +
         '<span class="wbs-sess-count" id="wbs-sess-count" role="status" aria-atomic="true"></span>' +
@@ -267,9 +296,8 @@
         '<button class="wbs-sess-bbtn wbs-sess-delbtn" type="button" id="wbs-sess-delete-all" style="display:none" title="强制跨账号级联：删除选中会话及所有账号里的同源副本（不区分主从）">' + TRASH_SVG + '<span>删除所有账号副本</span></button>' +
         '<button class="wbs-sess-bbtn wbs-sess-done" type="button" id="wbs-sess-done">取消</button>' +
         '</div>' +
-        '</div>' +
         '<details class="wbs-sess-filter-panel">' +
-        '<summary><span class="wbs-sess-filter-label">筛选</span><span class="wbs-sess-filter-summary" id="wbs-sess-filter-summary"></span></summary>' +
+        '<summary><span class="wbs-sess-filter-label">' + shellIcon('M3 5h18M6 12h12M10 19h4', 15) + '筛选</span><span class="wbs-sess-filter-summary" id="wbs-sess-filter-summary" data-wbs-i18n-skip></span></summary>' +
         '<div class="wbs-sess-filters">' +
         '<div class="wbs-sess-filter-row"><span class="wbs-sess-flabel">时间</span><div class="wbs-sess-seg" id="wbs-sess-range-seg">' +
         '<button class="wbs-sess-seg-btn" type="button" data-range="today">今天</button>' +
@@ -285,6 +313,7 @@
         '</div></div>' +
         '</div>' +
         '</details>' +
+        '</div>' +
         // 自动复制进度条：常驻在筛选行之下；切号会整页 reload，状态由
         // /api/sessions/auto-copy/active 恢复（见 watchAutoCopyProgress）。
         '<div class="wbs-sess-progress" id="wbs-sess-progress" role="status" aria-live="polite">' +
@@ -308,23 +337,6 @@
         '<div class="wbs-sess-copy-detail"></div><div class="wbs-sess-copy-track" role="progressbar" aria-label="会话同步进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="wbs-sess-copy-fill"></span></div>' +
         '</div>' +
         '<input type="file" id="wbs-sess-import-file" accept=".wds,.json,application/json,application/octet-stream" style="display:none">' +
-        // 云端残留：桌面删除只删本机，手机端/其它电脑读的是云端那份（删除不会通知云端）。
-        // 这里做「检测 + 清理」；跨账号的残留必须切到那个账号才删得掉（云侧按当前登录账号鉴权）。
-        '<div class="wbs-cloud-card collapsed" id="wbs-cloud-card">' +
-        '<div class="wbs-cloud-head" id="wbs-cloud-head" role="button" tabindex="0" aria-expanded="false">' +
-        '<span class="wbs-cloud-caret" aria-hidden="true"></span>' +
-        '<span class="wbs-cloud-title">云端残留</span>' +
-        '<span class="wbs-cloud-summary" id="wbs-cloud-summary"></span>' +
-        '</div>' +
-        '<div class="wbs-cloud-body wbs-fold-body" id="wbs-cloud-body">' +
-        '<div class="wbs-cloud-note">删除会话只删本机；手机端、其它电脑看到的是云端那份，不会跟着消失。</div>' +
-        '<div class="wbs-cloud-bar">' +
-        '<button class="wbs-sess-bbtn" type="button" id="wbs-cloud-check">检测</button>' +
-        '<span class="wbs-cloud-status" id="wbs-cloud-status"></span>' +
-        '</div>' +
-        '<div class="wbs-cloud-result" id="wbs-cloud-result"></div>' +
-        '</div>' +
-        '</div>' +
         '<div class="wbs-sess-list" id="wbs-sess-list"></div>' +
         '</div>' +
         '<div class="wbs-modal-mask" id="wbs-sess-modal" style="display:none">' +
@@ -565,10 +577,10 @@
         sessionsState.currentUid = curUid;
         var curName = '当前账号';
         for (var i = 0; i < accts.length; i++) if (accts[i].uid === curUid) curName = accts[i].nickname || curName;
-        var html = '<option value="">' + esc(curName) + '</option>';
+        var html = '<option value="" data-wbs-i18n-skip>' + esc(curName) + '</option>';
         accts.forEach(function (a) {
           if (a.uid === curUid) return;
-          html += '<option value="' + escAttr(a.uid) + '">' + esc(a.nickname || '账号' + a.uid.slice(0, 4)) + '</option>';
+          html += '<option data-wbs-i18n-skip value="' + escAttr(a.uid) + '">' + esc(a.nickname || '账号' + a.uid.slice(0, 4)) + '</option>';
         });
         html += '<option value="*">全部账号</option>';
         sel.innerHTML = html;
@@ -592,8 +604,9 @@
       var min = Number(sessionsState.minBytes) || 0;
       var all = sessionsState.all || [];
       var query = sessionsState.query || '';
-      if (!min && !query) return all.slice();
+      if (!min && !query && !sessionsState.syncOnly) return all.slice();
       return all.filter(function (s) {
+        if (sessionsState.syncOnly && !sessionsState.autoCopyAll && !s.autoCopySession && !s.autoCopyWorkspace) return false;
         if (min && !(typeof s.totalBytes === 'number' && s.totalBytes >= min)) return false;
         return !query || [s.custom_title || s.title || '', s.cwd || ''].some(function (text) {
           return String(text).toLowerCase().includes(query);
@@ -655,7 +668,8 @@
       var serial = sessionsState.readSerial = (sessionsState.readSerial || 0) + 1;
       // 静默刷新前记快照：数据没变就跳过重渲染，避免面板无意义地闪一下。
       var snapshot = silent ? JSON.stringify([sessionsState.all, sessionsState.totalBytes, sessionsState.autoCopy, sessionsState.autoCopyAll]) : null;
-      var listScroll = silent ? listEl.scrollTop : 0;
+      var scroller = sessionsPane.querySelector('#wbs-sess-main-card') || listEl;
+      var listScroll = silent ? scroller.scrollTop : 0;
       api(url).then(function (d) {
         if (!alive || serial !== sessionsState.readSerial) return;
         if (silent && !canRefreshSessions()) return;
@@ -670,9 +684,9 @@
         if (silent && snapshot === JSON.stringify([nextAll, nextTotal, nextAutoCopy, nextAutoCopyAll])) return;
         sessionsState.all = nextAll;
         sessionsState.totalBytes = nextTotal;
-        sessionsState.list = sessSizeFiltered();
         sessionsState.autoCopy = nextAutoCopy;
         sessionsState.autoCopyAll = nextAutoCopyAll;
+        sessionsState.list = sessSizeFiltered();
         // 静默刷新保留勾选：自动收尾重载不该把用户选中的会话清掉。
         if (!silent) sessionsState.selected = {};
         // 【BUG5 修复】不再清空 wsExpanded。切号后台同步收尾时 watchAutoCopyProgress 会自动调
@@ -685,7 +699,7 @@
           setSessBatchBar(false);
         }
         renderSessions();
-        if (silent) listEl.scrollTop = listScroll;
+        if (silent) scroller.scrollTop = listScroll;
         updateSessCount();
       }).catch(function (e) {
         if (!silent && alive && serial === sessionsState.readSerial) {
@@ -704,7 +718,9 @@
       if (!listEl || sessionsState.loadedScope === null) return;
       updateAutoCopyAllButton();
       if (!sessionsState.list.length) {
-        if (sessionsState.query) {
+        if (sessionsState.syncOnly) {
+          listEl.innerHTML = '<div class="wbs-empty">没有符合条件的自动同步会话<button class="wbs-sess-bbtn primary wbs-empty-action" type="button" data-wd-show-unsynced>取消只看同步</button></div>';
+        } else if (sessionsState.query) {
           listEl.innerHTML = '<div class="wbs-empty">没有匹配的会话<button class="wbs-sess-bbtn primary wbs-empty-action" type="button" data-wd-clear-search>清空搜索</button></div>';
         } else if (sessionsState.uid !== undefined || sessionsState.range !== 'all' || sessionsState.minBytes > 0) {
           listEl.innerHTML = '<div class="wbs-empty">当前筛选下没有会话<button class="wbs-sess-bbtn primary wbs-empty-action" type="button" data-sess-reset-filters>清除筛选</button></div>';
@@ -724,9 +740,13 @@
       }
       function autoCopyButton(kind, key, uid, enabled, inherited) {
         if (sessionsState.autoCopyAll || !canEditAutoCopy(uid)) return '';
-        var title = inherited ? '随空间自动同步' : (enabled ? '取消自动同步' : '切换账号时自动同步');
-        var disabled = inherited ? ' disabled' : '';
-        return '<button class="wbs-sess-auto' + (enabled ? ' active' : '') + (inherited ? ' inherited' : '') + '" type="button" data-auto-kind="' + kind + '" data-auto-key="' + escAttr(key) + '" data-auto-uid="' + escAttr(uid) + '" aria-label="' + escAttr(title) + '" title="' + escAttr(title) + '" aria-pressed="' + (enabled ? 'true' : 'false') + '"' + disabled + '><span class="wbs-sess-auto-label">自动同步</span><span class="wbs-sess-auto-switch' + (enabled ? ' on' : '') + '" aria-hidden="true"><span></span></span></button>';
+        var isWs = kind === 'workspace';
+        var label = isWs ? '整空间自动同步' : (inherited ? '随空间同步' : '本条自动同步');
+        var title;
+        if (isWs) title = enabled ? '已开启整空间自动同步：本空间所有会话（含以后新增）切号前都会同步。点击关闭空间规则（不影响单独勾选的会话）' : '整空间自动同步未开启：开启后本空间所有会话（含以后新增）切号时都同步；空间内会话多会明显拖慢切号';
+        else if (inherited) title = '此会话跟随所在空间的「整空间自动同步」，所以这里不能单独关闭。要按单条挑选：请先关闭空间标题右侧的「整空间自动同步」，再单独勾选需要的会话';
+        else title = enabled ? '已开启本条自动同步：切号前会把这条会话同步到目标账号。点击取消' : '本条自动同步未开启：开启后仅这条会话在切号前同步到目标账号（不影响同空间其他会话）';
+        return '<button class="wbs-sess-auto' + (enabled ? ' active' : '') + (inherited ? ' inherited' : '') + '" type="button" data-auto-kind="' + kind + '" data-auto-key="' + escAttr(key) + '" data-auto-uid="' + escAttr(uid) + '" aria-label="' + escAttr(title) + '" title="' + escAttr(title) + '" aria-pressed="' + (enabled ? 'true' : 'false') + '"><span class="wbs-sess-auto-label">' + label + '</span><svg class="wd-sess-link" width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none" aria-hidden="true"><path d="M10 14l4-4M7 11l-2 2a4.25 4.25 0 0 0 6 6l2-2M11 7l2-2a4.25 4.25 0 0 1 6 6l-2 2"/></svg><span class="wbs-sess-auto-switch' + (enabled ? ' on' : '') + '" aria-hidden="true"><span></span></span></button>';
       }
       var tasks = [];
       var groups = {};
@@ -750,8 +770,8 @@
         var taskAllChecked = tasks.every(function (s) { return sessionsState.selected[s.id]; });
         html += '<div class="wbs-sess-group wbs-sess-tasks">' +
           '<div class="wbs-sess-group-head">' +
-          (batch ? '<input type="checkbox" class="wbs-ws-check" data-ws="__TASKS__"' + (taskAllChecked ? ' checked' : '') + '>' : '') +
-          '<span class="wbs-sess-group-name" title="未选择项目的一次性任务/临时会话"><span class="wbs-sess-group-type">任务</span></span>' +
+          (batch ? '<input type="checkbox" class="wbs-ws-check" aria-label="全选任务" data-ws="__TASKS__"' + (taskAllChecked ? ' checked' : '') + '>' : '') +
+          '<span class="wbs-sess-group-name" title="未选择项目的一次性任务/临时会话"><span class="wbs-sess-group-type"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4h16v16H4zM8 12l3 3 6-6"/></svg>任务</span></span>' +
           '<span class="wbs-sess-group-count">' + tasks.length + '</span>' +
           '</div>';
         taskVis.forEach(function (s) {
@@ -760,7 +780,7 @@
           var inherited = !!s.autoCopyWorkspace;
           var marked = !!s.autoCopySession || inherited;
           html += '<div class="wbs-sess-row">' +
-            (batch ? '<input type="checkbox" class="wbs-sess-check" data-id="' + escAttr(s.id) + '"' + sel + '>' : '') +
+            (batch ? '<input type="checkbox" class="wbs-sess-check" aria-label="' + escAttr(title) + '" data-id="' + escAttr(s.id) + '"' + sel + '>' : '') +
             '<span class="wbs-sess-main"><span class="wbs-sess-title" data-wbs-i18n-skip title="' + escAttr(title) + '">' + esc(title) + '</span>' +
             '<span class="wbs-sess-meta">' + esc(sessMetaText(s)) + '</span></span>' +
             (batch ? '' : sessSyncButton(s) + autoCopyButton('session', s.id, s.user_id, marked, inherited)) +
@@ -780,10 +800,10 @@
         var autoWorkspace = group.cwd === '(未指定空间)' ? '' : autoCopyButton('workspace', group.cwd, group.uid, workspaceMarked, false);
         html += '<div class="wbs-sess-group">' +
           '<div class="wbs-sess-group-head">' +
-          (batch ? '<input type="checkbox" class="wbs-ws-check" data-ws="' + escAttr(groupKey) + '"' + (checkedAll ? ' checked' : '') + '>' : '') +
-          '<span class="wbs-sess-group-name" title="' + escAttr(group.cwd) + '"><span class="wbs-sess-group-type">空间</span><span data-wbs-i18n-skip>' + esc(shortWs(group.cwd)) + '</span></span>' +
-          (batch ? '' : autoWorkspace) +
+          (batch ? '<input type="checkbox" class="wbs-ws-check" aria-label="' + escAttr(group.cwd) + '" data-ws="' + escAttr(groupKey) + '"' + (checkedAll ? ' checked' : '') + '>' : '') +
+          '<span class="wbs-sess-group-name" title="工作目录（空间）：' + escAttr(group.cwd) + ' —— 会话记录保存在这个目录标识下"><span class="wbs-sess-group-type"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h6l2.5 3H20a2 2 0 0 1 2 2v1H2z" opacity=".55"/><path d="M2 11h20v7a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></svg>空间</span><span data-wbs-i18n-skip>' + esc(shortWs(group.cwd)) + '</span></span>' +
           '<span class="wbs-sess-group-count">' + arr.length + '</span>' +
+          (batch ? '' : autoWorkspace) +
           '</div>';
         vis.forEach(function (s) {
           var title = s.custom_title || s.title || '(无标题)';
@@ -791,7 +811,7 @@
           var inherited = !!s.autoCopyWorkspace;
           var marked = !!s.autoCopySession || inherited;
           html += '<div class="wbs-sess-row">' +
-            (batch ? '<input type="checkbox" class="wbs-sess-check" data-id="' + escAttr(s.id) + '"' + sel + '>' : '') +
+            (batch ? '<input type="checkbox" class="wbs-sess-check" aria-label="' + escAttr(title) + '" data-id="' + escAttr(s.id) + '"' + sel + '>' : '') +
             '<span class="wbs-sess-main"><span class="wbs-sess-title" data-wbs-i18n-skip title="' + escAttr(title) + '">' + esc(title) + '</span>' +
             '<span class="wbs-sess-meta">' + esc(sessMetaText(s)) + '</span></span>' +
             (batch ? '' : sessSyncButton(s) + autoCopyButton('session', s.id, s.user_id, marked, inherited)) +
@@ -837,18 +857,28 @@
       var parts = [current, ranges[sessionsState.range || 'all'] || ranges.all];
       if (Number(sessionsState.minBytes) > 0) parts.push('≥ ' + fmtBytes(sessionsState.minBytes));
       el.textContent = parts.join(' · ');
+      el.parentNode.title = el.textContent;
+      el.parentNode.classList.toggle('is-filtered', sessionsState.range !== 'all' || sessionsState.minBytes > 0);
+      sessionsPane.querySelectorAll('.wbs-sess-seg-btn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.classList.contains('active'))); });
     }
     function updateSessionSummary(countEl) {
       updateSessFilterSummary();
       if (!countEl) return;
+      var transfer = sessionsPane.querySelector('.wd-transfer');
+      if (transfer) transfer.hidden = sessionsState.batchMode || sessionsState.loadedScope === null;
       if (sessionsState.loadedScope === null) { countEl.textContent = ''; return; }
       // A10：账号总量是**全量口径**（含被时间/体积筛选挡掉的会话）⇒ 单独一段并显式标注，
       // 免得用户在筛选视图里把它误读成「当前列表的体积」。读不出来就不显示（不拿 0 冒充）。
       var sessTotalBytes = sessionsState.totalBytes;
-      countEl.innerHTML = '<span class="wbs-sess-summary-tag">共 ' + sessionsState.list.length + ' 个会话</span>' +
+      var countMarkup = '<span class="wbs-sess-summary-tag">共 ' + sessionsState.list.length + ' 个会话</span>' +
         ((typeof sessTotalBytes === 'number' && isFinite(sessTotalBytes) && sessTotalBytes > 0)
           ? '<span class="wbs-sess-summary-tag" title="账号全部会话的总体积（不受筛选影响）">账号总量 ' + fmtBytes(sessTotalBytes) + '</span>' : '') +
-        '<span class="wbs-sess-summary-tag wbs-sess-summary-auto"><span>自动同步</span> ' + activeAutoCopyCount() + '</span>';
+        '<button type="button" class="wbs-sess-summary-tag wbs-sess-summary-auto" aria-pressed="' + !!sessionsState.syncOnly + '" title="只看当前列表中切号时自动同步的会话"><span>只看同步</span> ' + activeAutoCopyCount() + '</button>';
+      if (countEl.__markup !== countMarkup || !countEl.firstChild) {
+        countEl.__markup = countMarkup;
+        countEl.innerHTML = countMarkup;
+      }
+      updateSessionGuideBar();
     }
     function updateAutoCopyAllButton() {
       if (!sessionsPane) return;
@@ -857,6 +887,7 @@
       var enabled = !!sessionsState.autoCopyAll;
       button.classList.toggle('active', enabled);
       button.setAttribute('aria-checked', enabled ? 'true' : 'false');
+      button.setAttribute('aria-label', enabled ? '切号同步全部会话已开启，点击关闭' : '切号同步全部会话已关闭，点击开启');
     }
     function toggleAutoCopyAll(enabled) {
       var button = sessionsPane && sessionsPane.querySelector('#wbs-sess-auto-all');
@@ -864,6 +895,7 @@
       var previous = !!sessionsState.autoCopyAll;
       sessionsState.autoCopyAll = !!enabled;
       button.disabled = true;
+      if (sessionsState.syncOnly) sessionsState.list = sessSizeFiltered();
       renderSessions();
       api('/api/sessions/auto-copy-all', {
         method: 'POST',
@@ -872,13 +904,177 @@
       }).then(function (response) {
         sessionsState.autoCopyAll = !!(response && response.autoCopyAll);
         button.disabled = false;
+        if (sessionsState.syncOnly) sessionsState.list = sessSizeFiltered();
         renderSessions();
-        toast(sessionsState.autoCopyAll ? '已开启自动同步所有会话' : '已关闭自动同步所有会话', false, root);
+        toast(sessionsState.autoCopyAll ? '已开启切号同步全部会话：每次切号前会先同步全部会话，会话多会较慢' : '已关闭全部同步：切号时按下方空间或单条开关执行', false, root);
       }).catch(function (e) {
         sessionsState.autoCopyAll = previous;
         button.disabled = false;
+        if (sessionsState.syncOnly) sessionsState.list = sessSizeFiltered();
         renderSessions();
-        toast('自动同步所有会话设置失败: ' + (e.message || e), true, root);
+        toast('切号同步全部会话设置失败: ' + (e.message || e), true, root);
+      });
+    }
+    function autoCopyRuleCounts() {
+      var ac = sessionsState.autoCopy || {};
+      return {
+        workspaces: Array.isArray(ac.workspaces) ? ac.workspaces.slice() : [],
+        sessionIds: Array.isArray(ac.sessionIds) ? ac.sessionIds.slice() : [],
+      };
+    }
+    function updateSessionGuideBar() {
+      if (!sessionsPane) return;
+      var box = sessionsPane.querySelector('#wbs-sess-autocopy-guide');
+      var modeEl = sessionsPane.querySelector('#wbs-sess-guide-mode');
+      var briefEl = sessionsPane.querySelector('#wbs-sess-guide-brief');
+      var bodyEl = sessionsPane.querySelector('#wbs-sess-guide-body');
+      if (!box || !modeEl || !briefEl || !bodyEl) return;
+      var counts = autoCopyRuleCounts();
+      var wsN = counts.workspaces.length, sN = counts.sessionIds.length;
+      var modeOut, briefOut, modeKey;
+      if (sessionsState.autoCopyAll) {
+        modeKey = 'all';
+        modeOut = panelText('切号时同步全部会话', 'Sync all on switch');
+        briefOut = panelText('总开关已接管空间和单条规则，新增会话也会复制。', 'Includes new sessions. Individual rules are paused.');
+      } else if (sessionsState.uid === '') {
+        modeKey = 'combined';
+        modeOut = panelText('查看全部账号', 'All accounts');
+        briefOut = panelText('选择一个账号，即可查看和调整它的同步规则。', 'Choose one account to review its sync rules.');
+      } else if (wsN) {
+        modeKey = 'workspace';
+        modeOut = panelText(sN ? '按空间和单条同步' : '按空间同步', sN ? 'Spaces & sessions' : 'Whole spaces');
+        briefOut = panelText(wsN + ' 个空间' + (sN ? ' · ' + sN + ' 条指定会话' : '') + '，空间内新会话也会同步。', wsN + (wsN === 1 ? ' space' : ' spaces') + (sN ? ' · ' + sN + (sN === 1 ? ' selected session' : ' selected sessions') : '') + '. Includes new sessions in these spaces.');
+      } else if (sN) {
+        modeKey = 'session';
+        modeOut = panelText('仅单条同步', 'Selected sessions only');
+        briefOut = panelText('切号时只复制 ' + sN + ' 条指定会话及其产物。', 'Copies ' + sN + (sN === 1 ? ' selected session and its files.' : ' selected sessions and their files.'));
+      } else {
+        modeKey = 'manual';
+        modeOut = panelText('未开启自动同步', 'Auto-sync off');
+        briefOut = panelText('切号时不复制文件，需要时可手动同步。', 'No files copied on switch. Sync manually when needed.');
+      }
+      sessionsPane.dataset.guideLang = WBS_LANGUAGE;
+      if (modeEl.textContent !== modeOut) modeEl.textContent = modeOut;
+      if (briefEl.textContent !== briefOut) briefEl.textContent = briefOut;
+      if (box.getAttribute('data-mode') !== modeKey) box.setAttribute('data-mode', modeKey);
+      var canDropWs = sessionsState.uid !== '' && wsN > 0;
+      var canClearAll = sessionsState.uid !== '' && (!!sessionsState.autoCopyAll || wsN > 0 || sN > 0);
+      var sig = [WBS_LANGUAGE, modeKey, wsN, sN, canDropWs, canClearAll, sessionsState.uid || ''].join('|');
+      if (bodyEl.getAttribute('data-sig') === sig) return;
+      var openTopics = Array.from(bodyEl.querySelectorAll('.wbs-sess-guide-sec'), function (topic) { return topic.open; });
+      bodyEl.setAttribute('data-sig', sig);
+      bodyEl.innerHTML = '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">1. 会复制哪些文件到目标账号</summary>' +
+        '<p>每条命中的会话会复制：聊天正文（projects/…/&lt;会话id&gt;.jsonl 及同名目录）、任务数据、文件历史、变更记录与产物索引，以及最占地方的「会话产物目录」（workspace/sessions/&lt;id&gt;/ 下的图片、附件、修改备份等，单会话可达数百 MB、数万文件）。</p>' +
+        '<p>副本以新会话 id 落到目标账号名下，并归在同一个空间（cwd 目录标签）下显示。不会把你的项目源码文件夹整个复制过去，但对话产生的改动文件和产物会复制；切号前只等这些会话的正文阶段复制完，产物目录在切号后继续后台搬运。</p></details>' +
+        '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">2. 多账号臃肿与磁盘占用（不只是变慢）</summary>' +
+        '<p>自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 10 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。</p>' +
+        '<p>但消息正文、任务/文件历史记录、刚写入未满 10 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。</p></details>' +
+        '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">3. 最容易踩的两个坑：分叉覆盖、删除范围</summary>' +
+        '<p>两边各自聊会分叉：切到 B 号把副本继续聊了，A 号原会话也在更新。冲突弹窗里若勾「以源账号为准强制覆盖」，会丢掉目标账号那一侧新聊的内容，不要随手勾。</p>' +
+        '<p>删除有主从之分：在主账号删会级联删除其它账号的同源副本；在非主账号删只删这一份，且会先登记「本地删除抑制」，自动同步不会再把它复制回来（手动重开该会话的单条规则会清除抑制）。</p></details>' +
+        '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">4. 按场景怎么选（直接建议）</summary>' +
+        '<p>临时去另一个号接着干手上的事（多数情况推荐）：只给正在推进的几条会话开「本条自动同步」（1–5 条最划算），或直接切号后用行内「同步」手动带这一条，别为了省事开整空间。</p>' +
+        '<p>固定双号长期共用一个干净项目：只有确实需要该项目下所有新旧会话都双号可见，才开「整空间自动同步」；旧会话多的空间改用单条勾选更可控。</p>' +
+        '<p>只想换号跑别的任务、不需要旧会话：全部关闭自动同步（不预复制、不产副本，切号最快）。已经觉得臃肿或正在分叉：先关冗余空间规则，去「空间」页看各账号真实占用、选定主副本保留；分叉冲突先备份再定方向，别强覆盖。</p></details>' +
+        '<p class="wbs-sess-guide-note">规则取并集：命中顶部总开关、空间规则或单条规则任一即同步；归档会话不参与。以上开关只控制切号时自动带哪些，本身不删源会话。</p>' +
+        '<div class="wbs-sess-guide-actions">' +
+          (canDropWs ? '<button type="button" class="wbs-sess-bbtn" data-guide-act="drop-workspaces">' + (WBS_LANGUAGE === 'en' ? 'Close ' + wsN + ' space rule(s) (keep selected)' : '关闭 ' + wsN + ' 个空间规则（保留单条勾选）') + '</button>' : '') +
+          (canClearAll ? '<button type="button" class="wbs-sess-bbtn" data-guide-act="clear-all">关闭全部自动同步（切号最快）</button>' : '') +
+          '<button type="button" class="wbs-sess-bbtn" data-guide-act="open-spaces">去「空间」页看各账号占用</button>' +
+        '</div>';
+      bodyEl.querySelectorAll('.wbs-sess-guide-sec').forEach(function (topic, i) { topic.open = !!openTopics[i]; });
+      applyI18n(bodyEl);
+    }
+    function runAutoCopySeq(list, worker) {
+      return list.reduce(function (p, item) { return p.then(function () { return worker(item); }); }, Promise.resolve());
+    }
+    function openAutoCopyGuideConfirm(title, bodyHtml, okText, onOk) {
+      var titleEl = sessionsPane.querySelector('#wbs-sess-modal-title');
+      var body = sessionsPane.querySelector('#wbs-sess-modal-body');
+      var okBtn = sessionsPane.querySelector('#wbs-sess-modal-ok');
+      var cancelBtn = sessionsPane.querySelector('#wbs-sess-modal-cancel');
+      if (!titleEl || !body || !okBtn || !cancelBtn) return;
+      var current = showSessModal(true);
+      if (!current) return;
+      titleEl.textContent = title;
+      body.innerHTML = bodyHtml;
+      okBtn.textContent = okText;
+      okBtn.disabled = false;
+      cancelBtn.disabled = false;
+      setDecisionTone(body.closest('.wbs-modal-mask'), false);
+      applyI18n(body.parentElement);
+      var busy = false;
+      okBtn.onclick = function () {
+        if (busy || !current()) return;
+        busy = true;
+        okBtn.disabled = true;
+        cancelBtn.disabled = true;
+        Promise.resolve().then(onOk).then(function () {
+          if (current()) showSessModal(false);
+        }).catch(function (err) {
+          busy = false;
+          okBtn.disabled = false;
+          cancelBtn.disabled = false;
+          toast('操作未完成：' + ((err && err.message) || err), true, root);
+        });
+      };
+    }
+    function bindSessionAutoCopyGuide() {
+      var box = sessionsPane && sessionsPane.querySelector('#wbs-sess-autocopy-guide');
+      if (!box || box.__bound) return;
+      box.__bound = true;
+      box.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('button[data-guide-act]');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        var act = btn.getAttribute('data-guide-act');
+        if (act === 'open-spaces') { if (typeof switchTab === 'function') switchTab('spaces'); return; }
+        var counts = autoCopyRuleCounts();
+        if (act === 'drop-workspaces') {
+          if (!counts.workspaces.length) return;
+          openAutoCopyGuideConfirm(
+            '关闭全部空间级规则？',
+            '<p>将关闭当前的 <b>' + counts.workspaces.length + '</b> 个「整空间自动同步」规则，保留你单独勾选的单条会话规则。</p><p>这<strong>不会删除任何会话</strong>，也不会取消单独勾选的会话。关闭后，空间里没被单独勾选的会话切号时不再自动带过去，切号等待会明显缩短。</p>',
+            '关闭空间规则',
+            function () {
+              var lastRules = null;
+              return runAutoCopySeq(counts.workspaces, function (cwd) {
+                return api('/api/sessions/auto-copy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uid: sessionsState.uid, kind: 'workspace', key: cwd, enabled: false }) }).then(function (r) { if (r && r.rules) lastRules = r.rules; });
+              }).then(function () {
+                if (lastRules) sessionsState.autoCopy = lastRules;
+                loadSessions(true);
+                toast('已关闭全部空间规则，仅保留单独勾选的会话（切号更快）', false, root);
+              });
+            }
+          );
+          return;
+        }
+        if (act === 'clear-all') {
+          openAutoCopyGuideConfirm(
+            '关闭全部自动同步？',
+            '<p>将关闭顶部「切号同步全部会话」以及所有空间和单条自动同步规则，切换账号变为<strong>直接切换、不预先复制会话</strong>（最快）。</p><p><strong>不会删除任何已有会话</strong>。切到目标账号后如需要某条旧会话，可点会话行右侧的「同步」按钮手动复制过去。</p>',
+            '关闭全部自动同步',
+            function () {
+              var seqP = sessionsState.autoCopyAll
+                ? api('/api/sessions/auto-copy-all', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: false }) }).then(function (r) { sessionsState.autoCopyAll = !!(r && r.autoCopyAll); updateAutoCopyAllButton(); })
+                : Promise.resolve();
+              return seqP.then(function () {
+                return runAutoCopySeq(counts.workspaces, function (cwd) {
+                  return api('/api/sessions/auto-copy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uid: sessionsState.uid, kind: 'workspace', key: cwd, enabled: false }) });
+                });
+              }).then(function () {
+                return runAutoCopySeq(counts.sessionIds, function (sid) {
+                  return api('/api/sessions/auto-copy', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ uid: sessionsState.uid, kind: 'session', key: sid, enabled: false }) });
+                });
+              }).then(function () {
+                sessionsState.autoCopy = { sessionIds: [], workspaces: [] };
+                loadSessions(true);
+                toast('已关闭全部自动同步：切号将直接进行，需要旧会话可手动同步', false, root);
+              });
+            }
+          );
+        }
       });
     }
     function shortWs(w) {
@@ -902,6 +1098,10 @@
         if (autoBtn) {
           e.preventDefault();
           e.stopPropagation();
+          if (autoBtn.classList.contains('inherited')) {
+            toast('这条会话随所在空间整批同步，需先关闭空间标题右侧的「整空间自动同步」才能单独挑选', false, root, 'info');
+            return;
+          }
           if (autoBtn.disabled) return;
           toggleAutoCopyRule(autoBtn.getAttribute('data-auto-kind'), autoBtn.getAttribute('data-auto-key'), autoBtn.getAttribute('data-auto-uid'), autoBtn.getAttribute('aria-pressed') !== 'true');
           return;
@@ -945,14 +1145,15 @@
     function toggleAutoCopyRule(kind, key, uid, enabled) {
       if (!kind || !key || !uid) return;
       var listEl = sessionsPane.querySelector('#wbs-sess-list');
-      var snapshot = sessionsState.list.map(function (s) {
-        return { id: s.id, autoCopySession: !!s.autoCopySession, autoCopyWorkspace: !!s.autoCopyWorkspace };
-      });
-      var oldAutoCopy = sessionsState.autoCopy;
+      // 空间规则同时覆盖被关键词、体积或同步筛选暂时隐藏的行。只回滚本次修改的字段。
+      var scopeRows = sessionsState.all;
+      var changes = [];
+      var field = kind === 'workspace' ? 'autoCopyWorkspace' : 'autoCopySession';
       var changedKey = kind === 'workspace' ? canonicalWorkspaceUI(key) : String(key);
-      sessionsState.list.forEach(function (s) {
-        if (kind === 'session' && String(s.id) === changedKey && String(s.user_id || '') === String(uid)) s.autoCopySession = enabled;
-        if (kind === 'workspace' && canonicalWorkspaceUI(s.cwd) === changedKey) s.autoCopyWorkspace = enabled;
+      sessionsState.all.forEach(function (s) {
+        if (kind === 'session' ? String(s.id) !== changedKey || String(s.user_id || '') !== String(uid) : canonicalWorkspaceUI(s.cwd) !== changedKey) return;
+        changes.push({ row: s, before: s[field] });
+        s[field] = enabled;
       });
       updateAutoCopyButtons(listEl);
       api('/api/sessions/auto-copy', {
@@ -960,17 +1161,25 @@
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ uid: uid, kind: kind, key: key, enabled: enabled }),
       }).then(function (response) {
+        if (sessionsState.all !== scopeRows) return;
         if (response && response.rules) sessionsState.autoCopy = response.rules;
-        toast(enabled ? '已开启切换账号时自动同步' : '已关闭自动同步', false, root);
+        toast(kind === 'workspace'
+          ? (enabled ? '已开启整空间自动同步：切号前会同步该空间全部会话' : '已关闭该空间的整空间自动同步（单独勾选的会话不受影响）')
+          : (enabled ? '已开启本条自动同步：切号时带上这条会话' : '已关闭本条自动同步'), false, root);
+        if (sessionsState.syncOnly) {
+          sessionsState.list = sessSizeFiltered();
+          renderSessions();
+        }
         updateSessCount();
       }).catch(function (e) {
-        sessionsState.list.forEach(function (s) {
-          var previous = snapshot.find(function (x) { return x.id === s.id; });
-          if (previous) { s.autoCopySession = previous.autoCopySession; s.autoCopyWorkspace = previous.autoCopyWorkspace; }
-        });
-        sessionsState.autoCopy = oldAutoCopy;
-        updateAutoCopyButtons(listEl);
-        toast('自动同步设置失败: ' + (e.message || e), true, root);
+        if (sessionsState.all !== scopeRows) return;
+        changes.forEach(function (change) { change.row[field] = change.before; });
+        if (sessionsState.syncOnly) {
+          sessionsState.list = sessSizeFiltered();
+          renderSessions();
+        } else updateAutoCopyButtons(listEl);
+        updateSessCount();
+        toast('自动同步规则保存失败: ' + (e.message || e), true, root);
       });
     }
     function updateAutoCopyButtons(listEl) {
@@ -990,13 +1199,21 @@
             state = !!session.autoCopySession || inherited;
           }
         }
-        var title = inherited ? '随空间自动同步' : (state ? '取消自动同步' : '切换账号时自动同步');
+        var isWs = kind === 'workspace';
+        var label = isWs ? '整空间自动同步' : (inherited ? '随空间同步' : '本条自动同步');
+        var title;
+        if (isWs) title = state ? '已开启整空间自动同步：本空间所有会话（含以后新增）切号前都会同步。点击关闭空间规则（不影响单独勾选的会话）' : '整空间自动同步未开启：开启后本空间所有会话（含以后新增）切号时都同步；空间内会话多会明显拖慢切号';
+        else if (inherited) title = '此会话跟随所在空间的「整空间自动同步」，所以这里不能单独关闭。要按单条挑选：请先关闭空间标题右侧的「整空间自动同步」，再单独勾选需要的会话';
+        else title = state ? '已开启本条自动同步：切号前会把这条会话同步到目标账号。点击取消' : '本条自动同步未开启：开启后仅这条会话在切号前同步到目标账号（不影响同空间其他会话）';
         button.classList.toggle('active', state);
         button.classList.toggle('inherited', inherited);
-        button.disabled = inherited;
+        button.disabled = false;
         button.setAttribute('aria-pressed', state ? 'true' : 'false');
         button.setAttribute('aria-label', title);
+        button.setAttribute('aria-nkega', title);
         button.setAttribute('title', title);
+        var labelEl = button.querySelector('.wbs-sess-auto-label');
+        if (labelEl && labelEl.textContent !== label) labelEl.textContent = label;
         var knob = button.querySelector('.wbs-sess-auto-switch');
         if (knob) knob.classList.toggle('on', state);
       });
@@ -1070,6 +1287,18 @@
 
     function wireSessionsPane() {
       var query = sessionsPane.querySelector('#wd-session-query');
+      var count = sessionsPane.querySelector('#wbs-sess-count');
+      function setSyncFilter(on) {
+        sessionsState.syncOnly = on;
+        sessionsState.selected = {};
+        sessionsState.list = sessSizeFiltered();
+        renderSessions();
+        var button = count.querySelector('.wbs-sess-summary-auto');
+        if (button) button.focus({ preventScroll: true });
+      }
+      count.addEventListener('click', function (e) {
+        if (e.target.closest('.wbs-sess-summary-auto')) setSyncFilter(!sessionsState.syncOnly);
+      });
       function filterSessions() {
         var value = query.value.trim().toLowerCase();
         if (value === (sessionsState.query || '')) return;
@@ -1127,6 +1356,8 @@
       if (syncNowBtn) {
         syncNowBtn.addEventListener('click', function () { openSyncNowModal(); });
       }
+      bindSessionAutoCopyGuide();
+      updateSessionGuideBar();
       // 暂停 / 继续同步：按钮在进度条内。动作由 renderAutoCopyProgress 写进 data-ac-action，
       // 跑动中=暂停、已暂停=继续。stopPropagation 防止冒泡到面板其它点击处理。
       var acProgBtn = sessionsPane.querySelector('#wbs-sess-progress-btn');
@@ -1176,6 +1407,7 @@
           if (e.target.closest && e.target.closest('[data-wd-retry-sessions]')) {
             query.focus(); loadSessions(); return;
           }
+          if (e.target.closest && e.target.closest('[data-wd-show-unsynced]')) { setSyncFilter(false); return; }
           if (e.target.closest && e.target.closest('[data-wd-clear-search]')) {
             query.value = ''; filterSessions(); query.focus(); return;
           }
@@ -1184,6 +1416,7 @@
           sessionsState.uid = undefined;
           sessionsState.range = 'all';
           sessionsState.minBytes = 0;
+          sessionsState.syncOnly = false;
           sessionsState.selected = {};
           sessionsState.wsExpanded = {};
           var accountSel = sessionsPane.querySelector('#wbs-sess-account-select');
