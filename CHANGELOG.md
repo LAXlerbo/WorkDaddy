@@ -16,6 +16,13 @@
 
 > **历史说明**：v1.9.2 – v1.9.7 仅打了 tag，未单独补写条目；可用 `git log v1.9.1..v1.9.7 --oneline` 追溯。
 
+## v2.0.7 —— 2026-12-30
+
+- **5.14.2 CDP 放行与启动器**（`ac1992a`）：按客户端 `Info.plist` 版本 ≥ 5.14.1 以 `NODE_ENV=development` + `WORKBUDDY_REMOTE_DEBUGGING_PORT` 放行 CDP（官方主程序会剥离 `--remote-debugging-port` 等调试开关）；修复 macOS bash 3.2 在 `set -u` 下空数组展开报错导致客户端退出未拉起；启动器加 `LSUIElement=true` 不再占用 Dock 图标；三平台打包模板同步。
+- **登录位预同步与旧用户升级兼容**（`ac1992a`）：daemon 新增启动前 `prepareAuthBeforeClientLaunch` 与 `POST /api/auth/prepare-launch`，按「当前认证 → 官方普通登录位 → 旧扩展目录 → 账号池备份」同步 `workbuddy-desktop-dev.info`；macOS launcher 先调 daemon 并有本地兜底，Windows `win-launcher.js` spawn 前同源调用；切号/重启重放同步 dev 镜像，解决 5.14.1+ dev 登录位与 daemon 普通登录位错配导致的首次未登录与切号身份不变。
+- **实时速率与限流时间适配**（`ac1992a`）：`streamRate` 解包 5.14.2 的 `wb:internal:stream-frame.updates[]` 恢复实时 tok/s；`parseResetAt` 支持「19小时57分后」等相对时长；限流徽标与弹窗在无官方解封时刻时按 10 分钟窗口过滤并给出「（推算）」时间，保留上游「时间未知只记不删」的库语义。同步 `panel-src` 并重建 `inject.js`。
+- **工程与文档**（`ac1992a`）：新增 `docs/workbuddy-5.14.2-适配排障实录.md`，沉淀本机主程序/事件协议解析方法、取舍记录与后续版本适配 SOP；更新限流去重回归对展示层窗口过滤的断言。全量回归 149 套件 / 6975 项通过。
+
 ## v2.0.6 —— 2026-12-29
 
 - **认证与多端兼容**（`9b74fed`）：官方 `<dataRoot>/auth` 作为登录真相源，旧扩展目录仅作迁移兼容且不重建；隔离 5.14.1 普通/dev 双登录位（大小写不敏感清理继承变量）；CLI 切号走统一准备与切前备份，登录/登出状态同步登出标记。
