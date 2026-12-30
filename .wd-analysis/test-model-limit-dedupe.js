@@ -27,7 +27,11 @@ ok(fn.dedupeModelRateLimits([a, { ...b, resetAt: null }])[0].resetAt === now,
   '带 -paid 但无解封时间时仍能保留有解封时间的记录');
 ok(fn.dedupeModelRateLimits([null, {}, a, a]).length === 1 && fn.dedupeModelRateLimits(null).length === 0,
   '空值与无效记录安全过滤');
-ok((src.match(/dedupeModelRateLimits\(/g) || []).length === 4 && built.includes('function dedupeModelRateLimits('),
-  '徽标、单账号弹窗与汇总弹窗三处均走归并，且构建产物一致');
+// 三处展示统一走 activeModelRateLimits（内含 dedupeModelRateLimits + 10 分钟无解封时间窗口过滤）
+const dedupeCalls = (src.match(/dedupeModelRateLimits\(/g) || []).length;
+const activeCalls = (src.match(/activeModelRateLimits\(/g) || []).length;
+ok(dedupeCalls === 2 && activeCalls === 4 &&
+  built.includes('function dedupeModelRateLimits(') && built.includes('function activeModelRateLimits('),
+  '徽标、单账号弹窗与汇总弹窗三处均走归并（含窗口过滤），且构建产物一致');
 console.log('test-model-limit-dedupe: ' + pass + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);

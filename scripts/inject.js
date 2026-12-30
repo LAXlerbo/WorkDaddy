@@ -1798,7 +1798,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '开启后 WorkBuddy 需要你决策时会用弹窗提问（写入全局自定义指令，所有会话生效）': 'When enabled, WorkBuddy asks with a dialog when your decision is needed (written to the global custom prompt; affects all sessions)',
     '当前没有进行中的会话，无法开启「所有会话结束允许休眠」': 'No active sessions; cannot enable “Allow sleep when all sessions end”',
     '进行中的会话': 'active session(s)', '预计剩余': 'Estimated remaining', ' 秒': ' seconds ', ' 分': ' min ',
-    '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '时间未知': 'Time unknown', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型频率限制': 'Model rate limit', '账号状态': 'Account status', '当前没有有效的模型限流记录': 'No active model rate-limit records',
+    '预计解封：': 'Reset estimate: ', '预计解封：时间未知': 'Reset estimate: unknown', '预计解封': 'Reset estimate', '时间未知': 'Time unknown', '（推算）': ' (estimated)', '模型限流': 'Model rate limited', '模型限流·': 'Model rate limited ·', '模型频率限制': 'Model rate limit', '账号状态': 'Account status', '当前没有有效的模型限流记录': 'No active model rate-limit records',
     '当前模型已触发频率限制，已停止自动发送': 'This model is rate limited; automatic sending stopped', '当前账号积分已耗尽': 'This account has no credits left', '模型：': 'Model: ',
     '无法打开安装程序': 'Could not open the installer',
     '安装程序已打开，请按提示退出 WorkBuddy 并完成安装。': 'The installer is open. Please quit WorkBuddy as prompted and finish installing.',
@@ -7219,19 +7219,39 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         D.lastUsage = 'outputTokens=' + c;
       }
     }
+    function handleConversation(channel, payload) {
+      if (typeof channel !== 'string' || channel.indexOf('wb:conversation:') !== 0) return;
+      if (!payload || typeof payload !== 'object') return;
+      D.bridgeEvents++;
+      if (channel === 'wb:conversation:promptDispatched' || !payload.conversationId) return;
+      if (S.convId !== payload.conversationId && typeof getConversationId === 'function' &&
+          payload.conversationId !== ((window.__wbsAdapter && window.__wbsAdapter.currentActiveSessionId) || getConversationId())) return;
+      bind(payload.conversationId);
+      consume(payload);
+    }
     function subscribe() {
       if (destroyed || D.bridge || typeof window.__wbEventBridge !== 'function') return false;
       try {
         var f = window.__wbEventBridge(function (channel, payload) {
           if (window.__wbsStreamRateGen !== GEN) { if (typeof f === 'function') f(); return; }
-          if (typeof channel !== 'string' || channel.indexOf('wb:conversation:') !== 0) return;
-          if (!payload || typeof payload !== 'object') return;
-          D.bridgeEvents++;
-          if (channel === 'wb:conversation:promptDispatched' || !payload.conversationId) return;
-          if (S.convId !== payload.conversationId && typeof getConversationId === 'function' &&
-              payload.conversationId !== ((window.__wbsAdapter && window.__wbsAdapter.currentActiveSessionId) || getConversationId())) return;
-          bind(payload.conversationId);
-          consume(payload);
+          // WorkBuddy 5.14.2+ 不再逐条推送 wb:conversation:requestUpdate，
+          // 而是把 ACP 帧打包进 wb:internal:stream-frame.updates[]，逐条解包后走原判据。
+          if (channel === 'wb:internal:stream-frame') {
+            var list = payload && Array.isArray(payload.updates) ? payload.updates : [];
+            var streamCid = typeof payload.stream === 'string' && payload.stream.indexOf('conversation:') === 0
+              ? payload.stream.slice('conversation:'.length) : '';
+            for (var i = 0; i < list.length; i++) {
+              var u = list[i];
+              if (!u || typeof u !== 'object') continue;
+              var p = u.payload && typeof u.payload === 'object' ? u.payload : u;
+              if (streamCid && !p.conversationId) {
+                try { p = Object.assign({}, p, { conversationId: streamCid }); } catch (_) {}
+              }
+              handleConversation(u.event, p);
+            }
+            return;
+          }
+          handleConversation(channel, payload);
         });
         if (typeof f === 'function') unsub = f;
         D.bridge = true;
@@ -21942,11 +21962,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     function modelRateLimitTip(record) {
       var name = String(record && (record.modelName || record.modelId) || '未知模型');
-      var reset = record && record.resetAt ? Number(record.resetAt) : 0;
-      var line = reset && isFinite(reset)
-        ? wbsTranslateString('预计解封：', WBS_LANGUAGE) + fmtDateTimeSeconds(reset) + '（' + wbsTranslateString(fmtCreditExpiry(reset), WBS_LANGUAGE) + '）'
-        : wbsTranslateString('预计解封：时间未知', WBS_LANGUAGE);
-      return name + '\n' + line;
+      var info = modelRateLimitResetInfo(record);
+      return name + '\n' + wbsTranslateString('预计解封：', WBS_LANGUAGE) + info.text + info.remaining;
     }
 
     // 同一模型可能以「hy4.1-flash」与「hy4.1-flash-paid」两种 modelId 各落一条，
@@ -21967,8 +21984,32 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       });
       return order.map(function (k) { return byKey[k]; });
     }
+    // 官方未给解封时刻（resetAt 为空）的记录，按与 account-health 相同的 10 分钟窗口展示：
+    // 上游 1.2.8 要求库里「时间未知 ⇒ 只记不删」，故过期过滤和解封推算只放展示层，
+    // 避免徽标永久残留、弹窗永远显示「时间未知」。
+    var WBS_RATE_LIMIT_UNKNOWN_WINDOW_MS = 10 * 60 * 1000;
+    function activeModelRateLimits(records) {
+      var now = Date.now();
+      return dedupeModelRateLimits(records).filter(function (r) {
+        if (!r) return false;
+        var reset = Number(r.resetAt) || 0;
+        if (reset > 0) return reset > now;
+        var obs = Number(r.observedAt) || 0;
+        return obs > 0 && (now - obs) < WBS_RATE_LIMIT_UNKNOWN_WINDOW_MS;
+      });
+    }
+    function modelRateLimitResetInfo(record) {
+      var reset = Number(record && record.resetAt) || 0;
+      if (reset > 0) return { text: fmtDateTimeSeconds(reset), remaining: '（' + wbsTranslateString(fmtCreditExpiry(reset), WBS_LANGUAGE) + '）' };
+      var obs = Number(record && record.observedAt) || Date.now();
+      var estimate = obs + WBS_RATE_LIMIT_UNKNOWN_WINDOW_MS;
+      return {
+        text: fmtDateTimeSeconds(estimate) + wbsTranslateString('（推算）', WBS_LANGUAGE),
+        remaining: '（' + wbsTranslateString(fmtCreditExpiry(estimate), WBS_LANGUAGE) + '）',
+      };
+    }
     function modelRateLimitBadgeHtml(a) {
-      var records = dedupeModelRateLimits(a && a.modelRateLimits);
+      var records = activeModelRateLimits(a && a.modelRateLimits);
       if (!records.length) return '';
       var label = records.length === 1 ? wbsTranslateString('模型限流', WBS_LANGUAGE) : wbsTranslateString('模型限流·', WBS_LANGUAGE) + records.length;
       // 一句摘要即可；多行详情交给富悬浮弹层，窄面板下不会被原生 tooltip 撑乱。
@@ -21978,15 +22019,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
 
     function modelRateLimitPopoverHtml(account) {
-      var records = dedupeModelRateLimits(account && account.modelRateLimits);
+      var records = activeModelRateLimits(account && account.modelRateLimits);
       var rows = records.map(function (record) {
         var name = String(record.modelName || record.modelId || '未知模型');
-        var reset = record.resetAt ? Number(record.resetAt) : 0;
-        var resetText = reset && isFinite(reset) ? fmtDateTimeSeconds(reset) : wbsTranslateString('时间未知', WBS_LANGUAGE);
-        var remaining = reset && isFinite(reset) ? '（' + wbsTranslateString(fmtCreditExpiry(reset), WBS_LANGUAGE) + '）' : '';
+        var info = modelRateLimitResetInfo(record);
         return '<div class="wbs-daily-detail wbs-model-rate-limit-detail"><i class="rate-limit"></i>' +
           '<span>' + wbsTranslateString('模型限流', WBS_LANGUAGE) + '</span><b class="wbs-model-rate-limit-model">' + esc(name) + '</b>' +
-          '<span>' + wbsTranslateString('预计解封', WBS_LANGUAGE) + '</span><b class="wbs-model-rate-limit-reset">' + esc(resetText + remaining) + '</b></div>';
+          '<span>' + wbsTranslateString('预计解封', WBS_LANGUAGE) + '</span><b class="wbs-model-rate-limit-reset">' + esc(info.text + info.remaining) + '</b></div>';
       }).join('');
       return '<div class="wbs-daily-popover-head"><strong>' + wbsTranslateString('模型频率限制', WBS_LANGUAGE) + '</strong><span>' + wbsTranslateString('账号状态', WBS_LANGUAGE) + '</span></div>' +
         (rows || '<div class="wbs-daily-popover-empty">' + wbsTranslateString('当前没有有效的模型限流记录', WBS_LANGUAGE) + '</div>');
@@ -21995,16 +22034,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     function modelRateLimitSummaryPopoverHtml(accounts) {
       var groups = [];
       (Array.isArray(accounts) ? accounts : []).forEach(function (account) {
-        var records = dedupeModelRateLimits(account && account.modelRateLimits);
+        var records = activeModelRateLimits(account && account.modelRateLimits);
         if (!records.length) return;
         var rawAccountName = String(account.nickname || account.phone || account.uin || account.uid || '未命名账号');
         var accountName = state.mask ? maskAccountName(rawAccountName) : rawAccountName;
         var rows = records.map(function (record) {
           var name = String(record.modelName || record.modelId || '未知模型');
-          var reset = record.resetAt ? Number(record.resetAt) : 0;
-          var resetText = reset && isFinite(reset) ? fmtDateTimeSeconds(reset) : wbsTranslateString('时间未知', WBS_LANGUAGE);
-          var remaining = reset && isFinite(reset) ? '（' + wbsTranslateString(fmtCreditExpiry(reset), WBS_LANGUAGE) + '）' : '';
-          return '<div class="wbs-model-rate-limit-summary-row"><b class="wbs-model-rate-limit-model">' + esc(name) + '</b><span class="wbs-model-rate-limit-reset-label">' + wbsTranslateString('预计解封', WBS_LANGUAGE) + '</span><b class="wbs-model-rate-limit-reset">' + esc(resetText + remaining) + '</b></div>';
+          var info = modelRateLimitResetInfo(record);
+          return '<div class="wbs-model-rate-limit-summary-row"><b class="wbs-model-rate-limit-model">' + esc(name) + '</b><span class="wbs-model-rate-limit-reset-label">' + wbsTranslateString('预计解封', WBS_LANGUAGE) + '</span><b class="wbs-model-rate-limit-reset">' + esc(info.text + info.remaining) + '</b></div>';
         }).join('');
         groups.push('<section class="wbs-model-rate-limit-account-group"><div class="wbs-model-rate-limit-account-head"><strong>' + esc(accountName) + '</strong><span>' + records.length + wbsTranslateString(' 个模型', WBS_LANGUAGE) + '</span></div>' + rows + '</section>');
       });

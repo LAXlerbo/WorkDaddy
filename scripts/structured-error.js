@@ -130,13 +130,26 @@ function scanStructuredError(value, options) {
  * @param {string} text 横幅拼接文本或结构化 message
  * @returns {number} 毫秒时间戳；解析不出返回 0（调用方据此**不加**字段，保持逐字兼容）
  */
-function parseResetAt(text) {
+function parseResetAt(text, now = Date.now()) {
   const raw = String(text || '');
   const match = /(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}(?:\s+UTC[+-]\d{1,2})?)/i.exec(raw);
-  if (!match) return 0;
-  const normalized = match[1].replace(' UTC+8', '+08:00').replace(' UTC+0800', '+08:00').replace(' ', 'T');
-  const parsed = Date.parse(normalized);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  if (match) {
+    const normalized = match[1].replace(' UTC+8', '+08:00').replace(' UTC+0800', '+08:00').replace(' ', 'T');
+    const parsed = Date.parse(normalized);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  // WorkBuddy 5.14.2+ 部分限流/额度文案改给相对时长，例如
+  // 「消耗积分使用中，将在 19小时57分后自动切回免费」「19小时57分后重置」。
+  // 只锚定明确指向恢复/重置的短语，避免「10 分钟内不要重试」等建议冷却被误当解封时刻。
+  const rel = /(?:(\d+)\s*天)?\s*(?:(\d+)\s*(?:小时|时))?\s*(?:(\d+)\s*(?:分钟|分))?\s*后\s*(?:自动切回免费|重置|恢复|解封|解除限制|可(?:再次)?使用)|(?:将在|预计)\s*(?:(\d+)\s*天)?\s*(?:(\d+)\s*(?:小时|时))?\s*(?:(\d+)\s*(?:分钟|分))?\s*后/.exec(raw);
+  if (!rel) return 0;
+  const days = Number(rel[1] || rel[4] || 0);
+  const hours = Number(rel[2] || rel[5] || 0);
+  const mins = Number(rel[3] || rel[6] || 0);
+  const deltaSec = days * 86400 + hours * 3600 + mins * 60;
+  if (!(deltaSec > 0 && deltaSec <= 30 * 86400)) return 0;
+  const base = Number(now) || Date.now();
+  return base + deltaSec * 1000;
 }
 
 /**

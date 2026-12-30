@@ -53,6 +53,7 @@ const { isTargetForProfile } = require('./cdp-targets.js');
 const { replaceFileWithRetry } = require('./atomic-file-write.js');
 const { parseUiPortState, profileUiPortCandidates } = require('./ui-port.js');
 const { getWorkBuddyLaunchEnv, windowsProcessNames, resolveVersionedOfficialMain } = require('./workbuddy-launch-env.js');
+const { prepareAuthBeforeClientLaunch } = require('./lib.js');
 
 const SCRIPTS_DIR = __dirname;
 const WORKDADDY_APP_DIR = path.resolve(SCRIPTS_DIR, '..');
@@ -1234,6 +1235,10 @@ async function quitWorkBuddy(binary) {
 }
 
 function launchWorkBuddy(wb) {
+  // 启动前同步 dev 登录位：5.14.1+ 以 NODE_ENV=development 放行 CDP 时客户端读 -dev.info，
+  // 旧用户升级上来时该变体可能尚不存在，先同步再拉起，避免首次启动未登录/切号不生效。
+  try { prepareAuthBeforeClientLaunch(DATA_DIR, log); }
+  catch (e) { log('启动前登录态预同步异常: ' + (e && e.message || String(e))); }
   const environmentMode = !!(PROFILE.cdp && PROFILE.cdp.mode === 'environment');
   const args = environmentMode ? [] : ['--remote-debugging-port=' + CDP_PORT];
   // 上游 1.2.16：TEMP/TMP 隔离到 <dataDir>/client-tmp/<profileId>，并钉住更新域。

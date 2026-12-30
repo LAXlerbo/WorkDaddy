@@ -301,7 +301,52 @@ launch_plugin() {
     echo "   错误：未找到 $APP_BIN"
     exit 1
   fi
-  nohup "$APP_BIN" --remote-debugging-port="$PORT" >/dev/null 2>&1 &
+  # WorkBuddy 5.14.1+ 生产模式会剥离 --remote-debugging-port；
+  # 仅 NODE_ENV=development 时按 WORKBUDDY_REMOTE_DEBUGGING_PORT 放行 CDP。
+  TARGET_APP_BUNDLE="${APP_BIN%/Contents/MacOS/*}"
+  LAUNCH_ENV=()
+  if [ -f "$TARGET_APP_BUNDLE/Contents/Info.plist" ]; then
+    WB_VER="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$TARGET_APP_BUNDLE/Contents/Info.plist" 2>/dev/null || true)"
+    WB_MAJOR="${WB_VER%%.*}"; WB_REST="${WB_VER#*.}"; WB_MINOR="${WB_REST%%.*}"; WB_PATCH="${WB_REST#*.}"; WB_PATCH="${WB_PATCH%%.*}"
+    case "${WB_MAJOR:-0}" in
+      ''|*[!0-9]*) WB_MAJOR=0 ;;
+    esac
+    case "${WB_MINOR:-0}" in
+      ''|*[!0-9]*) WB_MINOR=0 ;;
+    esac
+    case "${WB_PATCH:-0}" in
+      ''|*[!0-9]*) WB_PATCH=0 ;;
+    esac
+    if [ "$WB_MAJOR" -gt 5 ] || { [ "$WB_MAJOR" -eq 5 ] && { [ "$WB_MINOR" -gt 14 ] || { [ "$WB_MINOR" -eq 14 ] && [ "$WB_PATCH" -ge 1 ]; }; }; }; then
+      LAUNCH_ENV=(env "NODE_ENV=development" "WORKBUDDY_REMOTE_DEBUGGING_PORT=$PORT")
+      DEV_AUTH_FILE="$HOME/.workbuddy/auth/workbuddy-desktop-dev.info"
+      if [ "$PROFILE" = "workbuddy-cn" ]; then
+        PREP_RESULT="$(curl -s --max-time 3 -X POST "http://127.0.0.1:${UI_PORT}/api/auth/prepare-launch" 2>/dev/null || true)"
+        if ! printf '%s' "$PREP_RESULT" | grep -q '"ok":true'; then
+          AUTH_SRC=""
+          for cand in \
+            "$HOME/.workbuddy/auth/workbuddy-desktop.info" \
+            "$HOME/Library/Application Support/CodeBuddyExtension/Data/Public/auth/workbuddy-desktop.info"; do
+            if [ -f "$cand" ]; then AUTH_SRC="$cand"; break; fi
+          done
+          if [ -z "$AUTH_SRC" ] && [ -d "$DATA_DIR/accounts" ]; then
+            AUTH_SRC="$(ls -t "$DATA_DIR/accounts"/*.info 2>/dev/null | head -n 1 || true)"
+          fi
+          if [ -n "$AUTH_SRC" ] && [ -f "$AUTH_SRC" ]; then
+            if cp "$AUTH_SRC" "$DEV_AUTH_FILE.wdtmp" 2>/dev/null; then
+              chmod 600 "$DEV_AUTH_FILE.wdtmp" 2>/dev/null || true
+              mv -f "$DEV_AUTH_FILE.wdtmp" "$DEV_AUTH_FILE" 2>/dev/null || true
+            fi
+          fi
+        fi
+        if [ -f "$DEV_AUTH_FILE" ]; then
+          LAUNCH_ENV+=("CODEBUDDY_AUTH_FILE_PATH=$DEV_AUTH_FILE")
+        fi
+      fi
+      echo "==> 检测到 WorkBuddy ${WB_VER}，启用开发开关模式放行 CDP"
+    fi
+  fi
+  nohup "${LAUNCH_ENV[@]+"${LAUNCH_ENV[@]}"}" "$APP_BIN" --remote-debugging-port="$PORT" >/dev/null 2>&1 &
   disown 2>/dev/null || true
 
   # ---------- 4. 验证 ----------

@@ -101,6 +101,8 @@ const {
   currentAuthFile,
   resolveCurrentAuth,
   resolveLogoutAuth,
+  prepareAuthBeforeClientLaunch,
+  syncMacDevAuthMirror,
   defaultDataDir,
   logFile,
   ensureDirs,
@@ -884,7 +886,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 //         CIM 查询加 -Filter 服务端过滤、周期性刷新 5s→15s）与 **1.2.41 失效卷保护**（会话工作目录巡检
 //         跳过卷已不存在的 cwd，同卷根只提示一次）；1.2.42–1.2.46 的「同步个性化」（persona 共享）
 //         **明确不吸纳**（用户判定对自己没用）。
-const DAEMON_VERSION = '2.0.6';
+const DAEMON_VERSION = '2.0.7';
 // 上游源码用内部构建号（1.2.42/1.2.59 这类），安装包在打包时改写成宣传版本号（1.2.5）。
 // 本机 fork 用自己的修改版版本号（当前 1.8.x = 上游 1.2.6 基线 + 本地增强），否则更新检查会误判。
 // 1.5.0-b：省 token 专项批次 —— 账号页通用折叠卡片（自动切换 / 换号续跑 / 上下文体检三卡默认收起，
@@ -899,7 +901,7 @@ const DAEMON_VERSION = '2.0.6';
 //         删不存在的 id 不抛异常、返回 undefined（原先抛 4002 conversation not found；detail 仍抛）。
 //         ⇒ summarizePurgeRun().deleted 的口径是「云端接受的删除请求数」，不是「确实删掉的条数」；
 //         真实调用方只喂已探测为 exists 的 id（plan.current）或走 all:true 重算，故用户可达路径上计数准确。
-const DAEMON_BUILD_ID = 'release-2.0.6-20261229-switch-sync-limit-r1';
+const DAEMON_BUILD_ID = 'release-2.0.7-20261230-workbuddy-5142-adapt-r1';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({
@@ -2825,6 +2827,10 @@ function alignOfficialAuthStore(reason) {
     if (r && r.synced) changed = true;
   }
   if (!changed) return { changed: false, reason: reason, results: results };
+  try {
+    const auth = libExports.AUTH_FILE;
+    if (IS_MAC && auth && fs.existsSync(auth)) syncMacDevAuthMirror(auth, fs.readFileSync(auth), log);
+  } catch (_) {}
   try { backupAuthRuntimeCache.delete(expectedUid); } catch (_) {}
   try {
     recoverAccountHealthAfterReauth(expectedUid, 'official-auth-align', { clearFailedCheckin: true });
@@ -4971,9 +4977,43 @@ function resolveLinuxLaunchTarget() {
   return bin ? { command: bin, viaLauncher: false } : null;
 }
 
+/**
+ * macOS 上 WorkBuddy 5.14.1+ 启动早期会剥离 --remote-debugging-port 等调试开关，
+ * 仅当 NODE_ENV=development 时才按 WORKBUDDY_REMOTE_DEBUGGING_PORT 放行 CDP
+ * （并自动补齐 remote-allow-origins）。与 Ghost64847/WorkDaddy 的 Windows 修复同源。
+ */
+function macWorkBuddyNeedsCdpDevEnv(binary) {
+  if (process.platform !== 'darwin') return false;
+  const app = /^(.*)\/Contents\/MacOS\/[^/]+$/.exec(String(binary || '').replace(/\/+$/, ''));
+  if (!app) return false;
+  let ver = '';
+  try {
+    const { execFileSync } = require('child_process');
+    ver = String(execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Print :CFBundleShortVersionString', path.join(app[1], 'Contents/Info.plist')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+  } catch (_) { return false; }
+  const m = /^(\d+)\.(\d+)\.(\d+)/.exec(ver);
+  if (!m) return false;
+  const [major, minor, patch] = m.slice(1).map(Number);
+  return major > 5 || (major === 5 && (minor > 14 || (minor === 14 && patch >= 1)));
+}
+
+function macWorkBuddyCdpLaunchEnv(binary, port, baseEnv = process.env) {
+  const env = { ...baseEnv };
+  if (!macWorkBuddyNeedsCdpDevEnv(binary)) return env;
+  env.NODE_ENV = 'development';
+  env.WORKBUDDY_REMOTE_DEBUGGING_PORT = String(port);
+  // 与 macOS dev 模式客户端统一读 -dev.info（由 launcher/daemon 持续镜像普通登录文件）
+  const authFile = path.join(os.homedir(), '.workbuddy', 'auth', 'workbuddy-desktop-dev.info');
+  if (PROFILE.id === 'workbuddy-cn' && fs.existsSync(authFile)) env.CODEBUDDY_AUTH_FILE_PATH = authFile;
+  return env;
+}
+
 /** 重新启动 WorkBuddy：macOS 优先走 WorkDaddy.app launcher；Windows 直接带 CDP 参数重启 exe */
 function relaunchWorkBuddy() {
   return (async () => {
+    // 任何拉起路径都先同步 dev 登录位（旧用户升级上来时 -dev.info 可能尚不存在）
+    try { prepareAuthBeforeClientLaunch(DATA_DIR, log); }
+    catch (e) { log(`[auth] 重启前登录态预同步异常: ${e.message}`); }
     const port = await selectCdpPort(log);
     // Linux 与 Windows 都支持「直接带 --remote-debugging-port 启动主程序」；
     // 只有 macOS 因为 .app 包与登录自启的限制才需要绕道 WorkDaddy.app launcher。
@@ -5032,9 +5072,12 @@ function relaunchWorkBuddy() {
       throw new Error(`未找到 WorkBuddy 可执行文件: ${WORKBUDDY_BINARY}`);
     }
     log(`[logout] 未找到 WorkDaddy.app，直接重新启动 WorkBuddy（带 CDP 端口 ${port}）`);
+    const childEnv = macWorkBuddyCdpLaunchEnv(WORKBUDDY_BINARY, port, process.env);
+    if (childEnv.NODE_ENV === 'development') log(`[logout] WorkBuddy 5.14.1+，启用开发开关模式放行 CDP=${port}`);
     const child = spawn(WORKBUDDY_BINARY, [`--remote-debugging-port=${port}`, ...(PROFILE.nativeDebugPort ? [`--inspect=127.0.0.1:${PROFILE.nativeDebugPort}`] : [])], {
       detached: true,
       stdio: 'ignore',
+      env: childEnv,
     });
     await new Promise((resolve, reject) => {
       child.once('error', reject);
@@ -12696,8 +12739,9 @@ function isApiRequestAuthorized(req, p) {
   const origin = String(req.headers.origin || '');
   if (origin && !isAllowedApiOrigin(origin)) return false;
   if (PUBLIC_API_PATHS.has(p)) return true;
-  // 保留无 Origin 的手动 launcher/curl 注入兼容；诊断面包屑仍需当前 profile token。
-  if (!origin && p === '/api/inject') return true;
+  // 保留无 Origin 的手动 launcher/curl 注入与启动前登录态预同步兼容；
+  // 两者仅限本机回环调用，诊断面包屑仍需当前 profile token。
+  if (!origin && (p === '/api/inject' || p === '/api/auth/prepare-launch')) return true;
   return hasApiToken(req);
 }
 
@@ -17360,6 +17404,16 @@ function handleApiRoute(req, res) {
       (info) => json(res, 200, { ok: true, mounted: !!(info && info.mounted) }),
       (e) => json(res, 500, { ok: false, error: e.message })
     );
+  }
+
+  // launcher 拉起客户端前调用：先把当前登录态同步到 5.14.1+ 的 -dev.info 登录位，
+  // 避免旧用户升级后首次启动未登录，或切号重启后客户端身份不跟随。
+  if (req.method === 'POST' && p === '/api/auth/prepare-launch') {
+    try {
+      return json(res, 200, Object.assign({ ok: true }, prepareAuthBeforeClientLaunch(DATA_DIR, log)));
+    } catch (e) {
+      return json(res, 500, { ok: false, error: e.message });
+    }
   }
 
   // ⭐ 官方 5.7.3 的定时任务（**只读**）。见 readOfficialAutomations 的注释：
@@ -22686,8 +22740,11 @@ cleanupClientTmpOnce('启动');
 const clientTmpCleanupTimer = setInterval(() => cleanupClientTmpOnce('定时'), 24 * 60 * 60 * 1000);
 clientTmpCleanupTimer.unref && clientTmpCleanupTimer.unref();
 setTimeout(() => { try { alignOfficialAuthStore('daemon 启动'); } catch (e) { log(`[auth-align] 启动对齐失败: ${e.message}`); } }, 1200);
-log('WorkBuddy 多账号切换器启动 (CDP 模式)');
-log(`登录信息文件: ${currentAuthFile() || '(未唯一确认)'}`);
+  // 启动即预同步 dev 登录位：兼容旧用户从 5.13/旧版升级到 5.14.1+ 后首次启动未登录
+  try { prepareAuthBeforeClientLaunch(DATA_DIR, log); }
+  catch (e) { log(`[auth] 启动登录态预同步失败: ${e.message}`); }
+  log('WorkBuddy 多账号切换器启动 (CDP 模式)');
+  log(`登录信息文件: ${currentAuthFile() || '(未唯一确认)'}`);
 log(`备份目录: ${DATA_DIR}`);
 updateDebug('daemon-start', { authFile: currentAuthFile(), dataDir: DATA_DIR, appPath: IS_WIN ? WORKDADDY_DIR_WIN : macWorkDaddyAppPath(), apiPort: UI_PORT_BASE });
 

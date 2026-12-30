@@ -118,19 +118,39 @@
         D.lastUsage = 'outputTokens=' + c;
       }
     }
+    function handleConversation(channel, payload) {
+      if (typeof channel !== 'string' || channel.indexOf('wb:conversation:') !== 0) return;
+      if (!payload || typeof payload !== 'object') return;
+      D.bridgeEvents++;
+      if (channel === 'wb:conversation:promptDispatched' || !payload.conversationId) return;
+      if (S.convId !== payload.conversationId && typeof getConversationId === 'function' &&
+          payload.conversationId !== ((window.__wbsAdapter && window.__wbsAdapter.currentActiveSessionId) || getConversationId())) return;
+      bind(payload.conversationId);
+      consume(payload);
+    }
     function subscribe() {
       if (destroyed || D.bridge || typeof window.__wbEventBridge !== 'function') return false;
       try {
         var f = window.__wbEventBridge(function (channel, payload) {
           if (window.__wbsStreamRateGen !== GEN) { if (typeof f === 'function') f(); return; }
-          if (typeof channel !== 'string' || channel.indexOf('wb:conversation:') !== 0) return;
-          if (!payload || typeof payload !== 'object') return;
-          D.bridgeEvents++;
-          if (channel === 'wb:conversation:promptDispatched' || !payload.conversationId) return;
-          if (S.convId !== payload.conversationId && typeof getConversationId === 'function' &&
-              payload.conversationId !== ((window.__wbsAdapter && window.__wbsAdapter.currentActiveSessionId) || getConversationId())) return;
-          bind(payload.conversationId);
-          consume(payload);
+          // WorkBuddy 5.14.2+ 不再逐条推送 wb:conversation:requestUpdate，
+          // 而是把 ACP 帧打包进 wb:internal:stream-frame.updates[]，逐条解包后走原判据。
+          if (channel === 'wb:internal:stream-frame') {
+            var list = payload && Array.isArray(payload.updates) ? payload.updates : [];
+            var streamCid = typeof payload.stream === 'string' && payload.stream.indexOf('conversation:') === 0
+              ? payload.stream.slice('conversation:'.length) : '';
+            for (var i = 0; i < list.length; i++) {
+              var u = list[i];
+              if (!u || typeof u !== 'object') continue;
+              var p = u.payload && typeof u.payload === 'object' ? u.payload : u;
+              if (streamCid && !p.conversationId) {
+                try { p = Object.assign({}, p, { conversationId: streamCid }); } catch (_) {}
+              }
+              handleConversation(u.event, p);
+            }
+            return;
+          }
+          handleConversation(channel, payload);
         });
         if (typeof f === 'function') unsub = f;
         D.bridge = true;

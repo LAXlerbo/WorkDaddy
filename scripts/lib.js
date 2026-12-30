@@ -2686,9 +2686,113 @@ function writeRelaunchAuthFromBackup(dataDir, uid, developmentMode, log = () => 
       const retired = `${marker}.retired.${process.pid}.${Date.now()}`;
       try { fs.renameSync(marker, retired); fs.unlinkSync(retired); } catch (_) {}
     }
+    syncMacDevAuthMirror(target, raw, log);
   }
   log(`[switch] 退出后已重写登录文件为 ${String(acct.nickname || uid)} (${uid}) -> ${targets.join(', ')}`);
   return targets;
+}
+
+/**
+ * 启动客户端「之前」的登录态预同步（旧用户升级兼容；macOS / Windows 通用）：
+ * 5.14.1+ 放行 CDP 需 NODE_ENV=development，客户端因此读 -dev.info 登录位。
+ * 旧用户从 5.13/旧版升级上来时该变体往往尚不存在，若直接拉起客户端会出现
+ * 「面板有登录态、客户端未登录」，切号重启后身份也不跟随。
+ * 来源按真相源优先级：当前认证 → 官方普通登录位 → 旧扩展目录 → 账号池备份。
+ * 目标按平台对齐 -dev.info（Windows 与 getWorkBuddyLaunchEnv 一致），
+ * 原子写入 0600 并清理 .logged-out。若来源本身就是目标则不重复写入。
+ */
+function prepareAuthBeforeClientLaunch(dataDir = PLATFORM_DATA_DIR, log = () => {}) {
+  if (!ACTIVE_PROFILE.capabilities || !ACTIVE_PROFILE.capabilities.accounts) {
+    return { ok: false, reason: 'unsupported-profile' };
+  }
+  const candidates = [];
+  const add = (file) => { if (file && fs.existsSync(file) && !candidates.some((p) => samePath(p, file))) candidates.push(file); };
+  add(primaryAuthFile());
+  add(AUTH_FILE);
+  for (const f of clientAuthFiles(false)) add(f);
+  try {
+    const cur = resolveCurrentAuth();
+    const uid = cur && (cur.uid || (cur.record && cur.record.uid));
+    if (uid) add(backupPath(dataDir, uid));
+    const accountsDir = path.join(dataDir, 'accounts');
+    if (fs.existsSync(accountsDir)) {
+      const backups = fs.readdirSync(accountsDir)
+        .filter((f) => /^[\w-]+\.info$/.test(f))
+        .map((f) => path.join(accountsDir, f))
+        .sort((a, b) => { try { return fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs; } catch (_) { return 0; } });
+      for (const f of backups.slice(0, 3)) add(f);
+    }
+  } catch (_) {}
+
+  let src = null;
+  let raw = null;
+  let uid = '';
+  for (const file of candidates) {
+    try {
+      const text = fs.readFileSync(file, 'utf8');
+      const json = wdCompatDecryptAuthJson(JSON.parse(text));
+      const acct = json && (json.account || (Array.isArray(json.accounts) && json.accounts[0]));
+      if (acct && /^[\w-]+$/.test(String(acct.uid))) { src = file; raw = text; uid = String(acct.uid); break; }
+    } catch (_) {}
+  }
+  if (!raw) return { ok: false, reason: 'no-valid-auth-source' };
+
+  const devName = workBuddyAuthName(ACTIVE_PROFILE, true);
+  const dataRoot = ACTIVE_PROFILE.dataRoot
+    ? path.resolve(ACTIVE_PROFILE.dataRoot)
+    : path.join(os.homedir(), '.workbuddy');
+  const primaryTarget = path.join(dataRoot, 'auth', devName);
+  const targets = [primaryTarget];
+  for (const f of clientAuthFiles(true)) {
+    if (!samePath(f, primaryTarget) && fs.existsSync(path.dirname(f))) targets.push(f);
+  }
+  if (src && targets.some((t) => samePath(t, src))) {
+    return { ok: true, uid, target: src, unchanged: true };
+  }
+  const written = [];
+  for (const target of targets) {
+    try {
+      fs.mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+      const tmp = target + '.wbauthprep.tmp';
+      fs.writeFileSync(tmp, raw, { mode: 0o600 });
+      fs.renameSync(tmp, target);
+      fs.chmodSync(target, 0o600);
+      const marker = target + '.logged-out';
+      if (fs.existsSync(marker)) { try { fs.unlinkSync(marker); } catch (_) {} }
+      written.push(target);
+      log(`[auth] 启动前已同步 dev 登录位: ${path.basename(target)} (uid=${uid.slice(0, 8)}…)`);
+    } catch (e) {
+      log(`[auth] 启动前同步 dev 登录位失败(${e.code || ''}): ${target}`);
+    }
+  }
+  return written.length ? { ok: true, uid, target: written[0], targets: written } : { ok: false, reason: 'write-failed' };
+}
+
+/**
+ * macOS 5.14.1+ 以 NODE_ENV=development 放行 CDP 时，客户端按官方
+ * resolveWorkbuddyAuthenticationId 读取 <auth>/workbuddy-desktop-dev.info，
+ * 而本分支 daemon 仍以普通登录位为主。把普通登录文件的原始字节同步到同目录
+ * 已存在的 -dev.info，保证面板切号后客户端 dev 模式读到同一身份。
+ */
+function syncMacDevAuthMirror(target, raw, log = () => {}) {
+  if (process.platform !== 'darwin' || !ACTIVE_PROFILE.capabilities.accounts) return null;
+  const name = path.basename(String(target || ''));
+  if (!name.endsWith('.info') || name.includes('-dev.info')) return null;
+  const devPath = path.join(path.dirname(path.resolve(target)), name.slice(0, -5) + '-dev.info');
+  if (!fs.existsSync(devPath) && !fs.existsSync(devPath + '.migrated')) return null;
+  try {
+    const tmp = devPath + '.wbdev.tmp';
+    fs.writeFileSync(tmp, raw, { mode: 0o600 });
+    fs.renameSync(tmp, devPath);
+    fs.chmodSync(devPath, 0o600);
+    const marker = devPath + '.logged-out';
+    if (fs.existsSync(marker)) fs.unlinkSync(marker);
+    log(`[auth] 已同步 macOS dev 登录镜像: ${path.basename(devPath)}`);
+    return devPath;
+  } catch (e) {
+    log(`[auth] 同步 macOS dev 登录镜像失败(${e.code || ''}): ${devPath}`);
+    return null;
+  }
 }
 
 /** 把已写入的主登录文件同步到其它**目录已存在**的登录副本（绝不新建客户端没有的目录）。 */
@@ -2705,6 +2809,7 @@ function syncAuthMirrorCopies(target, raw, log = () => {}) {
       log(`[switch] 同步登录副本失败(${e.code || ''}): ${mirrorPath}`);
     }
   }
+  syncMacDevAuthMirror(target, raw, log);
   return authMirrors;
 }
 function switchTo(dataDir, uid, log = () => {}) {
@@ -2812,6 +2917,8 @@ module.exports = {
   authMirrorPath,
   authMirrorTargets,
   authStoragePaths,
+  prepareAuthBeforeClientLaunch,
+  syncMacDevAuthMirror,
   syncAuthMirrorCopies,
   writeRelaunchAuthFromBackup,
   primaryAuthFile,
