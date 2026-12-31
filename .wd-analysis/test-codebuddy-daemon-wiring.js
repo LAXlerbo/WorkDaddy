@@ -148,9 +148,9 @@ ok(/if \(CAPS\.panelAppearance === 'light'\) root\.classList\.add\('wbs-panel-li
   'E4 浅色外观：root 上挂 class，且配套变量组在 CSS 里');
 ok(/var WBS_PANEL_TITLE = CAPS\.apiTransport === 'cdp' \? 'WorkDaddy' : WBS_BRAND;/.test(inject),
   'E5 面板标题独立于客户端品牌（同一插件在 agents/IDE 两处叫同一个名）');
-ok(/themeTakeover: CAPS\.themeTakeover !== false,/.test(inject)
-  && /sessState\.themeTakeover = CAPS\.themeTakeover !== false && d\.themeTakeoverEnabled !== false;/.test(inject),
-  'E6 主题接管受 CAPS.themeTakeover 门控（CodeBuddy 没有 --wb-* 变量，接管会破配色）');
+ok(/themeTakeover: false,/.test(inject)
+  && /sessState\.themeTakeover = CAPS\.themeTakeover !== false && d\.themeTakeoverEnabled === true;/.test(inject),
+  'E6 主题接管默认关闭且受 CAPS.themeTakeover 门控（CodeBuddy 没有 --wb-* 变量，接管会破配色）');
 ok(/CAPS\.apiTransport === 'cdp' \? window\.__wbsApiFetch\(path, request, WBS_API_TOKEN\) : fetch\(API \+ path, request\)/.test(inject),
   'E7 CodeBuddy 的 API 走 CDP binding 桥（渲染进程 CSP 拦住直连 fetch）');
 ok(/stashBtn\.className = 'wbs-stash-inline' \+ \(CAPS\.nativeComposer \? ' wbs-composer-native' : ''\)/.test(inject)

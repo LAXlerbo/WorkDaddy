@@ -197,13 +197,18 @@ function customModels(root) {
   let arr;
   try {
     const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    // WorkBuddy 5.6+ 的 apiKey 是 $wbEncrypted 信封对象；只读副本解密后使用，不回写文件。
+    try {
+      const lib = require('./lib.js');
+      if (lib && typeof lib.wdCompatDecryptAuthJson === 'function') lib.wdCompatDecryptAuthJson(j);
+    } catch (_) {}
     arr = Array.isArray(j) ? j : (j && Array.isArray(j.models) ? j.models : []);
   } catch (_) { return []; }
   const out = [];
   const seen = new Set();
   for (const m of arr) {
     const id = String(m && m.id || '').trim();
-    const key = String(m && m.apiKey || '').trim();
+    const key = typeof (m && m.apiKey) === 'string' ? m.apiKey.trim() : '';
     const url = String(m && m.url || '').trim();
     if (!id || !key || !url || !/^[\w.:/-]{1,160}$/.test(id)) continue;
     let parsed;

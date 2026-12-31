@@ -10,7 +10,7 @@ function ok(cond, label) {
 }
 
 const daemonSrc = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'daemon.js'), 'utf8').replace(/\r\n/g, '\n');
-const start = daemonSrc.indexOf('// 「快照导航免重启」实验开关（默认关闭）');
+const start = daemonSrc.indexOf('// 「快照导航免重启」实验开关（默认开启）');
 const end = daemonSrc.indexOf('async function restartWorkBuddyForAccountSwitch(', start);
 ok(start > 0 && end > start, '从 daemon.js 切出免重启导航实现切片');
 
@@ -73,10 +73,10 @@ function makeHarness({ pageUid = '', writeNavError = null, diskUid = 'u-target' 
 (async () => {
   const h0 = makeHarness();
   try {
-    ok(h0.api.readFastSwitchConfig().enabled === false, '免重启实验开关默认关闭');
+    ok(h0.api.readFastSwitchConfig().enabled === true, '免重启实验开关默认开启');
     fs.mkdirSync(path.join(h0.tmp, 'data'), { recursive: true });
     fs.writeFileSync(path.join(h0.tmp, 'data', 'fast-switch.json'), 'not-json');
-    ok(h0.api.readFastSwitchConfig().enabled === false, '配置文件损坏时保持关闭');
+    ok(h0.api.readFastSwitchConfig().enabled === true, '配置文件损坏时回退默认开启');
     h0.api.writeFastSwitchConfig(true);
     ok(h0.api.readFastSwitchConfig().enabled === true, 'writeFastSwitchConfig(true) 生效');
   } finally { fs.rmSync(h0.tmp, { recursive: true, force: true }); }

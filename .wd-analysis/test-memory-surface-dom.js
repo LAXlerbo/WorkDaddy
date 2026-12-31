@@ -46,6 +46,8 @@ async function main(){
     assert.equal(calls.find(c=>c.route==='mounted')?.body.revision,'45');
     assert.equal($('#ckm-tab').getAttribute('aria-selected'),'true');assert.equal($$('.wbs-tab.active').length,1);
     assert.match(facts(),/森林绿/);assert.doesNotMatch(facts(),/紫罗兰/);
+    assert.ok($('.ckm-model-hint').hidden);
+    assert.match($('[data-fact-model]').textContent,/提炼模型：/);
     assert.equal(calls.find(c=>c.route==='facts').q.get('sid'),A);
     const counts=$$('.ckm-metric strong');
     assert.deepEqual(counts.map(n=>n.textContent),[state().stat.validMem,state().stat.sessions,state().stat.factLive].map(v=>v.toLocaleString()));
@@ -85,9 +87,19 @@ async function main(){
     mock.search=()=>({ok:true,sid:A,hits:[{text:'<b>森林绿</b>'+'长'.repeat(650)}]});
     await w.__ckm.search('森林绿');assert.ok(!$('.ckm-text b'));button('展开全文');
     assert.equal($('.ckm-hit .ckm-text').textContent,'<b>森林绿</b>'+'长'.repeat(650));assert.equal($('.ckm-hit mark').textContent,'森林绿');delete mock.search;
+    assert.ok($('.ckm-model-hint').hidden);
     click('#ckm-pane [data-mode="timeline"]');await wait(()=>ready());assert.match(facts(),/窄面板/);assert.doesNotMatch(facts(),/紫罗兰/);
+    assert.ok($('.ckm-model-hint').hidden);
     click('#ckm-pane [data-mode="recent"]');await wait(ready);assert.match(facts(),/森林绿/);
     click('#ckm-pane [data-mode="facts"]');await wait(ready);button('立即提炼');esc();assert.ok(!calls.some(c=>c.route==='fact-extract'));
+    mock.facts=async(real,u)=>{const v=await real();return {...v,stats:{...v.stats,modelReady:false,modelName:'',modelCount:0}};};
+    await w.__ckm.pick(A);await wait(()=>ready()&&!$('.ckm-model-hint').hidden);
+    assert.match($('.ckm-model-hint').textContent,/去词元配置/);
+    assert.match($('[data-fact-model]').textContent,/未配置可用的提炼模型/);
+    const extractCalls=calls.filter(c=>c.route==='fact-extract').length;
+    button('立即提炼');await wait(()=>$('.ckm-err').textContent.includes('未配置'));
+    assert.ok(!$('.ckm-dialog')&&calls.filter(c=>c.route==='fact-extract').length===extractCalls);
+    delete mock.facts;await w.__ckm.pick(A);await wait(()=>ready()&&$('.ckm-model-hint').hidden);
     button('按实体');await wait(ready);button('返回事实');await wait(ready);button('整理');await wait(ready);assert.match(facts(),/全库维护/);button('返回事实');await wait(ready);
     mock.config=()=>({status:500,ok:false,error:'模拟写盘失败'});click('#ckm-pane [data-enabled]');await wait(()=>ready()&&$('.ckm-err').textContent.includes('写盘失败'));assert.equal($('#ckm-pane [data-enabled]').checked,false);delete mock.config;
     button('设置');assert.equal($('#ckm-pane [data-consolidate]').checked,false);assert.ok(!$('#ckm-pane [data-consolidate]').disabled);

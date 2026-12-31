@@ -22,6 +22,10 @@
     </svg>`;
     return art;
   }
+  function openTokenConfig() {
+    const tabBtn = document.querySelector('.wbs-tab[data-tab="token"]');
+    if (tabBtn) tabBtn.click();
+  }
   function toggleSection(key) {
     const open = !S[key];
     S.detail = S.adv = S.handoffOpen = false;
@@ -84,8 +88,11 @@
     const rebuild = button(t('重建本会话','Rebuild session'),()=>maintain(false));
     const rebuildAll = button(t('重建全库','Rebuild library'),()=>maintain(true));
     const clear = button(t('清空全部索引','Clear all indexes'),()=>maintain(true,true),'danger');
+    const modelRow = el('div','ckm-model-row'); modelRow.dataset.factModel='1'; modelRow.hidden = true;
+    const modelRowText = el('span','ckm-model-name');
+    modelRow.append(modelRowText,button(t('去词元配置','Open Tokens'),openTokenConfig,'ckm-tool-btn'));
     advBox.append(note(t('自动索引只控制新对话的收录。以下开关独立生效。','Auto-index controls new messages only. The following settings are independent.')),
-      row(inj,showInj),injMeta,injBox,row(inherit),row(fact,toFacts),note(t('提炼会将对话片段发送给模型，可能消耗额度。','Extraction sends excerpts to the model and may use credits.')),
+      row(inj,showInj),injMeta,injBox,row(inherit),row(fact,toFacts),note(t('提炼会将对话片段发送给模型，可能消耗额度。','Extraction sends excerpts to the model and may use credits.')),modelRow,
       row(maintenance),note(t('按已有规则定期整理全库事实，可在“整理”中查看历史。','Runs library maintenance using your existing rules. See Organize for history.')),
       row(temp,run),tsMeta);
     const pick = button('',togglePop,'ckm-trig ckm-pick'); pick.setAttribute('aria-haspopup','dialog'); pick.setAttribute('aria-expanded','false');
@@ -120,11 +127,14 @@
     input.oninput=()=>{ if (input.value !== S.q) { resetView(); S.q=input.value; render(); } };
     const deep = button(t('含过程记录','Include tool output'),()=>{ S.deep=!S.deep; if (input.value.trim()) submitSearch(); else renderHeader(); }); deep.dataset.deep='1';
     const searchTools=row(input,deep,button(t('搜索','Search'),submitSearch,'pri')); searchTools.classList.add('ckm-bar');
+    const modelHint = el('div','ckm-model-hint'); modelHint.dataset.factModelHint='1'; modelHint.hidden = true;
+    modelHint.append(el('span','',t('未配置提炼模型，请先在词元页配置自定义模型。','No extraction model configured. Set up a custom model in Tokens first.')),
+      button(t('去词元配置','Open Tokens'),openTokenConfig,'ckm-tool-btn'));
     const msg = el('div','ckm-msg'); msg.setAttribute('role','status');
     const error = el('div','ckm-err'); error.setAttribute('role','alert');
     list = el('div','ckm-list');
-    scroll.append(stat,advBox,handoffBox,sessionBar,nav,factTools,searchTools,msg,error,list);
-    ui={scroll,stat,big,metrics,counts,exportBtn,indexTarget,detail,detBox,advBox,handoffBox,advBtn,refreshBtn,enabled,inj,injMeta,showInj,injBox,fact,maintenance,temp,tsMeta,run,index,rebuild,rebuildAll,clear,pick,sessionBar,trackBtn,drop,nav,fq,filter,factTools,extract,input,deep,searchTools,msg,error};
+    scroll.append(stat,advBox,handoffBox,sessionBar,nav,modelHint,factTools,searchTools,msg,error,list);
+    ui={scroll,stat,big,metrics,counts,exportBtn,indexTarget,detail,detBox,advBox,handoffBox,advBtn,refreshBtn,enabled,inj,injMeta,showInj,injBox,fact,maintenance,temp,tsMeta,run,index,rebuild,rebuildAll,clear,pick,sessionBar,trackBtn,drop,nav,fq,filter,factTools,extract,input,deep,searchTools,msg,error,modelRow,modelRowText,modelHint};
     render();
   }
   function setting(key,label,attr) {
@@ -206,6 +216,19 @@
     ui.drop.disabled=lock||!cur?.indexed;
     ui.nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===S.mode)));
     ui.factTools.hidden=mode()!=='facts'; ui.searchTools.hidden=S.mode!=='search';
+    const fm=S.fstat||{}, fmKnown=typeof fm.modelReady==='boolean', fmReady=fm.modelReady===true;
+    if (ui.modelRow) {
+      ui.modelRow.hidden=!fmKnown;
+      if (fmKnown) {
+        const nm=fm.modelName||'—', cnt=Number(fm.modelCount)||0;
+        const txt=fmReady
+          ? (cnt>1?t('提炼模型：'+nm+'（共 '+cnt+' 个候选）','Extraction model: '+nm+' ('+cnt+' candidates)'):t('提炼模型：'+nm,'Extraction model: '+nm))
+          : t('未配置可用的提炼模型，立即提炼不可用','No extraction model configured; extraction is unavailable');
+        if (ui.modelRowText.textContent!==txt) ui.modelRowText.textContent=txt;
+        ui.modelRow.classList.toggle('off',!fmReady);
+      }
+    }
+    if (ui.modelHint) ui.modelHint.hidden=!(fmKnown&&!fmReady)||mode()!=='facts';
     ui.extract.disabled=lock||!cur?.indexed; ui.filter.setAttribute('aria-pressed',String(S.fexp)); ui.deep.setAttribute('aria-pressed',String(S.deep));
     if (ui.fq.value!==S.fq) ui.fq.value=S.fq;
     if (ui.input.value!==S.q) ui.input.value=S.q;
@@ -238,5 +261,13 @@
     if (st.active) stats.push([t('后台会话','Service'),st.active.sid.slice(0,8),num(st.active.n)+t(' 条记录',' records')+' · '+st.active.sizeMB+' MB']);
     if (S.fstat) stats.push([t('今日新增','Added today'),S.fstat.today,t('全库事实','Library facts')],[t('模型调用','Model calls'),S.fstat.calls,t('累计提炼 ','Extracted: ')+num(S.fstat.got)]);
     for (const [key,value,hint] of stats) box.append(el('span','ckm-dk',key),el('strong','ckm-dv',value??'—'),el('span','ckm-dw',hint));
-    if (S.fstat?.err) box.append(note(t('全库最近提炼错误：','Last library extraction error: ')+S.fstat.err));
+    if (S.fstat?.err) {
+      const at = Number(S.fstat.errAt) || 0;
+      const when = at ? new Date(at).toLocaleDateString() : '';
+      const stale = at && (Date.now() - at) >= 7 * 86400000;
+      const label = stale
+        ? t('全库历史提炼错误' + (when ? '（' + when + '）' : '') + '：', 'Earlier library extraction error' + (when ? ' (' + when + ')' : '') + ': ')
+        : t('全库最近提炼错误' + (when ? '（' + when + '）' : '') + '：', 'Last library extraction error' + (when ? ' (' + when + ')' : '') + ': ');
+      box.append(note(label + S.fstat.err));
+    }
   }

@@ -770,6 +770,20 @@ function maskApiKey(apiKey) {
   return `${prefix}${'•'.repeat(middleLength)}${suffix}`;
 }
 
+// 模型凭据读取：WorkBuddy 5.6+ 会把 models.json 的 apiKey 存成 $wbEncrypted 信封对象；
+// 直接 String() 会得到 "[object Object]"。只读消费统一走这里拿到明文，不改原对象。
+function plainModelApiKey(value) {
+  if (typeof value === 'string') return value;
+  if (isWbEncryptedEnvelope(value)) {
+    try {
+      const holder = { apiKey: value };
+      wdCompatDecryptAuthJson(holder);
+      if (typeof holder.apiKey === 'string') return holder.apiKey;
+    } catch (_) {}
+  }
+  return '';
+}
+
 // 模型列表摘要。默认脱敏 apiKey；UI 需要明文展示（模型页 cell / 编辑弹窗）时传 { revealKey: true }。
 function sanitizeModel(model, opts) {
   const value = model && typeof model === 'object' && !Array.isArray(model) ? model : {};
@@ -779,7 +793,7 @@ function sanitizeModel(model, opts) {
     name: String(value.name || value.id || ''),
     vendor: String(value.vendor || ''),
     url: String(value.url || '').split('?')[0].split('#')[0],
-    apiKey: revealKey ? String(value.apiKey || '') : maskApiKey(value.apiKey),
+    apiKey: revealKey ? plainModelApiKey(value.apiKey) : maskApiKey(plainModelApiKey(value.apiKey)),
     supportsToolCall: !!value.supportsToolCall,
     supportsImages: !!value.supportsImages,
     supportsReasoning: !!value.supportsReasoning,
@@ -2950,6 +2964,7 @@ module.exports = {
   modelBackupsDir,
   maskApiKey,
   sanitizeModel,
+  plainModelApiKey,
   checkinDisplayValue,
   listOfficialModels,
   readOfficialModel,

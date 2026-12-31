@@ -1,5 +1,5 @@
 'use strict';
-// 授权继承：默认隔离，只有显式、限期、可撤销的列明源会话才进入目标账号检索范围。
+// 跨账号记忆：默认全局互通（懒人模式）；关闭后只有显式、限期、可撤销的列明源会话才进入目标账号检索范围。
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -65,9 +65,20 @@ function route() {
 
 async function main() {
   const call = route();
-  check('默认没有继承授权', inh.list(dataDir, 'B').length === 0);
+  // 默认开启全局互通（长期懒人模式）：所有账号共享同一记忆范围
+  check('默认开启全局互通且长期有效', !!inh.globalInfo(dataDir) && inh.globalInfo(dataDir).expiresAt === 0 &&
+    inh.inheritedSids(dataDir, 'B', undefined, ['a1', 'a2', 'b1', 'b2']).size === 4);
+  const beforeDefault = ck.searchForPrompt('ABC-991122 尾款', { sid: 'b1', max: 10, chars: 4000, gap: true, crossOnly: false });
+  check('默认全局互通时账号 B 能召回账号 A 的记忆',
+    beforeDefault.items.some(x => /账号 A/.test(x.text)) && beforeDefault.items.some(x => /账号 B/.test(x.text)));
+
+  // 显式关闭全局互通后恢复按账号隔离，再验证按源账号授权
+  inh.setGlobal(dataDir, { enabled: false });
+  check('显式关闭全局互通后恢复隔离', inh.globalInfo(dataDir) === null &&
+    inh.inheritedSids(dataDir, 'B', undefined, ['a1', 'a2', 'b1', 'b2']).size === 0);
+  check('默认没有按源账号授权', inh.list(dataDir, 'B').length === 0);
   const before = ck.searchForPrompt('ABC-991122 尾款', { sid: 'b1', max: 10, chars: 4000, gap: true, crossOnly: false });
-  check('未授权时账号 B 不能召回账号 A 的记忆', before.items.length === 1 && /账号 B/.test(before.items[0].text));
+  check('关闭全局互通且未授权时账号 B 不能召回账号 A 的记忆', before.items.length === 1 && /账号 B/.test(before.items[0].text));
 
   const g = inh.grant(dataDir, { targetUid: 'B', sourceUid: 'A', sourceSids: ['a1', 'a2', 'a_del'], ttlMs: 3600000 });
   // Windows 的 stat().mode 不反映 POSIX 权限，0600 只在 POSIX 校验。
@@ -119,6 +130,7 @@ async function main() {
   check('全局互通支持有期限', g2.ok && g2.global.expiresAt > now && inh.globalInfo(dataDir, now + 7200000) === null);
   const g3 = await call('POST', { action: 'global', enabled: false });
   check('关闭全局互通立即恢复 1v1 隔离', g3.ok && inh.globalInfo(dataDir) === null &&
+    inh.load(dataDir).globalOff === true &&
     !ck.searchForPrompt('ABC-991122 尾款', { sid: 'a1', max: 10, chars: 4000, gap: true, crossOnly: false })
       .items.some(x => /账号 B/.test(x.text)));
   const perm = inh.grant(dataDir, { targetUid: 'B', sourceUid: 'A', sourceSids: ['a1'], ttlMs: 0 });
@@ -133,39 +145,53 @@ async function panel() {
   const j = src.indexOf('\n', src.indexOf('try { window.__wbsOpenMemoryInheritance = openInheritance; }', i)) + 1;
   assert(i > 0 && j > i);
   const code = src.slice(i, j);
-  function node() { return { isConnected:true, style:{}, children:[], textContent:'', value:'', hidden:false,
+  function node() { return { isConnected:true, style:{}, children:[], textContent:'', value:'', hidden:false, disabled:false,
     appendChild(n){this.children.push(n);}, addEventListener(k,fn){this[k]=fn;}, remove(){this.isConnected=false;},
     focus(){this.focused=true;}, elements:new Map(), querySelector(k){ if(!this.elements.has(k)) this.elements.set(k,node()); return this.elements.get(k); } }; }
   let mask, cancel, calls = [];
   const caCard = node(), panel = node(), entry = node();
   const win = {};
-  panel.querySelector = () => mask?.isConnected ? mask : null;
+  panel.querySelector = () => mask && mask.isConnected ? mask : null;
   panel.appendChild = e => mask = e;
-  const api = async (route, opts) => {
-    calls.push({ route, opts: opts || {} });
-    if (route === '/api/memory-inheritance' && !(opts && opts.method))
-      return { ok:true, currentUid:'B', global:null, grants:[{ id:'11111111-2222-3333-4444-555555555555', sourceUid:'A', sourceSids:['a1'], expiresAt:0 }] };
-    if (route === '/api/accounts') return { accounts:[{ uid:'A', nickname:'账号 A' }, { uid:'B', nickname:'账号 B' }] };
-    if (route === '/api/memory-inheritance' && opts && opts.method === 'POST' && JSON.parse(opts.body).action === 'global')
-      return { ok:true, global:{ enabled:true, expiresAt:0 } };
-    return { ok:true };
-  };
-  vm.runInNewContext(code, { panel, caCard, api, window:win,
-    document:{ createElement:node, querySelector(){ return entry; } }, applyI18n(){},
-    bindPanelLayer(m,f,fn){ cancel=fn; return ()=>{}; } });
+  function makeApi(state) {
+    return async (route, opts) => {
+      calls.push({ route, opts: opts || {} });
+      if (route === '/api/memory-inheritance' && !(opts && opts.method)) return state;
+      if (route === '/api/accounts') return { accounts:[{ uid:'A', nickname:'账号 A' }, { uid:'B', nickname:'账号 B' }] };
+      if (route === '/api/memory-inheritance' && opts && opts.method === 'POST') {
+        const body = JSON.parse(opts.body);
+        if (body.action === 'global') return { ok:true, global: body.enabled ? { enabled:true, expiresAt: body.ttlMs ? Date.now() + body.ttlMs : 0 } : null };
+        return { ok:true };
+      }
+      return { ok:true };
+    };
+  }
+  function boot(state) {
+    const api = makeApi(state);
+    vm.runInNewContext(code, { panel, caCard, api, window:win,
+      document:{ createElement:node, querySelector(){ return entry; } }, applyI18n(){},
+      bindPanelLayer(m,f,fn){ cancel=fn; return ()=>{}; } });
+  }
+
+  // 场景 1：全局互通关闭（按源账号授权模式）
+  boot({ ok:true, currentUid:'B', global:null,
+    grants:[{ id:'11111111-2222-3333-4444-555555555555', sourceUid:'A', sourceSids:['a1'], expiresAt:0 }] });
   check('授权入口注册在记忆面板而非上下文体检', typeof win.__wbsOpenMemoryInheritance === 'function' &&
     !caCard.elements.has('#wbs-ca-inherit') && !src.includes('wbs-ca-inherit'));
   await win.__wbsOpenMemoryInheritance();
   const q = sel => mask.querySelector(sel);
   q('#wbs-inherit-source').value = 'A'; q('#wbs-inherit-source').change();
   q('#wbs-inherit-ttl').value = '0';
-  check('弹窗包含全局互通与长期有效选项', mask.id === 'wbs-inherit-modal' &&
-    q('[data-global]').children.length === 1 && q('[data-grants]').children.length === 1 &&
-    q('[data-global-toggle]').textContent === '开启全局互通' && q('[data-add]').disabled === false);
+  q('#wbs-inherit-global-ttl').value = '0';
+  check('弹窗分区展示全局互通与按源账号授权', mask.id === 'wbs-inherit-modal' &&
+    q('[data-global]').textContent === '已关闭 · 当前按账号隔离' &&
+    q('[data-global-toggle]').textContent === '开启全局互通' &&
+    q('[data-grants]').children.length === 1 && q('[data-add]').disabled === false);
+  check('按源账号授权列表用账号昵称展示', q('[data-grants]').children[0].children[0].textContent === '账号 A · 1 个会话 · 长期有效');
   await q('[data-global-toggle]').click();
   const globalCall = calls.find(c => c.route === '/api/memory-inheritance' && c.opts.method === 'POST' &&
     JSON.parse(c.opts.body).action === 'global');
-  check('全局互通按钮提交长期有效参数', !!globalCall && JSON.parse(globalCall.opts.body).enabled === true &&
+  check('全局互通按钮提交开启与长期有效参数', !!globalCall && JSON.parse(globalCall.opts.body).enabled === true &&
     JSON.parse(globalCall.opts.body).ttlMs === 0);
   await q('[data-add]').click();
   const added = calls.find(c => c.route === '/api/memory-inheritance' && c.opts.method === 'POST' &&
@@ -177,6 +203,20 @@ async function panel() {
   check('撤销按钮提交授权编号', !!revoked && JSON.parse(revoked.opts.body).id === '11111111-2222-3333-4444-555555555555');
   cancel();
   check('关闭弹窗恢复记忆页入口焦点', !mask.isConnected && entry.focused === true);
+
+  // 场景 2：全局互通开启（默认状态，长期有效）
+  calls = [];
+  boot({ ok:true, currentUid:'B', global:{ enabled:true, expiresAt:0 }, grants:[] });
+  await win.__wbsOpenMemoryInheritance();
+  const q2 = sel => mask.querySelector(sel);
+  check('全局开启时显示状态并禁用有效期选择', q2('[data-global]').textContent === '已开启 · 长期有效' &&
+    q2('[data-global-toggle]').textContent === '关闭全局互通' &&
+    q2('#wbs-inherit-global-ttl').disabled === true);
+  await q2('[data-global-toggle]').click();
+  const offCall = calls.find(c => c.route === '/api/memory-inheritance' && c.opts.method === 'POST' &&
+    JSON.parse(c.opts.body).action === 'global');
+  check('全局开启时可一键关闭并恢复隔离', !!offCall && JSON.parse(offCall.opts.body).enabled === false);
+  cancel();
 }
 
 main().then(() => console.log(`==== test-memory-inheritance: ${passed} passed, 0 failed ====`))

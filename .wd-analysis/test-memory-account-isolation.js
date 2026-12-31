@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const ck = require('../scripts/ck-memory');
+const inh = require('../scripts/memory-inheritance');
 const tmp = fs.mkdtempSync(path.join(__dirname, 'memory-isolation-fixture-'));
 const dataDir = path.join(tmp, 'ck-memory');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -64,6 +65,8 @@ const B_ONLY = /账号 B|另一个账号|完全不同的安排|私有结论/;
 const FOREIGN_TEXT = /已删除会话|后台自动化|无官方归属|无归属事实|不应出现/;
 
 async function main() {
+  check('默认开启全局互通（长期懒人模式）', !!inh.globalInfo(dataDir) && inh.globalInfo(dataDir).expiresAt === 0);
+  inh.setGlobal(dataDir, { enabled: false }); // 关闭全局互通，验证按账号隔离语义
   const owners = ck._internal.accountOwners({ fresh: true });
   check('官方会话按 user_id 建立归属索引', owners.bySid.get('a1') === 'A' && owners.bySid.get('b1') === 'B');
   check('已删除、后台自动化与无官方记录会话不纳入归属', !owners.bySid.has('a_del') && !owners.bySid.has('a_auto') && !owners.bySid.has('orphan'));

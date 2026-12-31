@@ -106,12 +106,12 @@
         '<div class="wbs-nd-row" id="wbs-account-pref-row">' +
         '<span class="wbs-nd-title">切号同步模型与思考强度</span>' +
         '<span class="wbs-nd-hint">把刚使用账号的默认模型与思考强度带到目标账号（不含权限设置）</span>' +
-        '<label class="wbs-switch" title="跟随源账号同步默认模型与思考强度，默认关闭"><input type="checkbox" id="wbs-account-pref-switch"><span class="wbs-switch-slider"></span></label>' +
+        '<label class="wbs-switch" title="跟随源账号同步默认模型与思考强度，默认开启"><input type="checkbox" id="wbs-account-pref-switch"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '<div class="wbs-nd-row" id="wbs-fast-switch-row">' +
         '<span class="wbs-nd-title">切号免重启刷新（实验）</span>' +
-        '<span class="wbs-nd-hint">切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认关闭）</span>' +
-        '<label class="wbs-switch" title="实验性免重启切号，失败自动回退重启，默认关闭"><input type="checkbox" id="wbs-fast-switch"><span class="wbs-switch-slider"></span></label>' +
+        '<span class="wbs-nd-hint">切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认开启）</span>' +
+        '<label class="wbs-switch" title="实验性免重启切号，失败自动回退重启，默认开启"><input type="checkbox" id="wbs-fast-switch"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '</div>' +
         '<div class="wbs-pcard" id="wbs-ask-card" style="display:none">' +

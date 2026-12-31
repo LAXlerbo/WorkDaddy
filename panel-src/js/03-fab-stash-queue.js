@@ -196,7 +196,7 @@
       fork: readForkEnabled(),
       composerStats: readComposerStatsEnabled(),
       phrase: true,
-      themeTakeover: CAPS.themeTakeover !== false,
+      themeTakeover: false,
       phrases: [],
       qpBatch: false,
       qpSel: {},
@@ -222,7 +222,7 @@
       sessionControlsState(sessWriting, false);
       sessState.stash = !!d.stashEnabled;
       sessState.phrase = !!d.phraseEnabled;
-      sessState.themeTakeover = CAPS.themeTakeover !== false && d.themeTakeoverEnabled !== false;
+      sessState.themeTakeover = CAPS.themeTakeover !== false && d.themeTakeoverEnabled === true;
       sessState.phrases = Array.isArray(d.phrases) ? d.phrases : [];
       // 同步 UI：会话开关 + 快捷短语列表区显隐
       var pane0 = enhancePane;

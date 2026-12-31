@@ -492,7 +492,7 @@ html.cb-dark .wbs-mdp-dock,html[data-theme="dark"] .wbs-mdp-dock{background:var(
 #wbs-inherit-modal [hidden]{display:none!important}
 #wbs-inherit-modal select{width:100%;min-width:0;box-sizing:border-box;padding:8px;font:inherit;line-height:1.55;color:inherit;background:transparent;border:1px solid var(--wd-line,currentColor);border-radius:6px}
 #wbs-inherit-modal select:focus-visible{outline:none;border-color:var(--wbx-accent-strong);box-shadow:inset 0 0 0 1px var(--wbx-accent-strong)}
-#wbs-inherit-modal .wbs-inherit-note{margin:-3px 0 6px;padding:9px 10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:9px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent);color:var(--wb-icon-secondary,#667085);font-size:11px;line-height:1.55}
+#wbs-inherit-modal .wbs-inherit-note{margin:0 0 10px;padding:9px 10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:9px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent);color:var(--wb-icon-secondary,#667085);font-size:11px;line-height:1.55}
 #wbs-inherit-modal .wbs-inherit-list{display:flex;flex-direction:column;gap:6px}
 #wbs-inherit-modal .wbs-inherit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:8px;font-size:11px;color:var(--wb-icon-secondary,#667085)}
 #wbs-inherit-modal .wbs-inherit-row .wbs-modal-btn{flex:none;padding:4px 9px;font-size:11px}
@@ -541,3 +541,12 @@ html.cb-dark #wbs-switch-flow-mask .wbs-flow-step.is-done:before,html[data-theme
 html.cb-dark #wbs-switch-flow-mask .wbs-flow-fill,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-fill{background:#86e3bc}
 html.cb-dark #wbs-switch-flow-mask .wbs-flow-track,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-track{background:color-mix(in srgb,#86e3bc 14%,transparent)}
 html.cb-dark #wbs-switch-flow-mask .wbs-flow-spin,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-spin{border-color:color-mix(in srgb,#86e3bc 24%,transparent);border-top-color:#86e3bc}
+#wbs-inherit-modal .wbs-inherit-card{margin:0 0 10px;padding:10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:10px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent)}
+#wbs-inherit-modal .wbs-inherit-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 8px}
+#wbs-inherit-modal .wbs-inherit-card-title{font-size:12px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f)}
+#wbs-inherit-modal .wbs-inherit-card-sub{margin-top:2px;font-size:11px;line-height:1.5;color:var(--wb-icon-secondary,#667085)}
+#wbs-inherit-modal .wbs-inherit-inline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+#wbs-inherit-modal .wbs-inherit-inline label{flex:none;font-size:11px;color:var(--wb-icon-secondary,#667085)}
+#wbs-inherit-modal .wbs-inherit-inline select{flex:1 1 96px;min-width:0;padding:5px 6px;font-size:11px}
+#wbs-inherit-modal .wbs-inherit-inline .wbs-modal-btn{flex:none;padding:5px 9px;font-size:11px}
+#wbs-inherit-modal .wbs-inherit-status{min-height:16px;font-size:11px;color:var(--wb-icon-secondary,#667085)}

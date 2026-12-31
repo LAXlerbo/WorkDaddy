@@ -1085,7 +1085,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '清空搜索': 'Clear search', '清除筛选': 'Clear filters', '没有匹配的任务': 'No matching tasks', '没有匹配的会话': 'No matching chats',
     '当前会话成本': 'Current chat cost', '选择要查看的账号': 'Select an account', '口径说明': 'How it is calculated',
     '没有符合条件的自动同步会话': 'No matching auto-sync sessions', '取消只看同步': 'Show other sessions',
-    '同步说明': 'Sync guide', '只看同步': 'Auto-sync only', '只看当前列表中切号时自动同步的会话': 'Only show sessions set to sync on account switch', '全选任务': 'Select all tasks',
+    '同步说明': 'Sync guide', '记忆继承与跨账号互通': 'Memory inheritance & cross-account sharing', '默认开启全局互通：所有账号共用同一份记忆检索范围。可随时关闭恢复按账号隔离，或只在关闭后按源账号单独授权。': 'Global sharing is on by default: all accounts share one memory scope. Turn it off anytime for per-account isolation, or grant per-source access while it is off.', '全局互通（懒人模式）': 'Global sharing (lazy mode)', '按源账号授权': 'Per-source grants', '关闭全局互通': 'Turn off global sharing', '开启全局互通': 'Turn on global sharing', '开启后有效期': 'Duration when enabled', '源账号': 'Source account', '授权期限': 'Grant duration', '添加授权': 'Add grant', '已开启 · 长期有效': 'On · no expiry', '已关闭 · 当前按账号隔离': 'Off · isolated per account', '全局互通已开启，以下单独授权暂不生效；关闭全局互通后按此列表生效。': 'Global sharing is on; per-source grants below are inactive until it is turned off.', '当前按源账号单独授权，只继承列出的源账号会话记忆。': 'Per-source grants are active: only listed source sessions are inherited.', '暂无按源账号授权。': 'No per-source grants.', '已关闭全局互通，恢复按账号隔离。': 'Global sharing turned off; per-account isolation restored.', '已开启全局互通（长期有效）。': 'Global sharing enabled (no expiry).', '已开启全局互通，到期后自动恢复隔离。': 'Global sharing enabled; isolation resumes when it expires.', '已撤销授权。': 'Grant revoked.', '已添加授权。': 'Grant added.', '待处理清单': 'Files to process', '仅显示前': 'showing first', '导出完整清单 CSV': 'Export full list (CSV)', '只看同步': 'Auto-sync only', '只看当前列表中切号时自动同步的会话': 'Only show sessions set to sync on account switch', '全选任务': 'Select all tasks',
     '会话工具': 'Session tools', '自动化工具': 'Automation tools', '更多任务操作': 'More task actions', '筛选': 'Filters', '全部时间': 'All time', '全部账号': 'All accounts',
     '客户端账号尚未核实': 'The client account has not been verified', '账号排序': 'Account order',
     '积分分布': 'Credit breakdown', '积分到期': 'credits expire', '重新核对': 'Check again',
@@ -1438,7 +1438,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '正在更新壁纸…': 'Updating wallpaper…', '壁纸已上传，应用失败': 'Wallpaper uploaded but not applied', '壁纸更新失败': 'Wallpaper update failed',
     '再次点击确认删除头像': 'Click again to delete this avatar', '未选择图库壁纸': 'No library wallpaper selected',
     // 增强设置。用户保存的短语不进入翻译流程。
-    '切号免重启刷新（实验）': 'Fast switch without restart (experimental)', '切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认关闭）': 'Try switching via page navigation first; falls back to full restart on failure or timeout (off by default)', '实验性免重启切号，失败自动回退重启，默认关闭': 'Experimental switch without restart, falls back to restart on failure (off by default)', '已开启实验性免重启切号（失败将自动回退重启）': 'Experimental fast switch enabled (auto fallback to restart)', '已关闭实验性免重启切号': 'Experimental fast switch disabled', '切号同步模型与思考强度': 'Sync model & thinking on switch', '把刚使用账号的默认模型与思考强度带到目标账号（不含权限设置）': 'Apply source account default model and thinking effort to target account (permissions excluded)', '跟随源账号同步默认模型与思考强度，默认关闭': 'Sync default model and thinking from source account (off by default)', '已开启切号同步默认模型与思考强度': 'Sync of default model and thinking on switch enabled', '已关闭切号同步模型与思考强度': 'Sync of model and thinking on switch disabled', '增强设置': 'Enhancements', '会话辅助': 'Chat', '权限确认': 'Permissions', '高级设置': 'Advanced',
+    '切号免重启刷新（实验）': 'Fast switch without restart (experimental)', '切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认开启）': 'Try switching via page navigation first; falls back to full restart on failure or timeout (on by default)', '实验性免重启切号，失败自动回退重启，默认开启': 'Experimental switch without restart, falls back to restart on failure (on by default)', '已开启实验性免重启切号（失败将自动回退重启）': 'Experimental fast switch enabled (auto fallback to restart)', '已关闭实验性免重启切号': 'Experimental fast switch disabled', '切号同步模型与思考强度': 'Sync model & thinking on switch', '把刚使用账号的默认模型与思考强度带到目标账号（不含权限设置）': 'Apply source account default model and thinking effort to target account (permissions excluded)', '跟随源账号同步默认模型与思考强度，默认开启': 'Sync default model and thinking from source account (on by default)', '已开启切号同步默认模型与思考强度': 'Sync of default model and thinking on switch enabled', '已关闭切号同步模型与思考强度': 'Sync of model and thinking on switch disabled', '增强设置': 'Enhancements', '会话辅助': 'Chat', '权限确认': 'Permissions', '高级设置': 'Advanced',
     '输入与浏览': 'Writing and navigation', '文档预览': 'Document preview', '会话行为': 'Chat behavior',
     '读取失败，重试': 'Read failed. Retry', '暂存和短语设置读取失败': 'Could not load stash and phrase settings.',
     'Markdown 快速查看': 'Markdown preview', '点击 .md 文件时，在插件侧栏预览。': 'Open .md files in the plugin sidebar when clicked.',
@@ -1736,7 +1736,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'WorkBuddy 队列删除接口不可用': 'WorkBuddy queue delete API is unavailable', 'WorkBuddy 队列响应超时（': 'WorkBuddy queue response timed out (',
     '已导出': 'Exported', '成功导入': 'Imported successfully', '当前账号': 'Current account', '个账号': ' account(s)', '个账号（已加密）': ' account(s) (encrypted)', '，但页面刷新失败，请手动刷新': ', but the page refresh failed; please refresh manually',
     '操作成功': 'Operation succeeded', '导入完成：成功': 'Import complete: succeeded', '失败原因：': 'Failure reasons:', '页面刷新失败：': 'Page refresh failed:', '未知原因': 'Unknown reason', '会话已写入，请手动刷新。': 'Sessions were written; please refresh manually.', '刷新页面': 'Refresh page', '刷新中…': 'Refreshing…', '页面刷新成功。': 'Page refreshed successfully.', '页面尚未刷新，请点击“刷新页面”。': 'The page has not been refreshed; click “Refresh page”.',
-    '随空间自动同步': 'Auto-sync with workspace', '切换账号时自动同步': 'Auto-sync on account switch', '切号同步全部会话': 'Auto-sync all on switch', '切号同步': 'Switch sync', '整空间自动同步': 'Whole-space auto-sync', '随空间同步': 'With space', '本条自动同步': 'This session auto-sync', '全部同步中': 'Syncing all', '含空间整批规则': 'Whole-space rules on', '仅单条同步': 'Selected sessions only', '未开启自动同步': 'Auto-sync off', '切号最快、直接切走（不预先复制会话）；切到目标账号后可手动同步需要的会话': 'Fastest switch (no pre-copy). Manually sync needed sessions after switching.', '三种模式区别': 'Compare modes', "1. 会复制哪些文件到目标账号": "1. What files get copied to the target account", "每条命中的会话会复制：聊天正文（projects/…/<会话id>.jsonl 及同名目录）、任务数据、文件历史、变更记录与产物索引，以及最占地方的「会话产物目录」（workspace/sessions/<id>/ 下的图片、附件、修改备份等，单会话可达数百 MB、数万文件）。": "Each matched session copies its message transcript (projects/.../<id>.jsonl and its folder), task data, file history, change records and artifact index, plus the heaviest part — the session artifact directory (workspace/sessions/<id>/ images, attachments, modify-backups, up to hundreds of MB and tens of thousands of files per session).", "副本以新会话 id 落到目标账号名下，并归在同一个空间（cwd 目录标签）下显示。不会把你的项目源码文件夹整个复制过去，但对话产生的改动文件和产物会复制；切号前只等这些会话的正文阶段复制完，产物目录在切号后继续后台搬运。": "Copies land under a new session id on the target account and appear under the same workspace (cwd label). Your project source folder itself is not copied, but modified files and artifacts are. Switching waits for the message-body stage; artifact directories keep copying in the background afterwards.", "2. 多账号臃肿与磁盘占用（不只是变慢）": "2. Multi-account bloat and disk usage (more than just slow switching)", "自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 10 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。": "Auto-sync keeps an extra copy of the same session under each account (the original remains). Hard-link deduplication (on by default) lets artifact files frozen over 10 minutes outside backup dirs share physical bytes on the same volume, so disk use does not simply multiply by account count.", "但消息正文、任务/文件历史记录、刚写入未满 10 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。": "However, transcripts, task/file-history records, freshly written artifacts (<10 min old) and modify-backup folders are physically copied. More accounts and rules mean more unique files and rows, growing disk usage, longer lists and heavier scans; switching again while background copies run may be blocked by a sync-in-progress lock.", "3. 最容易踩的两个坑：分叉覆盖、删除范围": "3. Two common pitfalls: divergence overwrite and delete scope", "两边各自聊会分叉：切到 B 号把副本继续聊了，A 号原会话也在更新。冲突弹窗里若勾「以源账号为准强制覆盖」，会丢掉目标账号那一侧新聊的内容，不要随手勾。": "Conversations diverge when continued on both sides: continuing the copy on account B while the original on A also advances causes conflicts. Checking \"overwrite with source as truth\" loses newer messages on the target side — do not check it casually.", "删除有主从之分：在主账号删会级联删除其它账号的同源副本；在非主账号删只删这一份，且会先登记「本地删除抑制」，自动同步不会再把它复制回来（手动重开该会话的单条规则会清除抑制）。": "Deletion depends on role: deleting in the primary account cascades to copies in other accounts; deleting in a non-primary account removes only that copy and records a local-deletion suppression so auto-sync does not bring it back (re-enabling its session rule clears this suppression).", "4. 按场景怎么选（直接建议）": "4. Which mode fits your scenario", "临时去另一个号接着干手上的事（多数情况推荐）：只给正在推进的几条会话开「本条自动同步」（1–5 条最划算），或直接切号后用行内「同步」手动带这一条，别为了省事开整空间。": "Temporarily continue current work on another account (recommended for most): enable This session auto-sync only on the few active sessions (1-5 is ideal), or switch first and use the row Sync button to copy just that one. Avoid whole-space rules for convenience.", "固定双号长期共用一个干净项目：只有确实需要该项目下所有新旧会话都双号可见，才开「整空间自动同步」；旧会话多的空间改用单条勾选更可控。": "Two accounts sharing one clean project long-term: only enable Whole-space auto-sync if you truly need every past and future session in that folder on both accounts; pick single sessions when the folder has many stale ones.", "只想换号跑别的任务、不需要旧会话：全部关闭自动同步（不预复制、不产副本，切号最快）。已经觉得臃肿或正在分叉：先关冗余空间规则，去「空间」页看各账号真实占用、选定主副本保留；分叉冲突先备份再定方向，别强覆盖。": "Switching accounts just for unrelated tasks: turn all auto-sync off (no pre-copy, no duplicates, fastest switch). Already bloated or diverging: turn off redundant space rules, inspect real usage per account in the Spaces tab and pick one master copy; back up before resolving conflicts instead of force-overwriting.", "规则取并集：命中顶部总开关、空间规则或单条规则任一即同步；归档会话不参与。以上开关只控制切号时自动带哪些，本身不删源会话。": "Rules are OR-combined: matching the master switch, a space rule OR a session rule triggers sync; archived sessions are excluded. Switches only control what auto-sync carries and never delete source sessions themselves.", "关闭全部自动同步（切号最快）": "Turn off all auto-sync (fastest switch)", "去「空间」页看各账号占用": "Check per-account usage in Spaces", '切换账号时自动同步当前账号的所有会话，包括之后新增的会话': 'Auto-sync all sessions of the current account on switch, including new ones afterwards',
+    '随空间自动同步': 'Auto-sync with workspace', '切换账号时自动同步': 'Auto-sync on account switch', '切号同步全部会话': 'Auto-sync all on switch', '切号同步': 'Switch sync', '整空间自动同步': 'Whole-space auto-sync', '随空间同步': 'With space', '本条自动同步': 'This session auto-sync', '全部同步中': 'Syncing all', '含空间整批规则': 'Whole-space rules on', '仅单条同步': 'Selected sessions only', '未开启自动同步': 'Auto-sync off', '切号最快、直接切走（不预先复制会话）；切到目标账号后可手动同步需要的会话': 'Fastest switch (no pre-copy). Manually sync needed sessions after switching.', '三种模式区别': 'Compare modes', "1. 会复制哪些文件到目标账号": "1. What files get copied to the target account", "每条命中的会话会复制：聊天正文（projects/…/<会话id>.jsonl 及同名目录）、任务数据、文件历史、变更记录与产物索引，以及最占地方的「会话产物目录」（workspace/sessions/<id>/ 下的图片、附件、修改备份等，单会话可达数百 MB、数万文件）。": "Each matched session copies its message transcript (projects/.../<id>.jsonl and its folder), task data, file history, change records and artifact index, plus the heaviest part — the session artifact directory (workspace/sessions/<id>/ images, attachments, modify-backups, up to hundreds of MB and tens of thousands of files per session).", "副本以新会话 id 落到目标账号名下，并归在同一个空间（cwd 目录标签）下显示。不会把你的项目源码文件夹整个复制过去，但对话产生的改动文件和产物会复制；切号前只等这些会话的正文阶段复制完，产物目录在切号后继续后台搬运。": "Copies land under a new session id on the target account and appear under the same workspace (cwd label). Your project source folder itself is not copied, but modified files and artifacts are. Switching waits for the message-body stage; artifact directories keep copying in the background afterwards.", "2. 多账号臃肿与磁盘占用（不只是变慢）": "2. Multi-account bloat and disk usage (more than just slow switching)", "自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 5 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。": "Auto-sync keeps an extra copy of the same session under each account (the original remains). Hard-link deduplication (on by default) lets artifact files frozen over 5 minutes outside backup dirs share physical bytes on the same volume, so disk use does not simply multiply by account count.", "但消息正文、任务/文件历史记录、刚写入未满 5 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。": "However, transcripts, task/file-history records, freshly written artifacts (<5 min old) and modify-backup folders are physically copied. More accounts and rules mean more unique files and rows, growing disk usage, longer lists and heavier scans; switching again while background copies run may be blocked by a sync-in-progress lock.", "3. 最容易踩的两个坑：分叉覆盖、删除范围": "3. Two common pitfalls: divergence overwrite and delete scope", "两边各自聊会分叉：切到 B 号把副本继续聊了，A 号原会话也在更新。冲突弹窗里若勾「以源账号为准强制覆盖」，会丢掉目标账号那一侧新聊的内容，不要随手勾。": "Conversations diverge when continued on both sides: continuing the copy on account B while the original on A also advances causes conflicts. Checking \"overwrite with source as truth\" loses newer messages on the target side — do not check it casually.", "删除有主从之分：在主账号删会级联删除其它账号的同源副本；在非主账号删只删这一份，且会先登记「本地删除抑制」，自动同步不会再把它复制回来（手动重开该会话的单条规则会清除抑制）。": "Deletion depends on role: deleting in the primary account cascades to copies in other accounts; deleting in a non-primary account removes only that copy and records a local-deletion suppression so auto-sync does not bring it back (re-enabling its session rule clears this suppression).", "4. 按场景怎么选（直接建议）": "4. Which mode fits your scenario", "临时去另一个号接着干手上的事（多数情况推荐）：只给正在推进的几条会话开「本条自动同步」（1–5 条最划算），或直接切号后用行内「同步」手动带这一条，别为了省事开整空间。": "Temporarily continue current work on another account (recommended for most): enable This session auto-sync only on the few active sessions (1-5 is ideal), or switch first and use the row Sync button to copy just that one. Avoid whole-space rules for convenience.", "固定双号长期共用一个干净项目：只有确实需要该项目下所有新旧会话都双号可见，才开「整空间自动同步」；旧会话多的空间改用单条勾选更可控。": "Two accounts sharing one clean project long-term: only enable Whole-space auto-sync if you truly need every past and future session in that folder on both accounts; pick single sessions when the folder has many stale ones.", "只想换号跑别的任务、不需要旧会话：全部关闭自动同步（不预复制、不产副本，切号最快）。已经觉得臃肿或正在分叉：先关冗余空间规则，去「空间」页看各账号真实占用、选定主副本保留；分叉冲突先备份再定方向，别强覆盖。": "Switching accounts just for unrelated tasks: turn all auto-sync off (no pre-copy, no duplicates, fastest switch). Already bloated or diverging: turn off redundant space rules, inspect real usage per account in the Spaces tab and pick one master copy; back up before resolving conflicts instead of force-overwriting.", "规则取并集：命中顶部总开关、空间规则或单条规则任一即同步；归档会话不参与。以上开关只控制切号时自动带哪些，本身不删源会话。": "Rules are OR-combined: matching the master switch, a space rule OR a session rule triggers sync; archived sessions are excluded. Switches only control what auto-sync carries and never delete source sessions themselves.", "关闭全部自动同步（切号最快）": "Turn off all auto-sync (fastest switch)", "去「空间」页看各账号占用": "Check per-account usage in Spaces", '切换账号时自动同步当前账号的所有会话，包括之后新增的会话': 'Auto-sync all sessions of the current account on switch, including new ones afterwards',
     '已开启切换账号时自动同步': 'Auto-sync on account switch is on', '(未指定空间)': ' (no workspace specified)',
     '未选择项目的一次性任务/临时会话': 'One-off task / temporary session without a chosen project',
     '所选账号将加密保存，密码不能为空，请妥善保管。': 'Selected accounts are encrypted; a password is required and should be kept safe.',
@@ -3987,7 +3987,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       fork: readForkEnabled(),
       composerStats: readComposerStatsEnabled(),
       phrase: true,
-      themeTakeover: CAPS.themeTakeover !== false,
+      themeTakeover: false,
       phrases: [],
       qpBatch: false,
       qpSel: {},
@@ -4013,7 +4013,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       sessionControlsState(sessWriting, false);
       sessState.stash = !!d.stashEnabled;
       sessState.phrase = !!d.phraseEnabled;
-      sessState.themeTakeover = CAPS.themeTakeover !== false && d.themeTakeoverEnabled !== false;
+      sessState.themeTakeover = CAPS.themeTakeover !== false && d.themeTakeoverEnabled === true;
       sessState.phrases = Array.isArray(d.phrases) ? d.phrases : [];
       // 同步 UI：会话开关 + 快捷短语列表区显隐
       var pane0 = enhancePane;
@@ -8393,28 +8393,40 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         mask.id = 'wbs-inherit-modal';
         mask.className = 'wbs-panel-modal-mask';
         mask.innerHTML = '<div class="wbs-login-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-inherit-title">' +
-          '<div class="wbs-login-modal-title" id="wbs-inherit-title">记忆继承授权</div>' +
+          '<div class="wbs-login-modal-title" id="wbs-inherit-title">记忆继承与跨账号互通</div>' +
           '<div class="wbs-login-body">' +
-          '<div class="wbs-inherit-note">默认不跨账号带入记忆。懒人模式（全局互通）开启后所有账号的记忆范围等同单个账号；也可按源账号单独授权。均可随时关闭或撤销。</div>' +
-          '<div class="wbs-inherit-list" data-global></div>' +
+          '<div class="wbs-inherit-note">默认开启全局互通：所有账号共用同一份记忆检索范围。可随时关闭恢复按账号隔离，或只在关闭后按源账号单独授权。</div>' +
+          '<section class="wbs-inherit-card">' +
+          '<div class="wbs-inherit-card-head"><div><div class="wbs-inherit-card-title">全局互通（懒人模式）</div>' +
+          '<div class="wbs-inherit-card-sub" data-global></div></div>' +
+          '<button class="wbs-modal-btn" type="button" data-global-toggle>关闭全局互通</button></div>' +
+          '<div class="wbs-inherit-inline"><label for="wbs-inherit-global-ttl">开启后有效期</label>' +
+          '<select id="wbs-inherit-global-ttl"><option value="0">长期有效</option><option value="604800000">7 天</option><option value="2592000000">30 天</option></select></div>' +
+          '</section>' +
+          '<section class="wbs-inherit-card">' +
+          '<div class="wbs-inherit-card-head"><div><div class="wbs-inherit-card-title">按源账号授权</div>' +
+          '<div class="wbs-inherit-card-sub" data-grants-hint>全局互通关闭时生效，只继承列出的源账号会话记忆。</div></div></div>' +
           '<div class="wbs-inherit-list" data-grants data-wbs-i18n-skip="1"></div>' +
-          '<label for="wbs-inherit-source">源账号</label>' +
+          '<div class="wbs-inherit-inline"><label for="wbs-inherit-source">源账号</label>' +
           '<select id="wbs-inherit-source" disabled data-wbs-i18n-skip="1"></select>' +
           '<label for="wbs-inherit-ttl">授权期限</label>' +
           '<select id="wbs-inherit-ttl" data-wbs-i18n-skip="1"><option value="604800000">7 天</option><option value="2592000000">30 天</option><option value="0">长期有效</option></select>' +
-          '<div role="status" id="wbs-inherit-status"></div></div>' +
-          '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-close>关闭</button>' +
-          '<button class="wbs-modal-btn" type="button" disabled data-global-toggle>开启全局互通</button>' +
-          '<button class="wbs-modal-btn wbs-modal-ok" type="button" disabled data-add>添加授权</button></div></div>';
+          '<button class="wbs-modal-btn wbs-modal-ok" type="button" disabled data-add>添加授权</button></div>' +
+          '</section>' +
+          '<div class="wbs-inherit-status" role="status" id="wbs-inherit-status"></div></div>' +
+          '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-close>关闭</button></div></div>';
         var source = mask.querySelector('#wbs-inherit-source');
         var ttl = mask.querySelector('#wbs-inherit-ttl');
-        var globalBox = mask.querySelector('[data-global]');
+        var globalTtl = mask.querySelector('#wbs-inherit-global-ttl');
+        var globalState = mask.querySelector('[data-global]');
         var globalToggle = mask.querySelector('[data-global-toggle]');
+        var grantsHint = mask.querySelector('[data-grants-hint]');
         var grants = mask.querySelector('[data-grants]');
         var add = mask.querySelector('[data-add]');
         var status = mask.querySelector('[role=status]');
         var closeBtn = mask.querySelector('[data-close]');
         var globalOn = false;
+        var accountNames = {};
         function note(msg) { status.textContent = msg; applyI18n(status); }
         function close() {
           release(false); mask.remove();
@@ -8422,46 +8434,59 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (entry && entry.focus) entry.focus({ preventScroll: true });
         }
         closeBtn.addEventListener('click', close);
+        function fmtDate(ms) {
+          try { return new Date(Number(ms)).toLocaleDateString(); } catch (_) { return ''; }
+        }
         function paintGlobal(g) {
           globalOn = !!(g && g.enabled);
-          globalBox.innerHTML = '';
-          var rowEl = document.createElement('div');
-          rowEl.className = 'wbs-inherit-row';
-          var label = document.createElement('span');
-          label.textContent = globalOn
-            ? (g.expiresAt ? '全局互通 · 至 ' + new Date(Number(g.expiresAt)).toLocaleDateString() : '全局互通 · 长期有效')
-            : '全局互通未开启。';
-          if (globalOn) applyI18n(label);
-          rowEl.appendChild(label);
-          globalBox.appendChild(rowEl);
+          globalState.textContent = globalOn
+            ? (g.expiresAt ? '已开启 · 至 ' + fmtDate(g.expiresAt) : '已开启 · 长期有效')
+            : '已关闭 · 当前按账号隔离';
+          applyI18n(globalState);
           globalToggle.textContent = globalOn ? '关闭全局互通' : '开启全局互通';
           applyI18n(globalToggle);
           globalToggle.disabled = false;
+          globalTtl.disabled = globalOn;
+          grantsHint.textContent = globalOn
+            ? '全局互通已开启，以下单独授权暂不生效；关闭全局互通后按此列表生效。'
+            : '当前按源账号单独授权，只继承列出的源账号会话记忆。';
+          applyI18n(grantsHint);
         }
         globalToggle.addEventListener('click', async function () {
           globalToggle.disabled = true;
           try {
+            var body = globalOn
+              ? { action: 'global', enabled: false }
+              : { action: 'global', enabled: true, ttlMs: Number(globalTtl.value) };
             var r = await api('/api/memory-inheritance', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'global', enabled: !globalOn, ttlMs: Number(ttl.value) })
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
             });
-            note(!globalOn
-              ? (Number(ttl.value) === 0 ? '全局互通已开启（长期有效）。' : '全局互通已开启，到期后自动恢复隔离。')
-              : '已关闭全局互通。');
+            if (globalOn) note('已关闭全局互通，恢复按账号隔离。');
+            else note(Number(globalTtl.value) === 0 ? '已开启全局互通（长期有效）。' : '已开启全局互通，到期后自动恢复隔离。');
             if (r && r.global !== undefined) paintGlobal(r.global);
             else await refresh();
           } catch (e) { globalToggle.disabled = false; note((e && e.message) || '操作失败。'); }
         });
+        function accountLabel(uid) {
+          var name = accountNames[String(uid || '')];
+          return name || String(uid || '').slice(0, 8);
+        }
         async function refresh() {
           var data = await api('/api/memory-inheritance');
+          var acc = await api('/api/accounts');
           if (!mask.isConnected) return;
+          accountNames = {};
+          var accounts = Array.isArray(acc.accounts) ? acc.accounts : (Array.isArray(acc) ? acc : []);
+          accounts.forEach(function (a) {
+            if (a && a.uid) accountNames[String(a.uid)] = String(a.nickname || a.name || '');
+          });
           paintGlobal(data.global);
           grants.innerHTML = '';
           var list = data.grants || [];
           if (!list.length) {
             var empty = document.createElement('div');
             empty.className = 'wbs-inherit-empty';
-            empty.textContent = '暂无生效中的授权。';
+            empty.textContent = '暂无按源账号授权。';
             applyI18n(empty);
             grants.appendChild(empty);
           } else {
@@ -8469,8 +8494,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
               var rowEl = document.createElement('div');
               rowEl.className = 'wbs-inherit-row';
               var label = document.createElement('span');
-              label.textContent = String(g.sourceUid || '').slice(0, 8) + ' · ' + (g.sourceSids || []).length + ' 个会话 · ' +
-                (g.expiresAt ? new Date(Number(g.expiresAt)).toLocaleDateString() : '长期有效');
+              label.textContent = accountLabel(g.sourceUid) + ' · ' + (g.sourceSids || []).length + ' 个会话 · ' +
+                (g.expiresAt ? fmtDate(g.expiresAt) + ' 到期' : '长期有效');
               var btn = document.createElement('button');
               btn.type = 'button'; btn.className = 'wbs-modal-btn'; btn.textContent = '撤销';
               applyI18n(btn);
@@ -8485,10 +8510,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
               rowEl.appendChild(label); rowEl.appendChild(btn); grants.appendChild(rowEl);
             });
           }
-          var acc = await api('/api/accounts');
-          if (!mask.isConnected) return;
           source.innerHTML = '';
-          var accounts = Array.isArray(acc.accounts) ? acc.accounts : (Array.isArray(acc) ? acc : []);
           accounts.forEach(function (a) {
             if (String(a.uid || '') === data.currentUid) return;
             var opt = document.createElement('option');
@@ -12879,8 +12901,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<p>每条命中的会话会复制：聊天正文（projects/…/&lt;会话id&gt;.jsonl 及同名目录）、任务数据、文件历史、变更记录与产物索引，以及最占地方的「会话产物目录」（workspace/sessions/&lt;id&gt;/ 下的图片、附件、修改备份等，单会话可达数百 MB、数万文件）。</p>' +
         '<p>副本以新会话 id 落到目标账号名下，并归在同一个空间（cwd 目录标签）下显示。不会把你的项目源码文件夹整个复制过去，但对话产生的改动文件和产物会复制；切号前只等这些会话的正文阶段复制完，产物目录在切号后继续后台搬运。</p></details>' +
         '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">2. 多账号臃肿与磁盘占用（不只是变慢）</summary>' +
-        '<p>自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 10 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。</p>' +
-        '<p>但消息正文、任务/文件历史记录、刚写入未满 10 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。</p></details>' +
+        '<p>自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 5 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。</p>' +
+        '<p>但消息正文、任务/文件历史记录、刚写入未满 5 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。</p></details>' +
         '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">3. 最容易踩的两个坑：分叉覆盖、删除范围</summary>' +
         '<p>两边各自聊会分叉：切到 B 号把副本继续聊了，A 号原会话也在更新。冲突弹窗里若勾「以源账号为准强制覆盖」，会丢掉目标账号那一侧新聊的内容，不要随手勾。</p>' +
         '<p>删除有主从之分：在主账号删会级联删除其它账号的同源副本；在非主账号删只删这一份，且会先登记「本地删除抑制」，自动同步不会再把它复制回来（手动重开该会话的单条规则会清除抑制）。</p></details>' +
@@ -12890,6 +12912,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<p>只想换号跑别的任务、不需要旧会话：全部关闭自动同步（不预复制、不产副本，切号最快）。已经觉得臃肿或正在分叉：先关冗余空间规则，去「空间」页看各账号真实占用、选定主副本保留；分叉冲突先备份再定方向，别强覆盖。</p></details>' +
         '<p class="wbs-sess-guide-note">规则取并集：命中顶部总开关、空间规则或单条规则任一即同步；归档会话不参与。以上开关只控制切号时自动带哪些，本身不删源会话。</p>' +
         '<div class="wbs-sess-guide-actions">' +
+          '<button type="button" class="wbs-sess-bbtn" data-guide-act="dedupe-links">' + (WBS_LANGUAGE === 'en' ? 'Reclaim duplicate file space' : '回收已复制产物的重复空间') + '</button>' +
           (canDropWs ? '<button type="button" class="wbs-sess-bbtn" data-guide-act="drop-workspaces">' + (WBS_LANGUAGE === 'en' ? 'Close ' + wsN + ' space rule(s) (keep selected)' : '关闭 ' + wsN + ' 个空间规则（保留单条勾选）') + '</button>' : '') +
           (canClearAll ? '<button type="button" class="wbs-sess-bbtn" data-guide-act="clear-all">关闭全部自动同步（切号最快）</button>' : '') +
           '<button type="button" class="wbs-sess-bbtn" data-guide-act="open-spaces">去「空间」页看各账号占用</button>' +
@@ -12942,6 +12965,62 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         e.stopPropagation();
         var act = btn.getAttribute('data-guide-act');
         if (act === 'open-spaces') { if (typeof switchTab === 'function') switchTab('spaces'); return; }
+        if (act === 'dedupe-links') {
+          api('/api/sessions/dedupe-workspace-links', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dryRun: true, includeList: true }) })
+            .then(function (r) {
+              if (!r || !r.ok) throw new Error((r && r.error) || '读取预览失败');
+              var mb = (r.linkedBytes / 1048576).toFixed(1);
+              var listHtml = '';
+              var allRows = Array.isArray(r.list) ? r.list : [];
+              var shownRows = allRows.slice(0, 120);
+              if (shownRows.length) {
+                var items = shownRows.map(function (row) {
+                  return '<li><span>' + esc(row.rel) + '</span><em>' + esc(fmtBytes(row.size)) + '</em></li>';
+                }).join('');
+                listHtml = '<details class="wbs-sess-guide-sec wbs-dedupe-files"><summary><span>待处理清单</span>（' +
+                  allRows.length + ' 个' + (r.listTruncated ? '，仅返回前 ' + allRows.length + ' 个' : '') + '）</summary>' +
+                  '<ul class="wbs-dedupe-list">' + items + '</ul>' +
+                  '<div class="wbs-dedupe-foot">' +
+                  (allRows.length > shownRows.length ? '<span><span>仅展示前</span> ' + shownRows.length + ' 条</span>' : '<span></span>') +
+                  '<button type="button" class="wbs-sess-bbtn" data-wd-dedupe-export>导出完整清单 CSV</button></div></details>';
+              }
+              openAutoCopyGuideConfirm(
+                '回收已复制产物的重复空间？',
+                '<p>已找到 <b>' + r.matched + '</b> 个历史重复产物文件，可节省约 <b>' + mb + ' MB</b>。</p>' +
+                (r.truncated ? '<p>本次扫描已达单次上限，可再次点击继续回收后续文件。</p>' : '') +
+                '<p>只处理冻结超过 5 分钟、同卷且内容完全一致的文件；<strong>不删除任何会话或正文，不改动数据库</strong>。这些文件会改为共用同一份物理数据，之后请勿单独改写某一侧的旧产物。</p>' +
+                listHtml,
+                '开始回收',
+                function () {
+                  return api('/api/sessions/dedupe-workspace-links', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dryRun: false }) })
+                    .then(function (done) {
+                      if (!done || !done.ok) throw new Error((done && done.error) || '回收失败');
+                      toast('已回收 ' + done.linked + ' 个重复文件，节省约 ' + (done.linkedBytes / 1048576).toFixed(1) + ' MB' +
+                        (done.truncated ? '；可再次点击继续回收' : ''), false, root);
+                    });
+                }
+              );
+              var exportBtn = sessionsPane.querySelector('#wbs-sess-modal-body [data-wd-dedupe-export]');
+              if (exportBtn && allRows.length) {
+                exportBtn.addEventListener('click', function () {
+                  var lines = ['序号,相对路径,大小(B),保留源文件,替换为硬链接的目标文件'];
+                  allRows.forEach(function (row, i) {
+                    lines.push([i + 1, row.rel, row.size, row.srcPath, row.dstPath].map(function (v) {
+                      return '"' + String(v).replace(/"/g, '""') + '"';
+                    }).join(','));
+                  });
+                  var blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+                  var a = document.createElement('a');
+                  a.href = URL.createObjectURL(blob);
+                  a.download = 'workdaddy-dedupe-list.csv';
+                  a.click();
+                  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+                });
+              }
+            })
+            .catch(function (e) { toast('回收预览失败：' + (e && e.message || e), true, root); });
+          return;
+        }
         var counts = autoCopyRuleCounts();
         if (act === 'drop-workspaces') {
           if (!counts.workspaces.length) return;
@@ -15917,12 +15996,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         '<div class="wbs-nd-row" id="wbs-account-pref-row">' +
         '<span class="wbs-nd-title">切号同步模型与思考强度</span>' +
         '<span class="wbs-nd-hint">把刚使用账号的默认模型与思考强度带到目标账号（不含权限设置）</span>' +
-        '<label class="wbs-switch" title="跟随源账号同步默认模型与思考强度，默认关闭"><input type="checkbox" id="wbs-account-pref-switch"><span class="wbs-switch-slider"></span></label>' +
+        '<label class="wbs-switch" title="跟随源账号同步默认模型与思考强度，默认开启"><input type="checkbox" id="wbs-account-pref-switch"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '<div class="wbs-nd-row" id="wbs-fast-switch-row">' +
         '<span class="wbs-nd-title">切号免重启刷新（实验）</span>' +
-        '<span class="wbs-nd-hint">切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认关闭）</span>' +
-        '<label class="wbs-switch" title="实验性免重启切号，失败自动回退重启，默认关闭"><input type="checkbox" id="wbs-fast-switch"><span class="wbs-switch-slider"></span></label>' +
+        '<span class="wbs-nd-hint">切号时先只刷新窗口切换账号；失败或超时会自动回退退出重启（默认开启）</span>' +
+        '<label class="wbs-switch" title="实验性免重启切号，失败自动回退重启，默认开启"><input type="checkbox" id="wbs-fast-switch"><span class="wbs-switch-slider"></span></label>' +
         '</div>' +
         '</div>' +
         '<div class="wbs-pcard" id="wbs-ask-card" style="display:none">' +
@@ -17607,7 +17686,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           '</svg>' +
         '</div>' +
         '<ol class="wdt-steps">' +
-          '<li><b>注册并登录</b><span>点击「打开控制台」，在 ' + esc(TOKEN_RELAY_DASHBOARD.replace(/^https:\/\//, '')) + ' 注册账号。</span></li>' +
+          '<li><b>注册并登录</b><span>点击 <a class="wdt-inline-link" href="' + esc(TOKEN_RELAY_DASHBOARD) + '" target="_blank" rel="noopener noreferrer" data-wdt-open-dash>打开控制台</a>（' + esc(TOKEN_RELAY_DASHBOARD.replace(/^https:\/\//, '')) + '）注册账号。</span></li>' +
           '<li><b>创建 API Key</b><span>在控制台的密钥管理页面新建密钥并复制完整字符串（仅显示一次）。</span></li>' +
           '<li><b>粘贴并导入</b><span>填入下方输入框，拉取模型后勾选需要的条目，一键写入客户端配置。</span></li>' +
         '</ol>' +
@@ -17662,9 +17741,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       function postJson(url, body) {
         return api(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       }
-      tokenPane.querySelector('#wdt-open-dash').addEventListener('click', function () {
+      function openConsole(ev) {
+        if (ev) ev.preventDefault();
         postJson('/api/open-url', { url: TOKEN_RELAY_DASHBOARD })
           .catch(function (error) { setStatus(error.message || '无法打开控制台', true); });
+      }
+      tokenPane.querySelectorAll('#wdt-open-dash, [data-wdt-open-dash]').forEach(function (node) {
+        node.addEventListener('click', openConsole);
       });
       tokenPane.querySelector('#wdt-toggle-key').addEventListener('click', function () {
         var show = keyInput.type === 'password';
@@ -26521,7 +26604,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '#wbs-inherit-modal [hidden]{display:none!important}',
     '#wbs-inherit-modal select{width:100%;min-width:0;box-sizing:border-box;padding:8px;font:inherit;line-height:1.55;color:inherit;background:transparent;border:1px solid var(--wd-line,currentColor);border-radius:6px}',
     '#wbs-inherit-modal select:focus-visible{outline:none;border-color:var(--wbx-accent-strong);box-shadow:inset 0 0 0 1px var(--wbx-accent-strong)}',
-    '#wbs-inherit-modal .wbs-inherit-note{margin:-3px 0 6px;padding:9px 10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:9px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent);color:var(--wb-icon-secondary,#667085);font-size:11px;line-height:1.55}',
+    '#wbs-inherit-modal .wbs-inherit-note{margin:0 0 10px;padding:9px 10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:9px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent);color:var(--wb-icon-secondary,#667085);font-size:11px;line-height:1.55}',
     '#wbs-inherit-modal .wbs-inherit-list{display:flex;flex-direction:column;gap:6px}',
     '#wbs-inherit-modal .wbs-inherit-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:8px;font-size:11px;color:var(--wb-icon-secondary,#667085)}',
     '#wbs-inherit-modal .wbs-inherit-row .wbs-modal-btn{flex:none;padding:4px 9px;font-size:11px}',
@@ -26570,6 +26653,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     'html.cb-dark #wbs-switch-flow-mask .wbs-flow-fill,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-fill{background:#86e3bc}',
     'html.cb-dark #wbs-switch-flow-mask .wbs-flow-track,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-track{background:color-mix(in srgb,#86e3bc 14%,transparent)}',
     'html.cb-dark #wbs-switch-flow-mask .wbs-flow-spin,html[data-theme="dark"] #wbs-switch-flow-mask .wbs-flow-spin{border-color:color-mix(in srgb,#86e3bc 24%,transparent);border-top-color:#86e3bc}',
+    '#wbs-inherit-modal .wbs-inherit-card{margin:0 0 10px;padding:10px;border:1px solid var(--wb-border-subtle,rgba(20,24,32,.14));border-radius:10px;background:color-mix(in srgb,var(--wb-bg-secondary,#fff) 55%,transparent)}',
+    '#wbs-inherit-modal .wbs-inherit-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin:0 0 8px}',
+    '#wbs-inherit-modal .wbs-inherit-card-title{font-size:12px;font-weight:700;color:var(--wb-color-text-primary,#1f1f1f)}',
+    '#wbs-inherit-modal .wbs-inherit-card-sub{margin-top:2px;font-size:11px;line-height:1.5;color:var(--wb-icon-secondary,#667085)}',
+    '#wbs-inherit-modal .wbs-inherit-inline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}',
+    '#wbs-inherit-modal .wbs-inherit-inline label{flex:none;font-size:11px;color:var(--wb-icon-secondary,#667085)}',
+    '#wbs-inherit-modal .wbs-inherit-inline select{flex:1 1 96px;min-width:0;padding:5px 6px;font-size:11px}',
+    '#wbs-inherit-modal .wbs-inherit-inline .wbs-modal-btn{flex:none;padding:5px 9px;font-size:11px}',
+    '#wbs-inherit-modal .wbs-inherit-status{min-height:16px;font-size:11px;color:var(--wb-icon-secondary,#667085)}',
     'html[data-wbs-motion="lite"] .wbs-fab .wd-bot-face path,html[data-wbs-motion="lite"] .wbs-fab .button{animation:none!important;-webkit-animation:none!important}',
     'html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important;-webkit-animation:none!important}',
     'html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation:none!important;-webkit-animation:none!important}',
@@ -26981,6 +27073,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '@container sessions (max-width:380px){.wbs-panel #wbs-cost-card .wbs-cost-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wbs-panel #wbs-sess-main-card .wbs-cost-cell:nth-child(3){border:0;padding:0}.wbs-panel .wd-transfer-controls{max-width:100%}.wbs-panel #wbs-sess-main-card .wbs-sess-auto-all{padding:0}.wbs-panel #wbs-sess-main-card .wd-transfer-art{display:none}.wbs-panel #wbs-sess-main-card #wbs-sess-autocopy-guide>summary{width:100%}.wbs-panel #wbs-sess-list .wbs-sess-row .wbs-sess-auto:not(.inherited) .wbs-sess-auto-label{display:none}.wbs-panel #wbs-sess-list .wbs-sess-group-head{flex-wrap:wrap}.wbs-panel #wbs-sess-list .wbs-sess-group-name{max-width:75%}.wbs-panel #wbs-sess-main-card .wbs-sess-seg{flex-wrap:wrap}}',
     '@container sessions (max-width:360px){.wbs-panel #wbs-sess-main-card .wbs-sess-seg-btn{flex:1 0 40%}}',
     '@media(prefers-reduced-motion:reduce){.wbs-panel #wbs-sess-main-card :is(button,.wbs-sess-row,.wbs-sess-auto-switch,.wbs-sess-auto-switch span){transition:none}}',
+    '.wbs-panel .wbs-dedupe-files{margin:var(--wbx-s2) 0 0;padding:var(--wbx-s1) var(--wbx-s2);border:1px solid var(--wbx-hairline);border-radius:var(--wbx-r-control);background:var(--wbx-surface-subtle)}',
+    '.wbs-panel .wbs-dedupe-files>summary{cursor:pointer;font-size:var(--wbx-fs-meta);color:var(--wbx-text);font-weight:600}',
+    '.wbs-panel .wbs-dedupe-list{max-height:220px;overflow:auto;margin:var(--wbx-s1) 0 0;padding:0;list-style:none;border-top:1px solid var(--wbx-hairline)}',
+    '.wbs-panel .wbs-dedupe-list li{display:flex;align-items:baseline;gap:var(--wbx-s2);padding:4px 0;border-bottom:1px solid var(--wbx-hairline);font-size:var(--wbx-fs-meta);color:var(--wbx-text-secondary)}',
+    '.wbs-panel .wbs-dedupe-list li>span{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font-family:var(--wbx-font-mono,ui-monospace,SFMono-Regular,Menlo,monospace)}',
+    '.wbs-panel .wbs-dedupe-list li>em{flex:0 0 auto;font-style:normal;font-variant-numeric:tabular-nums;color:var(--wbx-text-muted)}',
+    '.wbs-panel .wbs-dedupe-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--wbx-s2);margin-top:var(--wbx-s1);font-size:var(--wbx-fs-meta);color:var(--wbx-text-secondary)}',
     '.wbs-panel.wbs-primary-nav{--wd-ink:var(--wbx-accent-strong);--wd-sub:var(--wbx-text-secondary);--wd-line:var(--wbx-hairline);--wd-wash:var(--wbx-surface-subtle);--wd-pad:var(--wbx-s4);--wd-gap:var(--wbx-s2);--wd-r:var(--wbx-r-card);--wd-meta:var(--wbx-fs-meta);--wd-sun:var(--wd-light);--wd-ridge:var(--wd-art);--wd-forest:var(--wd-mount);--wd-part0:#cc7932;--wd-part1:#7894ca;--wd-part2:#279580;--wd-part3:#929ba7;--wd-hero:var(--wd-sky);--wd-inset:13px;--wd-secondary:color-mix(in srgb,var(--wbx-surface) 85%,var(--wd-part1));font-variant-numeric:tabular-nums}',
     '.wbs-panel.wbs-primary-nav .wbs-head .wd-eye svg{width:17px;height:17px}.wbs-panel.wbs-primary-nav .wbs-head .wd-eye:after{display:none}',
     '.wbs-primary-nav [data-hub]{display:inline-flex;align-items:center;justify-content:center;gap:var(--wbx-s1);padding:var(--wbx-s1);min-height:30px;min-width:30px;border:0;border-radius:var(--wbx-r-control);background:transparent;color:var(--wd-ink);font:500 var(--wbx-fs-btn)/1.4 var(--wbx-font-body);cursor:pointer}',
@@ -27551,6 +27650,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wdt-apply-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
     '.wdt-apply-row small{flex:1;min-width:140px;color:var(--wbx-text-secondary,#59656c);font:400 10px/1.4 var(--wbx-font-body)}',
     '.wdt-primary:focus-visible,.wdt-ghost:focus-visible,.wdt-link:focus-visible{outline:2px solid var(--wbs-primary);outline-offset:2px}',
+    '.wdt-inline-link{color:var(--wbx-accent-strong,#09694d);font-weight:600;text-decoration:underline;text-underline-offset:2px;border-radius:3px;cursor:pointer}',
+    '.wdt-inline-link:hover{filter:brightness(.92)}',
+    '.wdt-inline-link:focus-visible{outline:2px solid var(--wbs-primary,#22c55e);outline-offset:2px}',
     '.wbs-panel.wbs-primary-nav .wd-find>input[type="search"]:focus{outline:none;box-shadow:none;border:0;background:transparent}',
     '.wbs-panel :is(button,a,input,select,textarea,summary,[tabindex="0"]):focus-visible{outline:2px solid var(--wbx-accent-strong);outline-offset:2px}',
     '.wbs-panel :is(.wbs-ops-popover,.wbs-modal){animation:none;transform:translateY(0);transition:opacity var(--wbx-dur-pop) var(--wbx-ease-enter),transform var(--wbx-dur-pop) var(--wbx-ease-enter)}',

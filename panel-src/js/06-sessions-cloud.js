@@ -967,8 +967,8 @@
         '<p>每条命中的会话会复制：聊天正文（projects/…/&lt;会话id&gt;.jsonl 及同名目录）、任务数据、文件历史、变更记录与产物索引，以及最占地方的「会话产物目录」（workspace/sessions/&lt;id&gt;/ 下的图片、附件、修改备份等，单会话可达数百 MB、数万文件）。</p>' +
         '<p>副本以新会话 id 落到目标账号名下，并归在同一个空间（cwd 目录标签）下显示。不会把你的项目源码文件夹整个复制过去，但对话产生的改动文件和产物会复制；切号前只等这些会话的正文阶段复制完，产物目录在切号后继续后台搬运。</p></details>' +
         '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">2. 多账号臃肿与磁盘占用（不只是变慢）</summary>' +
-        '<p>自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 10 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。</p>' +
-        '<p>但消息正文、任务/文件历史记录、刚写入未满 10 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。</p></details>' +
+        '<p>自动同步是让同一份会话在多个账号下各存一份副本，源账号那份仍在。默认开启的硬链接去重能让「冻结超 5 分钟且不在修改备份目录里的产物文件」共用同一份物理字节（同卷支持时），所以磁盘不会简单按账号数翻倍。</p>' +
+        '<p>但消息正文、任务/文件历史记录、刚写入未满 5 分钟的新产物、修改备份目录都会实打实多写一份。账号和规则越多，独立文件数、副本行数就越多，磁盘膨胀、列表变长、扫描变重会一起来；后台产物还没搬完时再切号，还可能被「已有会话同步在进行」挡住。</p></details>' +
         '<details class="wbs-sess-guide-sec"><summary class="wbs-sess-guide-h">3. 最容易踩的两个坑：分叉覆盖、删除范围</summary>' +
         '<p>两边各自聊会分叉：切到 B 号把副本继续聊了，A 号原会话也在更新。冲突弹窗里若勾「以源账号为准强制覆盖」，会丢掉目标账号那一侧新聊的内容，不要随手勾。</p>' +
         '<p>删除有主从之分：在主账号删会级联删除其它账号的同源副本；在非主账号删只删这一份，且会先登记「本地删除抑制」，自动同步不会再把它复制回来（手动重开该会话的单条规则会清除抑制）。</p></details>' +
@@ -978,6 +978,7 @@
         '<p>只想换号跑别的任务、不需要旧会话：全部关闭自动同步（不预复制、不产副本，切号最快）。已经觉得臃肿或正在分叉：先关冗余空间规则，去「空间」页看各账号真实占用、选定主副本保留；分叉冲突先备份再定方向，别强覆盖。</p></details>' +
         '<p class="wbs-sess-guide-note">规则取并集：命中顶部总开关、空间规则或单条规则任一即同步；归档会话不参与。以上开关只控制切号时自动带哪些，本身不删源会话。</p>' +
         '<div class="wbs-sess-guide-actions">' +
+          '<button type="button" class="wbs-sess-bbtn" data-guide-act="dedupe-links">' + (WBS_LANGUAGE === 'en' ? 'Reclaim duplicate file space' : '回收已复制产物的重复空间') + '</button>' +
           (canDropWs ? '<button type="button" class="wbs-sess-bbtn" data-guide-act="drop-workspaces">' + (WBS_LANGUAGE === 'en' ? 'Close ' + wsN + ' space rule(s) (keep selected)' : '关闭 ' + wsN + ' 个空间规则（保留单条勾选）') + '</button>' : '') +
           (canClearAll ? '<button type="button" class="wbs-sess-bbtn" data-guide-act="clear-all">关闭全部自动同步（切号最快）</button>' : '') +
           '<button type="button" class="wbs-sess-bbtn" data-guide-act="open-spaces">去「空间」页看各账号占用</button>' +
@@ -1030,6 +1031,62 @@
         e.stopPropagation();
         var act = btn.getAttribute('data-guide-act');
         if (act === 'open-spaces') { if (typeof switchTab === 'function') switchTab('spaces'); return; }
+        if (act === 'dedupe-links') {
+          api('/api/sessions/dedupe-workspace-links', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dryRun: true, includeList: true }) })
+            .then(function (r) {
+              if (!r || !r.ok) throw new Error((r && r.error) || '读取预览失败');
+              var mb = (r.linkedBytes / 1048576).toFixed(1);
+              var listHtml = '';
+              var allRows = Array.isArray(r.list) ? r.list : [];
+              var shownRows = allRows.slice(0, 120);
+              if (shownRows.length) {
+                var items = shownRows.map(function (row) {
+                  return '<li><span>' + esc(row.rel) + '</span><em>' + esc(fmtBytes(row.size)) + '</em></li>';
+                }).join('');
+                listHtml = '<details class="wbs-sess-guide-sec wbs-dedupe-files"><summary><span>待处理清单</span>（' +
+                  allRows.length + ' 个' + (r.listTruncated ? '，仅返回前 ' + allRows.length + ' 个' : '') + '）</summary>' +
+                  '<ul class="wbs-dedupe-list">' + items + '</ul>' +
+                  '<div class="wbs-dedupe-foot">' +
+                  (allRows.length > shownRows.length ? '<span><span>仅展示前</span> ' + shownRows.length + ' 条</span>' : '<span></span>') +
+                  '<button type="button" class="wbs-sess-bbtn" data-wd-dedupe-export>导出完整清单 CSV</button></div></details>';
+              }
+              openAutoCopyGuideConfirm(
+                '回收已复制产物的重复空间？',
+                '<p>已找到 <b>' + r.matched + '</b> 个历史重复产物文件，可节省约 <b>' + mb + ' MB</b>。</p>' +
+                (r.truncated ? '<p>本次扫描已达单次上限，可再次点击继续回收后续文件。</p>' : '') +
+                '<p>只处理冻结超过 5 分钟、同卷且内容完全一致的文件；<strong>不删除任何会话或正文，不改动数据库</strong>。这些文件会改为共用同一份物理数据，之后请勿单独改写某一侧的旧产物。</p>' +
+                listHtml,
+                '开始回收',
+                function () {
+                  return api('/api/sessions/dedupe-workspace-links', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dryRun: false }) })
+                    .then(function (done) {
+                      if (!done || !done.ok) throw new Error((done && done.error) || '回收失败');
+                      toast('已回收 ' + done.linked + ' 个重复文件，节省约 ' + (done.linkedBytes / 1048576).toFixed(1) + ' MB' +
+                        (done.truncated ? '；可再次点击继续回收' : ''), false, root);
+                    });
+                }
+              );
+              var exportBtn = sessionsPane.querySelector('#wbs-sess-modal-body [data-wd-dedupe-export]');
+              if (exportBtn && allRows.length) {
+                exportBtn.addEventListener('click', function () {
+                  var lines = ['序号,相对路径,大小(B),保留源文件,替换为硬链接的目标文件'];
+                  allRows.forEach(function (row, i) {
+                    lines.push([i + 1, row.rel, row.size, row.srcPath, row.dstPath].map(function (v) {
+                      return '"' + String(v).replace(/"/g, '""') + '"';
+                    }).join(','));
+                  });
+                  var blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+                  var a = document.createElement('a');
+                  a.href = URL.createObjectURL(blob);
+                  a.download = 'workdaddy-dedupe-list.csv';
+                  a.click();
+                  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+                });
+              }
+            })
+            .catch(function (e) { toast('回收预览失败：' + (e && e.message || e), true, root); });
+          return;
+        }
         var counts = autoCopyRuleCounts();
         if (act === 'drop-workspaces') {
           if (!counts.workspaces.length) return;

@@ -51,9 +51,10 @@ async function main() {
     ]));
     ck._internal.saveConf({ factBaseUrl: '', factApiKey: '' }, true);
     const eps = ck.resolveFactEndpoints();
-    eq(eps.length, 2, 'M3 models.json 的全部有效端点都进入候选列表（去重、跳过无 key）');
+    eq(eps.length, 3, 'M3 models.json 全部有效模型都进入候选（同一网关不同模型也不合并，跳过无 key）');
     eq(eps[0].base, 'https://bad.example/v1', 'M4 候选顺序与配置一致');
     eq(eps[1].model, 'good-flash', 'M5 第二个候选保留自己的模型名');
+    eq(eps[2].model, 'dup-flash', 'M5a 同一网关下的第二个模型保留为独立回退候选');
 
     // 3) callFactModel 暴露底层 cause，不再只是一句 fetch failed
     global.fetch = async () => { throw fetchFail('UND_ERR_CONNECT_TIMEOUT'); };
@@ -99,6 +100,102 @@ async function main() {
     const ate = await ck.extractFacts('design-session-A', { force: true, cap: 300 });
     eq(ate.ok, false, 'M19 思考吃光预算如实失败');
     eq(ate.attempts.length, 1, 'M20 reasoning-ate-all 不盲目换端点重试');
+
+    // 6b) 同一网关挂多个模型：前一个失败后回退到同网关的另一个模型
+    fs.writeFileSync(modelsPath, JSON.stringify([
+      { id: 'host-a', url: 'https://same.example/v1/chat/completions', apiKey: 'ka' },
+      { id: 'host-b', url: 'https://same.example/v1/chat/completions', apiKey: 'kb' },
+    ]));
+    ck._internal.saveConf({ factBaseUrl: '', factApiKey: '' }, true);
+    const sameEps = ck.resolveFactEndpoints();
+    eq(sameEps.length, 2, 'M20a 同一网关的不同模型都保留为候选');
+    const seenModels = [];
+    global.fetch = async (url, init) => {
+      let payload = {};
+      try { payload = JSON.parse(init.body || '{}'); } catch (_) {}
+      seenModels.push(payload.model);
+      if (payload.model === 'host-a') return { ok: false, status: 401, text: async () => '{}' };
+      return okResponse('[]');
+    };
+    f.db.prepare('DELETE FROM factq WHERE sid=?').run('design-session-A');
+    const fb = await ck.extractFacts('design-session-A', { force: true, cap: 300 });
+    eq(fb.ok, true, 'M20b 第一个模型失败后回退到同网关另一个模型');
+    ok(seenModels.join(',') === 'host-a,host-b', 'M20c 回退请求按 models.json 顺序尝试不同模型', seenModels);
+
+    // 7) 5.6+ models.json 的 apiKey 是 $wbEncrypted 信封：必须先解密再请求，不能带 "[object Object]"
+    const lib = require('../scripts/lib.js');
+    const origDecrypt = lib.wdCompatDecryptAuthJson;
+    let decryptCalls = 0;
+    lib.wdCompatDecryptAuthJson = (j) => {
+      decryptCalls++;
+      const arr = Array.isArray(j) ? j : (j && Array.isArray(j.models) ? j.models : []);
+      for (const m of arr) if (m && m.apiKey && typeof m.apiKey === 'object') m.apiKey = 'enc-key-plain';
+      return j;
+    };
+    try {
+      fs.writeFileSync(modelsPath, JSON.stringify([{
+        id: 'enc-model', url: 'https://enc.example/v1/chat/completions',
+        apiKey: { $wbEncrypted: 1, envelope: 'stub' },
+      }]));
+      ck._internal.saveConf({ factBaseUrl: '', factApiKey: '' }, true);
+      const encEps = ck.resolveFactEndpoints();
+      eq(encEps.length, 1, 'M21 加密凭据模型仍被识别为候选');
+      eq(encEps[0].key, 'enc-key-plain', 'M22 解析端点前先解密 $wbEncrypted 形式的 apiKey');
+      ok(decryptCalls >= 1, 'M23 读取 models.json 后调用了信封解密');
+      f.db.prepare('DELETE FROM factq WHERE sid=?').run('design-session-A');
+      let seenAuth = '';
+      global.fetch = async (url, init) => { seenAuth = (init && init.headers && init.headers.authorization) || ''; return okResponse('[]'); };
+      await ck.extractFacts('design-session-A', { force: true, cap: 300 });
+      eq(seenAuth, 'Bearer enc-key-plain', 'M24 请求头使用解密后的明文 apiKey');
+    } finally { lib.wdCompatDecryptAuthJson = origDecrypt; }
+
+    // 8) 网关兜底保留：有 gateway/.api_key（且未明确停用）时进入候选；未配置/明确停用且无自定义模型时给出词元配置提示
+    const dataDir = path.join(path.dirname(dataRoot), 'plugin');
+    const gwDir = path.join(dataDir, 'gateway');
+    const gwKeyFile = path.join(gwDir, '.api_key');
+    const gwStateFile = path.join(gwDir, 'gateway.json');
+    fs.mkdirSync(gwDir, { recursive: true });
+    fs.writeFileSync(gwKeyFile, 'gateway-key-fixture');
+    fs.writeFileSync(modelsPath, '[]');
+    ck._internal.saveConf({ factBaseUrl: '', factApiKey: '' }, true);
+    const gwEps = ck.resolveFactEndpoints();
+    ok(gwEps.length === 1 && gwEps[0].src === 'gateway' && gwEps[0].base === 'http://127.0.0.1:7863/v1' &&
+      gwEps[0].model === 'cn:glm-5.3-flash',
+      'M25 网关兜底保留：有 gateway/.api_key 时进入候选', gwEps);
+
+    fs.writeFileSync(gwStateFile, JSON.stringify({ installed: true, enabled: false }));
+    fs.writeFileSync(modelsPath, '[]');
+    const offEps = ck.resolveFactEndpoints();
+    ok(offEps.length === 0, 'M25a 网关明确停用且无自定义模型时不产生候选', offEps);
+
+    fs.unlinkSync(gwKeyFile);
+    f.db.prepare('DELETE FROM factq WHERE sid=?').run('design-session-A');
+    let fetchCalled = false;
+    global.fetch = async () => { fetchCalled = true; return okResponse('[]'); };
+    const noEps = await ck.extractFacts('design-session-A', { force: true, cap: 300 });
+    eq(noEps.ok, false, 'M26 网关未配置且无自定义模型时可提炼如实失败');
+    eq(noEps.why, 'no-endpoint', 'M27 无候选原因标为 no-endpoint');
+    ok(String(noEps.error || '').includes('词元') && String(noEps.error || '').includes('未配置'),
+      'M28 无候选返回明确可操作文案（引导到词元页配置模型）', noEps.error);
+    ok(!fetchCalled, 'M29 无候选时不发出任何模型请求');
+    const errRow = f.db.prepare('SELECT err FROM factq WHERE sid=?').get('design-session-A');
+    ok(!!errRow && String(errRow.err).includes('未配置'), 'M30 无候选错误写入 factq，详情可看到原因');
+    const noStat = ck.factStats();
+    eq(noStat.modelReady, false, 'M31 factStats 报告无可用的提炼模型');
+
+    fs.writeFileSync(modelsPath, JSON.stringify([
+      { id: 'host-a', url: 'https://same.example/v1/chat/completions', apiKey: 'ka' },
+      { id: 'host-b', url: 'https://same.example/v1/chat/completions', apiKey: 'kb' },
+    ]));
+    const readyStat = ck.factStats();
+    ok(readyStat.modelReady === true && readyStat.modelName === 'host-a' && readyStat.modelCount === 2,
+      'M32 配置自定义模型后 factStats 报告模型就绪与候选数', readyStat);
+
+    fs.writeFileSync(modelsPath, '[]');
+    fs.writeFileSync(gwStateFile, JSON.stringify({ installed: true, enabled: true }));
+    fs.writeFileSync(gwKeyFile, 'gateway-key-fixture');
+    const gwBack = ck.resolveFactEndpoints();
+    ok(gwBack.length === 1 && gwBack[0].src === 'gateway', 'M33 网关启用时恢复为兜底候选', gwBack);
   } finally {
     global.fetch = origFetch;
   }

@@ -73,7 +73,7 @@ const isCopyableSessionEntry = vm.runInNewContext(entryFnSrc + '\nthis.fn = isCo
   }
 
   // [B] stopActiveGenerationBeforeFastSwitch 行为测试（VM 虚拟时钟调度器）
-  const stopBlockSrc = sliceFn(daemonSrc, 'function buildFastSwitchStopExpr()', '// 「快照导航免重启」实验开关（默认关闭）');
+  const stopBlockSrc = sliceFn(daemonSrc, 'function buildFastSwitchStopExpr()', '// 「快照导航免重启」实验开关（默认开启）');
   const timerStart = daemonSrc.indexOf('function withAccountPrefTimeout(');
   const timerEnd = daemonSrc.indexOf('async function captureAccountPrefSyncSnapshot', timerStart);
   const timerSrc = daemonSrc.slice(timerStart, timerEnd);

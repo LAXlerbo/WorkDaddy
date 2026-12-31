@@ -107,11 +107,16 @@
   function extractNow() {
     const sid = targetSid();
     if (!validSid(sid)) return;
+    if (S.fstat && S.fstat.modelReady === false) {
+      S.err = t('未配置可用的提炼模型：请先到「词元」页配置自定义模型。','No extraction model configured. Set up a custom model in Tokens first.');
+      renderHeader(); return;
+    }
     dialog(t('提炼会话事实','Extract facts'),titleOf(sid)+'\n'+t('将未处理的对话片段发送给已配置的模型，可能消耗模型额度。','Sends pending messages to the configured model and may use credits.'),t('立即提炼','Extract'),()=>write(t('正在提炼…','Extracting…'),async()=>{
       const j = await api('fact-extract',{sid});
       if (j.sid !== sid) throw Error(t('无法核对提炼目标','Could not verify the session'));
       if (j.why === 'nothing-new') return t('没有新增对话可提炼','No new dialogue to extract');
       if (j.why === 'too-few') return t('对话还不完整，下一轮后再试','Not enough dialogue yet. Try after the next turn.');
+      if (j.why === 'no-endpoint' || j.ok === false) throw Error(j.error || t('提炼失败：','Extraction failed: ')+(j.why || t('未知原因','unknown')));
       return t('新增事实：','Facts added: ')+num(j.added)+(j.why ? ' · '+j.why : '');
     }),false);
   }

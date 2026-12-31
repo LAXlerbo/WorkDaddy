@@ -39,9 +39,9 @@ function makePage({ uid = 'u-target', localInit = {}, inspectSource = 'user' } =
 (async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wd-apref-'));
   try {
-    ok(mod.readConfig(tmp).enabled === false, '新环境默认关闭');
+    ok(mod.readConfig(tmp).enabled === true, '新环境默认开启');
     fs.writeFileSync(path.join(tmp, 'account-pref-sync.json'), '{bad json');
-    ok(mod.readConfig(tmp).enabled === false, '配置文件损坏时 fail-closed 保持关闭');
+    ok(mod.readConfig(tmp).enabled === true, '配置文件损坏时回退默认开启');
     mod.setEnabled(tmp, true);
     ok(mod.readConfig(tmp).enabled === true, 'setEnabled(true) 持久化生效');
     mod.setEnabled(tmp, false);

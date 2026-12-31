@@ -1081,28 +1081,40 @@
         mask.id = 'wbs-inherit-modal';
         mask.className = 'wbs-panel-modal-mask';
         mask.innerHTML = '<div class="wbs-login-modal" role="dialog" aria-modal="true" aria-labelledby="wbs-inherit-title">' +
-          '<div class="wbs-login-modal-title" id="wbs-inherit-title">记忆继承授权</div>' +
+          '<div class="wbs-login-modal-title" id="wbs-inherit-title">记忆继承与跨账号互通</div>' +
           '<div class="wbs-login-body">' +
-          '<div class="wbs-inherit-note">默认不跨账号带入记忆。懒人模式（全局互通）开启后所有账号的记忆范围等同单个账号；也可按源账号单独授权。均可随时关闭或撤销。</div>' +
-          '<div class="wbs-inherit-list" data-global></div>' +
+          '<div class="wbs-inherit-note">默认开启全局互通：所有账号共用同一份记忆检索范围。可随时关闭恢复按账号隔离，或只在关闭后按源账号单独授权。</div>' +
+          '<section class="wbs-inherit-card">' +
+          '<div class="wbs-inherit-card-head"><div><div class="wbs-inherit-card-title">全局互通（懒人模式）</div>' +
+          '<div class="wbs-inherit-card-sub" data-global></div></div>' +
+          '<button class="wbs-modal-btn" type="button" data-global-toggle>关闭全局互通</button></div>' +
+          '<div class="wbs-inherit-inline"><label for="wbs-inherit-global-ttl">开启后有效期</label>' +
+          '<select id="wbs-inherit-global-ttl"><option value="0">长期有效</option><option value="604800000">7 天</option><option value="2592000000">30 天</option></select></div>' +
+          '</section>' +
+          '<section class="wbs-inherit-card">' +
+          '<div class="wbs-inherit-card-head"><div><div class="wbs-inherit-card-title">按源账号授权</div>' +
+          '<div class="wbs-inherit-card-sub" data-grants-hint>全局互通关闭时生效，只继承列出的源账号会话记忆。</div></div></div>' +
           '<div class="wbs-inherit-list" data-grants data-wbs-i18n-skip="1"></div>' +
-          '<label for="wbs-inherit-source">源账号</label>' +
+          '<div class="wbs-inherit-inline"><label for="wbs-inherit-source">源账号</label>' +
           '<select id="wbs-inherit-source" disabled data-wbs-i18n-skip="1"></select>' +
           '<label for="wbs-inherit-ttl">授权期限</label>' +
           '<select id="wbs-inherit-ttl" data-wbs-i18n-skip="1"><option value="604800000">7 天</option><option value="2592000000">30 天</option><option value="0">长期有效</option></select>' +
-          '<div role="status" id="wbs-inherit-status"></div></div>' +
-          '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-close>关闭</button>' +
-          '<button class="wbs-modal-btn" type="button" disabled data-global-toggle>开启全局互通</button>' +
-          '<button class="wbs-modal-btn wbs-modal-ok" type="button" disabled data-add>添加授权</button></div></div>';
+          '<button class="wbs-modal-btn wbs-modal-ok" type="button" disabled data-add>添加授权</button></div>' +
+          '</section>' +
+          '<div class="wbs-inherit-status" role="status" id="wbs-inherit-status"></div></div>' +
+          '<div class="wbs-modal-actions"><button class="wbs-modal-btn" type="button" data-close>关闭</button></div></div>';
         var source = mask.querySelector('#wbs-inherit-source');
         var ttl = mask.querySelector('#wbs-inherit-ttl');
-        var globalBox = mask.querySelector('[data-global]');
+        var globalTtl = mask.querySelector('#wbs-inherit-global-ttl');
+        var globalState = mask.querySelector('[data-global]');
         var globalToggle = mask.querySelector('[data-global-toggle]');
+        var grantsHint = mask.querySelector('[data-grants-hint]');
         var grants = mask.querySelector('[data-grants]');
         var add = mask.querySelector('[data-add]');
         var status = mask.querySelector('[role=status]');
         var closeBtn = mask.querySelector('[data-close]');
         var globalOn = false;
+        var accountNames = {};
         function note(msg) { status.textContent = msg; applyI18n(status); }
         function close() {
           release(false); mask.remove();
@@ -1110,46 +1122,59 @@
           if (entry && entry.focus) entry.focus({ preventScroll: true });
         }
         closeBtn.addEventListener('click', close);
+        function fmtDate(ms) {
+          try { return new Date(Number(ms)).toLocaleDateString(); } catch (_) { return ''; }
+        }
         function paintGlobal(g) {
           globalOn = !!(g && g.enabled);
-          globalBox.innerHTML = '';
-          var rowEl = document.createElement('div');
-          rowEl.className = 'wbs-inherit-row';
-          var label = document.createElement('span');
-          label.textContent = globalOn
-            ? (g.expiresAt ? '全局互通 · 至 ' + new Date(Number(g.expiresAt)).toLocaleDateString() : '全局互通 · 长期有效')
-            : '全局互通未开启。';
-          if (globalOn) applyI18n(label);
-          rowEl.appendChild(label);
-          globalBox.appendChild(rowEl);
+          globalState.textContent = globalOn
+            ? (g.expiresAt ? '已开启 · 至 ' + fmtDate(g.expiresAt) : '已开启 · 长期有效')
+            : '已关闭 · 当前按账号隔离';
+          applyI18n(globalState);
           globalToggle.textContent = globalOn ? '关闭全局互通' : '开启全局互通';
           applyI18n(globalToggle);
           globalToggle.disabled = false;
+          globalTtl.disabled = globalOn;
+          grantsHint.textContent = globalOn
+            ? '全局互通已开启，以下单独授权暂不生效；关闭全局互通后按此列表生效。'
+            : '当前按源账号单独授权，只继承列出的源账号会话记忆。';
+          applyI18n(grantsHint);
         }
         globalToggle.addEventListener('click', async function () {
           globalToggle.disabled = true;
           try {
+            var body = globalOn
+              ? { action: 'global', enabled: false }
+              : { action: 'global', enabled: true, ttlMs: Number(globalTtl.value) };
             var r = await api('/api/memory-inheritance', {
-              method: 'POST', headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'global', enabled: !globalOn, ttlMs: Number(ttl.value) })
+              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
             });
-            note(!globalOn
-              ? (Number(ttl.value) === 0 ? '全局互通已开启（长期有效）。' : '全局互通已开启，到期后自动恢复隔离。')
-              : '已关闭全局互通。');
+            if (globalOn) note('已关闭全局互通，恢复按账号隔离。');
+            else note(Number(globalTtl.value) === 0 ? '已开启全局互通（长期有效）。' : '已开启全局互通，到期后自动恢复隔离。');
             if (r && r.global !== undefined) paintGlobal(r.global);
             else await refresh();
           } catch (e) { globalToggle.disabled = false; note((e && e.message) || '操作失败。'); }
         });
+        function accountLabel(uid) {
+          var name = accountNames[String(uid || '')];
+          return name || String(uid || '').slice(0, 8);
+        }
         async function refresh() {
           var data = await api('/api/memory-inheritance');
+          var acc = await api('/api/accounts');
           if (!mask.isConnected) return;
+          accountNames = {};
+          var accounts = Array.isArray(acc.accounts) ? acc.accounts : (Array.isArray(acc) ? acc : []);
+          accounts.forEach(function (a) {
+            if (a && a.uid) accountNames[String(a.uid)] = String(a.nickname || a.name || '');
+          });
           paintGlobal(data.global);
           grants.innerHTML = '';
           var list = data.grants || [];
           if (!list.length) {
             var empty = document.createElement('div');
             empty.className = 'wbs-inherit-empty';
-            empty.textContent = '暂无生效中的授权。';
+            empty.textContent = '暂无按源账号授权。';
             applyI18n(empty);
             grants.appendChild(empty);
           } else {
@@ -1157,8 +1182,8 @@
               var rowEl = document.createElement('div');
               rowEl.className = 'wbs-inherit-row';
               var label = document.createElement('span');
-              label.textContent = String(g.sourceUid || '').slice(0, 8) + ' · ' + (g.sourceSids || []).length + ' 个会话 · ' +
-                (g.expiresAt ? new Date(Number(g.expiresAt)).toLocaleDateString() : '长期有效');
+              label.textContent = accountLabel(g.sourceUid) + ' · ' + (g.sourceSids || []).length + ' 个会话 · ' +
+                (g.expiresAt ? fmtDate(g.expiresAt) + ' 到期' : '长期有效');
               var btn = document.createElement('button');
               btn.type = 'button'; btn.className = 'wbs-modal-btn'; btn.textContent = '撤销';
               applyI18n(btn);
@@ -1173,10 +1198,7 @@
               rowEl.appendChild(label); rowEl.appendChild(btn); grants.appendChild(rowEl);
             });
           }
-          var acc = await api('/api/accounts');
-          if (!mask.isConnected) return;
           source.innerHTML = '';
-          var accounts = Array.isArray(acc.accounts) ? acc.accounts : (Array.isArray(acc) ? acc : []);
           accounts.forEach(function (a) {
             if (String(a.uid || '') === data.currentUid) return;
             var opt = document.createElement('option');

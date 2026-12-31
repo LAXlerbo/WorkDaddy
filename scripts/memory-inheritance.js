@@ -1,5 +1,6 @@
 'use strict';
-// 跨账号记忆继承授权：默认不继承；只有显式授权的列明 SID 才允许进入目标账号的检索范围。
+// 跨账号记忆继承：默认开启「全局互通」（所有账号共享同一记忆范围，长期有效）；
+// 用户可关闭全局互通恢复按账号隔离，也可按源账号限时授权。
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -9,12 +10,13 @@ const MAX_GRANTS = 50;
 const MAX_SIDS = 2000;
 const DEFAULT_TTL = 7 * 24 * 3600 * 1000;
 const MAX_TTL = 30 * 24 * 3600 * 1000;
+const DEFAULT_GLOBAL = Object.freeze({ enabled: true, createdAt: 0, expiresAt: 0, note: '默认全局互通' });
 
 function file(dataDir) {
   return path.join(String(dataDir || ''), 'memory-inheritance.json');
 }
 function empty() {
-  return { version: 2, global: null, grants: [] };
+  return { version: 3, global: null, globalOff: false, grants: [] };
 }
 function cleanGlobal(g) {
   if (!g || typeof g !== 'object' || !g.enabled) return null;
@@ -25,8 +27,8 @@ function load(dataDir) {
   try {
     const raw = fs.readFileSync(file(dataDir), 'utf8');
     const j = JSON.parse(raw);
-    if (!j || (j.version !== 1 && j.version !== 2) || !Array.isArray(j.grants)) return empty();
-    return { version: 2, global: cleanGlobal(j.global), grants: j.grants.slice(0, MAX_GRANTS).filter(g =>
+    if (!j || (j.version !== 1 && j.version !== 2 && j.version !== 3) || !Array.isArray(j.grants)) return empty();
+    return { version: 3, global: cleanGlobal(j.global), globalOff: j.globalOff === true, grants: j.grants.slice(0, MAX_GRANTS).filter(g =>
       g && typeof g === 'object' && UID.test(String(g.targetUid || '')) &&
       UID.test(String(g.sourceUid || '')) && Array.isArray(g.sourceSids) &&
       g.sourceSids.every(s => SID.test(String(s)))) };
@@ -38,8 +40,8 @@ function save(dataDir, state) {
   const tmp = target + '.tmp-' + process.pid + '-' + crypto.randomBytes(4).toString('hex');
   const fd = fs.openSync(tmp, 'w', 0o600);
   try {
-    fs.writeFileSync(fd, JSON.stringify({ version: 2, global: cleanGlobal(state.global),
-      grants: state.grants.slice(0, MAX_GRANTS) }, null, 2));
+    fs.writeFileSync(fd, JSON.stringify({ version: 3, global: cleanGlobal(state.global),
+      globalOff: state.globalOff === true, grants: state.grants.slice(0, MAX_GRANTS) }, null, 2));
     fs.fsyncSync(fd);
   } finally { fs.closeSync(fd); }
   fs.renameSync(tmp, target);
@@ -94,8 +96,13 @@ function revoke(dataDir, id, targetUid) {
   return { ok: true };
 }
 function globalInfo(dataDir, now) {
-  const g = cleanGlobal(load(dataDir).global);
-  if (!g || (g.expiresAt && g.expiresAt <= (now || Date.now()))) return null;
+  const state = load(dataDir);
+  // 显式关闭全局互通后保持关闭，直到用户重新开启。
+  if (state.globalOff) return null;
+  const g = cleanGlobal(state.global);
+  // 未显式关闭且从未配置过期限：默认开启长期有效的全局互通（懒人模式）。
+  if (!g) return { ...DEFAULT_GLOBAL };
+  if (g.expiresAt && g.expiresAt <= (now || Date.now())) return null;
   return g;
 }
 function setGlobal(dataDir, opts) {
@@ -104,11 +111,13 @@ function setGlobal(dataDir, opts) {
   const state = load(dataDir);
   if (!o.enabled) {
     state.global = null;
+    state.globalOff = true;
     save(dataDir, state);
     return { ok: true, global: null };
   }
   const ttl = o.ttlMs === undefined ? DEFAULT_TTL : Number(o.ttlMs);
   if (!Number.isFinite(ttl) || ttl < 0 || ttl > MAX_TTL) throw new Error('授权期限无效。');
+  state.globalOff = false;
   state.global = {
     enabled: true, createdAt: now,
     expiresAt: ttl === 0 ? 0 : now + Math.floor(ttl),
@@ -120,7 +129,7 @@ function setGlobal(dataDir, opts) {
 function inheritedSids(dataDir, targetUid, now, allSids) {
   const t = now || Date.now();
   const state = load(dataDir);
-  // 全局互通：一次开启即本 profile 所有账号的记忆范围等同单个账号，默认关闭。
+  // 全局互通：本 profile 所有账号的记忆范围等同单个账号；默认开启，可随时关闭。
   if (globalInfo(dataDir, t)) {
     if (Array.isArray(allSids) && allSids.length) return new Set(allSids.map(s => String(s)));
     const out = new Set();
@@ -134,4 +143,4 @@ function inheritedSids(dataDir, targetUid, now, allSids) {
   }
   return out;
 }
-module.exports = { grant, revoke, list, inheritedSids, load, save, file, globalInfo, setGlobal, DEFAULT_TTL, MAX_TTL };
+module.exports = { grant, revoke, list, inheritedSids, load, save, file, globalInfo, setGlobal, DEFAULT_TTL, MAX_TTL, DEFAULT_GLOBAL };

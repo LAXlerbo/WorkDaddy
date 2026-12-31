@@ -1,4 +1,4 @@
-// 切号配置同步（精简版，默认关闭）：只同步默认模型 defaultModelId 与按模型思考强度前缀。
+// 切号配置同步（精简版，默认开启）：只同步默认模型 defaultModelId 与按模型思考强度前缀。
 // 红线：绝不同步 sandboxSafetyEnabled / localTaskPermissionMode 等安全权限键。
 'use strict';
 
@@ -18,11 +18,11 @@ function readConfig(dataDir) {
   try {
     const raw = JSON.parse(fs.readFileSync(file(dataDir), 'utf8'));
     return {
-      enabled: !!(raw && raw.enabled === true),
+      enabled: !raw || raw.enabled !== false,
       updatedAt: Number(raw && raw.updatedAt) || 0,
     };
   } catch (_) {
-    return { enabled: false, updatedAt: 0 };
+    return { enabled: true, updatedAt: 0 };
   }
 }
 

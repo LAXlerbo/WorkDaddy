@@ -1411,7 +1411,7 @@ function accountScope(sid, opts) {
   }
   if (!uid && o.uid) uid = String(o.uid);
   const sids = uid ? new Set(map.byUid.get(uid) || []) : new Set();
-  // 授权继承：仅把用户显式授权且仍在官方库有效的源会话加入范围，默认不继承。
+  // 跨账号记忆：默认全局互通（懒人模式）；关闭后按源账号授权且仍在官方库有效的源会话才进入范围。
   const inherited = uid ? require('./memory-inheritance').inheritedSids(CFG.dataDir, uid, undefined, [...map.bySid.keys()]) : new Set();
   for (const s of inherited) if (map.bySid.has(s)) sids.add(s);
   return { uid, sids, inherited, known: !!uid && sids.size > 0 };
@@ -2832,6 +2832,15 @@ function gatewayKey() {
   catch (_) { return ''; }
 }
 
+/** 网关状态文件明确标记为未安装/已停用时视为不可用；状态文件缺失时沿用旧逻辑（有 key 即候选）。 */
+function gatewayDisabled() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(CFG.dataDir || '', 'gateway', 'gateway.json'), 'utf8'));
+    if (raw && (raw.enabled === false || raw.installed === false)) return true;
+  } catch (_) {}
+  return false;
+}
+
 /**
  * 解析出「该往哪发请求」。**纯配置逻辑，不联网**。
  * 优先级：显式配置（唯一候选，不擅自替换用户指定端点） > 本地网关 > models.json 全部已配条目。
@@ -2843,9 +2852,9 @@ function resolveFactEndpoints() {
     return [{ base: state.factBaseUrl, key: state.factApiKey, model: state.factModel || '', src: 'config' }];
   }
   const out = [];
-  // ① 本地网关：装了 WorkDaddy 就有，且它自己会做多账号轮转与 429 退避
+  // ① 本地网关：装了 WorkDaddy 就有，且它自己会做多账号轮转与 429 退避（兜底）
   const gk = gatewayKey();
-  if (gk) {
+  if (gk && !gatewayDisabled()) {
     out.push({
       base: 'http://127.0.0.1:7863/v1', key: gk,
       model: state.factModel || 'cn:glm-5.3-flash', src: 'gateway',
@@ -2855,17 +2864,27 @@ function resolveFactEndpoints() {
   try {
     const f = path.join(CFG.dataRoot || '', 'models.json');
     const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    // WorkBuddy 5.6+ 会把 apiKey 存成 $wbEncrypted 信封对象；直接 String() 会变成
+    // "[object Object]" 发给服务端 → HTTP 401。读取后先原地解密，再取明文字符串。
+    try {
+      const wd = require('./lib.js');
+      if (wd && typeof wd.wdCompatDecryptAuthJson === 'function') wd.wdCompatDecryptAuthJson(j);
+    } catch (_) {}
     const arr = Array.isArray(j) ? j : (j && Array.isArray(j.models) ? j.models : []);
     const seen = new Set();
     for (const m of arr) {
       const url = String(m && m.url || '');
-      const key = String(m && m.apiKey || '');
+      const key = typeof (m && m.apiKey) === 'string' ? m.apiKey : '';
       if (!url || !key) continue;
       // url 是 .../v1/chat/completions 形状，切掉尾巴得到 base
       const base = url.replace(/\/chat\/completions\/?$/, '').replace(/\/+$/, '');
-      if (!base || seen.has(base)) continue;
-      seen.add(base);
-      out.push({ base, key, model: state.factModel || String(m.id || ''), src: 'models.json' });
+      const model = state.factModel || String(m.id || '');
+      if (!base || !model) continue;
+      // 同一网关可以挂多个模型；不同模型是独立的回退候选，只跳过完全相同的 base+model。
+      const dedupeKey = base + '|' + model;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      out.push({ base, key, model, src: 'models.json' });
     }
   } catch (_) {}
   return out;
@@ -3060,7 +3079,15 @@ async function extractFacts(sid, opts) {
   }
 
   const eps = resolveFactEndpoints();
-  if (!eps.length) return { ok: false, added: 0, n: 0, why: 'no-endpoint' };
+  if (!eps.length) {
+    const noModel = '未配置可用的提炼模型：请先到「词元」页配置自定义模型，再重新提炼。';
+    try {
+      db.prepare('INSERT INTO factq(sid,last_seq,last_at,n_fact,n_call,err) VALUES(?,?,?,?,?,?) ' +
+        'ON CONFLICT(sid) DO UPDATE SET last_at=excluded.last_at, err=excluded.err')
+        .run(sid, fromSeq, Date.now(), 0, 0, noModel);
+    } catch (_) {}
+    return { ok: false, added: 0, n: 0, why: 'no-endpoint', error: noModel };
+  }
   const prompt = factPrompt(dlg.text, Number(state.factGuard) || 8);
 
   const attempts = [];
@@ -5316,9 +5343,25 @@ function consolTick(reason) {
 let lastConsol = null;
 
 /** 事实层的统计（面板「事实」页顶部用）。 */
+/** 当前可用于提炼的自定义模型候选摘要（纯配置读取，不联网，不调用模型）。 */
+function factModelStatus() {
+  try {
+    const eps = resolveFactEndpoints();
+    const first = eps[0] || null;
+    return {
+      modelReady: eps.length > 0,
+      modelName: first ? (String(first.model || '').trim() || 'cn:glm-5.3-flash') : '',
+      modelCount: eps.length,
+      modelSource: first ? String(first.src || '') : '',
+    };
+  } catch (_) {
+    return { modelReady: false, modelName: '', modelCount: 0, modelSource: '' };
+  }
+}
+
 function factStats() {
   const db = open();
-  const base = { total: 0, live: 0, expired: 0, today: 0, kinds: [], calls: 0, got: 0, err: '', busy: factBusy };
+  const base = { total: 0, live: 0, expired: 0, today: 0, kinds: [], calls: 0, got: 0, err: '', errAt: 0, busy: factBusy, ...factModelStatus() };
   if (!db) return base;
   try {
     base.total = Number(db.prepare('SELECT COUNT(*) c FROM fact').get().c) || 0;
@@ -5331,8 +5374,9 @@ function factStats() {
     const q = db.prepare('SELECT COALESCE(SUM(n_call),0) c, COALESCE(SUM(n_fact),0) f FROM factq').get();
     base.calls = Number(q && q.c) || 0;
     base.got = Number(q && q.f) || 0;
-    const e = db.prepare("SELECT err FROM factq WHERE err IS NOT NULL AND err <> '' ORDER BY last_at DESC LIMIT 1").get();
+    const e = db.prepare("SELECT err, last_at FROM factq WHERE err IS NOT NULL AND err <> '' ORDER BY last_at DESC LIMIT 1").get();
     base.err = e ? String(e.err) : '';
+    base.errAt = e ? (Number(e.last_at) || 0) : 0;
   } catch (_) {}
   return base;
 }

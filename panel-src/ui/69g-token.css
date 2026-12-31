@@ -38,3 +38,6 @@
 .wdt-apply-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wdt-apply-row small{flex:1;min-width:140px;color:var(--wbx-text-secondary,#59656c);font:400 10px/1.4 var(--wbx-font-body)}
 .wdt-primary:focus-visible,.wdt-ghost:focus-visible,.wdt-link:focus-visible{outline:2px solid var(--wbs-primary);outline-offset:2px}
+.wdt-inline-link{color:var(--wbx-accent-strong,#09694d);font-weight:600;text-decoration:underline;text-underline-offset:2px;border-radius:3px;cursor:pointer}
+.wdt-inline-link:hover{filter:brightness(.92)}
+.wdt-inline-link:focus-visible{outline:2px solid var(--wbs-primary,#22c55e);outline-offset:2px}

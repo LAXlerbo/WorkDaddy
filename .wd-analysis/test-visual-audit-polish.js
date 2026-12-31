@@ -14,6 +14,7 @@ ok(!/\.wsg-btn\.pri\{[^}]*#3b82f6/.test(sg) && /\.wsg-btn\.pri\{[^}]*var\(--wbx-
 
 const tok = read('panel-src/js/07g-token.js');
 ok(tok.includes('wdt-flow') && tok.includes("'<ol class=\"wdt-steps\">'"), '词元页保留流程示意图 SVG 与 3 步卡片步骤');
+ok(tok.includes('wdt-inline-link') && tok.includes('data-wdt-open-dash') && tok.includes("'#wdt-open-dash, [data-wdt-open-dash]'"), '词元页步骤正文里的「打开控制台」是超链接并复用系统打开逻辑');
 
 const pc = read('panel-src/js/07d-computer.js');
 ok(pc.includes("'<header class=\"wd-power\">' + panelScenery()"), '电脑页顶部横幅恢复风景插画 SVG');

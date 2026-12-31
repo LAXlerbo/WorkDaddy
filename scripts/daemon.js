@@ -160,6 +160,7 @@ const {
   normalizeModelsFileFormat,
   listOfficialModels,
   readOfficialModel,
+  plainModelApiKey,
   deleteOfficialModels,
   listModelBackups,
   backupOfficialModel,
@@ -280,6 +281,7 @@ const { forkedTitle, planForkAtMessage } = require('./session-fork.js');
 const { sanitizeSessionCopyError } = require('./session-copy-error.js');
 const { pipeline: transferPipeline } = require('node:stream/promises');
 const { replaceFileWithRetry } = require('./atomic-file-write.js');
+const { dedupeWorkspaceLinks } = require('./workspace-link-dedupe.js');
 const { parseUiPortState, profileUiPortCandidates } = require('./ui-port.js');
 const {
   CAPABILITIES: AUTOMATION_CAPABILITIES,
@@ -4135,16 +4137,16 @@ async function stopActiveGenerationBeforeFastSwitch(options = {}) {
   return { ok: false, stopped: clickedAny, convId, waitedMs: nowFn() - t0 };
 }
 
-// 「快照导航免重启」实验开关（默认关闭）：手动切号先换带目标 accountSnapshot 的 URL 导航，
+// 「快照导航免重启」实验开关（默认开启）：手动切号先换带目标 accountSnapshot 的 URL 导航，
 // 并轮询页面内 wb.account.profile().uid 确认目标账号真的生效；超时或失败回退退出重启。
 function fastSwitchConfigPath() { return path.join(DATA_DIR, 'fast-switch.json'); }
 
 function readFastSwitchConfig() {
   try {
     const raw = JSON.parse(fs.readFileSync(fastSwitchConfigPath(), 'utf8'));
-    return { enabled: !!(raw && raw.enabled === true) };
+    return { enabled: !raw || raw.enabled !== false };
   } catch (_) {
-    return { enabled: false };
+    return { enabled: true };
   }
 }
 
@@ -9119,7 +9121,7 @@ function deriveCopyManifestFromCache(reason) {
 // 硬链接的语义边界：两侧共用同一份数据。原地改写会互相可见，所以只对「不会再被改写
 // 的冻结文件」建链接；活目录（modify_backup*）与刚写入的文件一律走复制。
 const WORKSPACE_LINK_EXCLUDE = /(^|[\\/])(modify_backup|\.modify_backup_meta)([\\/]|$)/;
-const WORKSPACE_LINK_FREEZE_MS = 10 * 60 * 1000;
+const WORKSPACE_LINK_FREEZE_MS = 5 * 60 * 1000;
 let workspaceLinkSupport = null;
 
 /** 读取 meta.autoCopy.workspaceLinkMode（'link' | 'copy'），缺省为 link。 */
@@ -13384,7 +13386,7 @@ function sessBuild(st, phrases) {
   return {
     stashEnabled: st.stashEnabled !== false,
     phraseEnabled: st.phraseEnabled !== false,
-    themeTakeoverEnabled: st.themeTakeoverEnabled !== false,
+    themeTakeoverEnabled: st.themeTakeoverEnabled === true,
     phrases: Array.isArray(phrases) ? phrases : [],
   };
 }
@@ -13426,7 +13428,7 @@ function writeSessionState(state) {
   const prior = (s.wbs && s.wbs[SESS_NS] && typeof s.wbs[SESS_NS] === 'object') ? s.wbs[SESS_NS] : {};
   if (!s.wbs || typeof s.wbs !== 'object') s.wbs = {};
   s.wbs[SESS_NS] = {
-    state: { stashEnabled: !!state.stashEnabled, phraseEnabled: !!state.phraseEnabled, themeTakeoverEnabled: state.themeTakeoverEnabled !== false },
+    state: { stashEnabled: !!state.stashEnabled, phraseEnabled: !!state.phraseEnabled, themeTakeoverEnabled: state.themeTakeoverEnabled === true },
     phrases: state.phrases || [],
     seeded: prior.seeded !== false, // 保留播种标志（删除默认短语后不回补）
   };
@@ -15688,7 +15690,7 @@ async function releaseThemeByCdp() {
 }
 
 async function restoreSavedTheme() {
-  if (!PROFILE.capabilities.theme || !cdp.connected || readSessionState().themeTakeoverEnabled === false) return;
+  if (!PROFILE.capabilities.theme || !cdp.connected || readSessionState().themeTakeoverEnabled !== true) return;
   return applyThemeByCdp('nebula', { automatic: true });
 }
 
@@ -15952,7 +15954,7 @@ async function handleThemeVideoDelete(res, url) {
 
 async function applyThemeByCdp(id, options = {}) {
   if (!PROFILE.capabilities.theme) throw new Error(`${PROFILE.name} 暂不支持主题功能`);
-  const takeoverEnabled = readSessionState().themeTakeoverEnabled !== false;
+  const takeoverEnabled = readSessionState().themeTakeoverEnabled === true;
   // 壁纸、蒙版等手动入口也必须服从开关。关闭时只允许显式释放。
   if (!!options.release === takeoverEnabled) return { applied: false, takeover: takeoverEnabled };
   if (!options.automatic && !options.release) themeApplyGeneration++;
@@ -16156,7 +16158,7 @@ async function applyThemeByCdp(id, options = {}) {
       }
       // 重连重试也必须服从后续主题选择或关闭接管，不能把过期阶段重新应用。
       if (applyGeneration !== themeApplyGeneration) return { applied: false, cancelled: true };
-      if ((readSessionState().themeTakeoverEnabled !== false) !== takeoverEnabled) return { applied: false, cancelled: true };
+      if ((readSessionState().themeTakeoverEnabled === true) !== takeoverEnabled) return { applied: false, cancelled: true };
       r = await cdpSend('Runtime.evaluate', { expression: expr, returnByValue: true });
       if (r && r.exceptionDetails) {
         const detail = r.exceptionDetails.exception && r.exceptionDetails.exception.description;
@@ -16175,7 +16177,7 @@ async function applyThemeByCdp(id, options = {}) {
     }
     await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
   }
-  if (applyGeneration !== themeApplyGeneration || (readSessionState().themeTakeoverEnabled !== false) !== takeoverEnabled) return { applied: false, cancelled: true };
+  if (applyGeneration !== themeApplyGeneration || (readSessionState().themeTakeoverEnabled === true) !== takeoverEnabled) return { applied: false, cancelled: true };
   if (!v || v.pending) {
     const detail = lastError && lastError.message ? lastError.message : '未知 CDP 响应';
     log('[theme] 应用主题失败: ' + detail);
@@ -17812,44 +17814,7 @@ function handleApiRoute(req, res) {
     return json(res, result.ok ? 200 : 409, result);
   }
 
-  // 跨账号记忆继承授权：默认不继承；仅显式授权的列明源会话进入目标账号检索范围。
-  if (p === '/api/memory-inheritance') {
-    return (async () => {
-      const account = await memoryAuditAccount();
-      if (!account || !account.uid) return json(res, 409, { ok: false, error: '账号未确认，请稍后重试。' });
-      const uid = account.uid;
-      if (req.method === 'GET') return json(res, 200, { ok: true, currentUid: uid, global: memoryInheritance.globalInfo(DATA_DIR), grants: memoryInheritance.list(DATA_DIR, uid) });
-      if (req.method !== 'POST') return json(res, 405, { ok: false, error: '不支持的请求方法。' });
-      const body = await readBody(req, 4096);
-      if (body && body.action === 'revoke') {
-        const r = memoryInheritance.revoke(DATA_DIR, body.id, uid);
-        return json(res, r.ok ? 200 : 400, r);
-      }
-      if (body && body.action === 'global') {
-        try {
-          const r = memoryInheritance.setGlobal(DATA_DIR, { enabled: body.enabled === true, ttlMs: body.ttlMs, note: '全局互通' });
-          return json(res, 200, r);
-        } catch (e) { return json(res, 400, { ok: false, error: String(e.message || e) }); }
-      }
-      const sourceUid = String((body && body.sourceUid) || '').trim();
-      if (!listAccounts(DATA_DIR).some(a => String(a.uid || '') === sourceUid)) return json(res, 400, { ok: false, error: '源账号不存在。' });
-      const owned = (await sqliteQuery(
-        'SELECT id FROM sessions WHERE user_id=? AND deleted_at IS NULL AND COALESCE(is_background_automation,0)=0',
-        [sourceUid]
-      )).map(r => String(r.id || '')).filter(s => /^[A-Za-z0-9_-]{1,128}$/.test(s));
-      const ownedSet = new Set(owned);
-      const sids = Array.isArray(body && body.sourceSids)
-        ? body.sourceSids.map(s => String(s || '')).filter(s => ownedSet.has(s))
-        : owned;
-      if (!sids.length) return json(res, 400, { ok: false, error: '没有可继承的源会话。' });
-      const result = memoryInheritance.grant(DATA_DIR, {
-        targetUid: uid, sourceUid, sourceSids: sids,
-        ttlMs: body.ttlMs, lineageId: body.lineageId, note: '面板授权继承',
-      });
-      return json(res, 200, result);
-    })();
-  }
-
+  // 跨账号记忆继承：默认全局互通（懒人模式）；关闭后仅显式授权的列明源会话进入目标账号检索范围。
   if (p === '/api/memory-inheritance') {
     return (async () => {
       const account = await memoryAuditAccount();
@@ -18206,7 +18171,7 @@ function handleApiRoute(req, res) {
     });
   }
 
-  // 快照导航免重启实验开关（默认关闭；只存 DATA_DIR/fast-switch.json）。
+  // 快照导航免重启实验开关（默认开启；只存 DATA_DIR/fast-switch.json）。
   if (req.method === 'GET' && p === '/api/fast-switch') {
     return json(res, 200, { ok: true, ...readFastSwitchConfig() });
   }
@@ -18222,7 +18187,7 @@ function handleApiRoute(req, res) {
     });
   }
 
-  // 切号模型与思考强度偏好同步（默认关闭；只存 DATA_DIR/account-pref-sync.json）。
+  // 切号模型与思考强度偏好同步（默认开启；只存 DATA_DIR/account-pref-sync.json）。
   if (req.method === 'GET' && p === '/api/account-pref-sync') {
     return json(res, 200, { ok: true, ...accountPrefSync.readConfig(DATA_DIR) });
   }
@@ -20567,7 +20532,8 @@ runtimeScriptCompat();
     if (!/^https?:\/\//i.test(base)) throw new Error('模型 URL 仅支持 http/https');
     if (/\/chat\/completions$/i.test(base)) base = base.replace(/\/chat\/completions$/i, '');
     const headers = { Accept: 'application/json, text/plain, */*', 'User-Agent': 'WorkDaddy probe/1.0' };
-    if (model.apiKey) headers.Authorization = 'Bearer ' + String(model.apiKey);
+    const probeKey = plainModelApiKey(model && model.apiKey);
+    if (probeKey) headers.Authorization = 'Bearer ' + probeKey;
     const candidates = [base + '/models'];
     if (!/\/v\d+$/i.test(base)) candidates.push(base + '/v1/models');
     candidates.push(base);
@@ -21321,6 +21287,37 @@ runtimeScriptCompat();
 
   // 而普通删除对主账号是向下级联的 —— 会连源账号里那条正在用的会话一起删掉。
   // 用途：重复副本清理（见 §21）与内部的孤儿副本自愈。
+  // 历史已复制产物硬链接回填：只处理冻结、同卷、内容一致的文件，不触碰数据库与正文。
+  if (req.method === 'POST' && p === '/api/sessions/dedupe-workspace-links') {
+    return readBody(req).then(async (body) => {
+      try {
+        const mode = workspaceLinkMode(DATA_DIR);
+        if (mode === 'copy') return json(res, 409, { ok: false, error: '硬链接去重已关闭（workspaceLinkMode=copy）', linkMode: mode });
+        if (!detectWorkspaceLinkSupport(PROFILE.dataRoot)) return json(res, 409, { ok: false, error: '当前卷不支持硬链接，无法回填', linkMode: mode, linkSupport: false });
+        const config = readAutoCopyConfig(DATA_DIR);
+        const groups = [];
+        for (const lineage of Object.values((config && config.sessions) || {})) {
+          if (!lineage || !Array.isArray(lineage.members)) continue;
+          const sids = [];
+          for (const m of lineage.members) {
+            const id = String((m && m.id) || '').trim();
+            if (/^[A-Za-z0-9_-]{6,64}$/.test(id) && !sids.includes(id)) sids.push(id);
+          }
+          if (sids.length >= 2) groups.push(sids);
+        }
+        const dryRun = !(body && body.dryRun === false);
+        const maxFiles = Number.isFinite(body && body.maxFiles) ? Math.max(1, Math.min(5000, body.maxFiles)) : 2000;
+        const includeList = body && body.includeList === true;
+        const listLimit = Number.isFinite(body && body.listLimit) ? Math.max(1, Math.min(5000, body.listLimit)) : 2000;
+        const stats = await dedupeWorkspaceLinks({ wbHome: PROFILE.dataRoot, groups, dryRun, maxFiles,
+          includeList, listLimit, exclude: WORKSPACE_LINK_EXCLUDE, freezeMs: WORKSPACE_LINK_FREEZE_MS });
+        log('[sessions-dedupe] 硬链接回填 ' + JSON.stringify({ dryRun, ...stats, list: undefined }));
+        return json(res, 200, { ok: true, linkMode: mode, linkSupport: true, ...stats });
+      } catch (e) {
+        return json(res, 500, { ok: false, error: e.message });
+      }
+    });
+  }
   if (req.method === 'POST' && p === '/api/sessions/purge-copy') {
     return readBody(req).then(async (body) => {
       try {

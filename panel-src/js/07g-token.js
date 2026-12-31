@@ -16,7 +16,7 @@
           '</svg>' +
         '</div>' +
         '<ol class="wdt-steps">' +
-          '<li><b>注册并登录</b><span>点击「打开控制台」，在 ' + esc(TOKEN_RELAY_DASHBOARD.replace(/^https:\/\//, '')) + ' 注册账号。</span></li>' +
+          '<li><b>注册并登录</b><span>点击 <a class="wdt-inline-link" href="' + esc(TOKEN_RELAY_DASHBOARD) + '" target="_blank" rel="noopener noreferrer" data-wdt-open-dash>打开控制台</a>（' + esc(TOKEN_RELAY_DASHBOARD.replace(/^https:\/\//, '')) + '）注册账号。</span></li>' +
           '<li><b>创建 API Key</b><span>在控制台的密钥管理页面新建密钥并复制完整字符串（仅显示一次）。</span></li>' +
           '<li><b>粘贴并导入</b><span>填入下方输入框，拉取模型后勾选需要的条目，一键写入客户端配置。</span></li>' +
         '</ol>' +
@@ -71,9 +71,13 @@
       function postJson(url, body) {
         return api(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       }
-      tokenPane.querySelector('#wdt-open-dash').addEventListener('click', function () {
+      function openConsole(ev) {
+        if (ev) ev.preventDefault();
         postJson('/api/open-url', { url: TOKEN_RELAY_DASHBOARD })
           .catch(function (error) { setStatus(error.message || '无法打开控制台', true); });
+      }
+      tokenPane.querySelectorAll('#wdt-open-dash, [data-wdt-open-dash]').forEach(function (node) {
+        node.addEventListener('click', openConsole);
       });
       tokenPane.querySelector('#wdt-toggle-key').addEventListener('click', function () {
         var show = keyInput.type === 'password';
