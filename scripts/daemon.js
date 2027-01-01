@@ -888,7 +888,7 @@ const primaryAccountStore = createPrimaryAccountStore(DATA_DIR, (uid) => fs.exis
 //         CIM 查询加 -Filter 服务端过滤、周期性刷新 5s→15s）与 **1.2.41 失效卷保护**（会话工作目录巡检
 //         跳过卷已不存在的 cwd，同卷根只提示一次）；1.2.42–1.2.46 的「同步个性化」（persona 共享）
 //         **明确不吸纳**（用户判定对自己没用）。
-const DAEMON_VERSION = '2.0.7';
+const DAEMON_VERSION = '2.0.8';
 // 上游源码用内部构建号（1.2.42/1.2.59 这类），安装包在打包时改写成宣传版本号（1.2.5）。
 // 本机 fork 用自己的修改版版本号（当前 1.8.x = 上游 1.2.6 基线 + 本地增强），否则更新检查会误判。
 // 1.5.0-b：省 token 专项批次 —— 账号页通用折叠卡片（自动切换 / 换号续跑 / 上下文体检三卡默认收起，
@@ -903,7 +903,7 @@ const DAEMON_VERSION = '2.0.7';
 //         删不存在的 id 不抛异常、返回 undefined（原先抛 4002 conversation not found；detail 仍抛）。
 //         ⇒ summarizePurgeRun().deleted 的口径是「云端接受的删除请求数」，不是「确实删掉的条数」；
 //         真实调用方只喂已探测为 exists 的 id（plan.current）或走 all:true 重算，故用户可达路径上计数准确。
-const DAEMON_BUILD_ID = 'release-2.0.7-20261230-workbuddy-5142-adapt-r1';
+const DAEMON_BUILD_ID = 'release-2.0.8-20270101-glass-switch-contrast-r1';
 const usageReporter = createUsageReporter({ profile: PROFILE.id, version: DAEMON_VERSION });
 configureAutomationRuntime({version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform});
 const automationDiscovery = createAutomationDiscovery({

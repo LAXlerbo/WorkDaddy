@@ -16,6 +16,10 @@
 
 > **历史说明**：v1.9.2 – v1.9.7 仅打了 tag，未单独补写条目；可用 `git log v1.9.1..v1.9.7 --oneline` 追溯。
 
+## v2.0.8 —— 2027-01-01
+
+- **毛玻璃主题开关状态样式**：面板开关选中态改用设计系统对比色（`--wd-ink` / `--wbx-on-accent`），不再跟随毛玻璃主题下变为近白底白字的官方主色变量，修复开启态与关闭态难以区分的问题；同步 `panel-src` 并重建 `inject.js`。
+
 ## v2.0.7 —— 2026-12-30
 
 - **5.14.2 CDP 放行与启动器**（`ac1992a`）：按客户端 `Info.plist` 版本 ≥ 5.14.1 以 `NODE_ENV=development` + `WORKBUDDY_REMOTE_DEBUGGING_PORT` 放行 CDP（官方主程序会剥离 `--remote-debugging-port` 等调试开关）；修复 macOS bash 3.2 在 `set -u` 下空数组展开报错导致客户端退出未拉起；启动器加 `LSUIElement=true` 不再占用 Dock 图标；三平台打包模板同步。

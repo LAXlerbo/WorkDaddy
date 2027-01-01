@@ -1,8 +1,8 @@
 #wbs-switch-flow-mask .wbs-flow-card{transition:transform .18s ease,opacity .16s ease}
 .wbs-panel .wbs-switch .wbs-switch-slider{background:color-mix(in srgb,var(--wb-icon-secondary,#667085) 24%,var(--wbx-surface,#fff));box-shadow:none}
 .wbs-panel .wbs-switch .wbs-switch-slider:before{background:var(--wbx-surface,#fff);box-shadow:0 1px 3px rgba(0,0,0,.22)}
-.wbs-panel .wbs-switch input:checked + .wbs-switch-slider{background:var(--wb-button-primary-bg,var(--wbx-accent-strong,#166534));box-shadow:none}
-.wbs-panel .wbs-switch input:checked + .wbs-switch-slider:before{background:var(--wb-button-primary-fg,var(--wbx-surface,#fff))}
+.wbs-panel .wbs-switch input:checked + .wbs-switch-slider{background:var(--wd-ink,var(--wbx-accent-strong,#166534));box-shadow:none}
+.wbs-panel .wbs-switch input:checked + .wbs-switch-slider:before{background:var(--wbx-on-accent,var(--wbx-surface,#fff))}
 .wbs-panel [data-pane="models"] .wbs-sess-bbtn,.wbs-panel [data-pane="models"] select{border-color:var(--wbx-hairline,#e5e5e5)}
 .wbs-panel details.wbs-auto-tools:not([open]) > .wbs-auto-tools-panel{display:none}
 .wbs-panel .wbs-auto-tools-panel .wbs-sess-bbtn{border-color:var(--wbx-hairline,#e5e5e5);background:var(--wbx-surface)}
