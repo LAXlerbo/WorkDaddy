@@ -1,7 +1,5 @@
 @echo off
-rem WorkDaddy Windows 移植 - 环境探测入口
-rem 用法：把 probe-windows.cmd 和 probe-windows.ps1 放在同一目录，双击本文件即可
-rem 输出：桌面上的 WorkDaddy-Windows-Probe.log
+rem Run the adjacent probe script and write the desktop diagnostics log.
 setlocal
 chcp 65001 >nul
 

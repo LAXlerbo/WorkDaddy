@@ -58,7 +58,7 @@ function findTranscriptFiles(dataRoot, sessionId, includeSubagents) {
   try { projects = fs.readdirSync(path.join(dataRoot, 'projects'), { withFileTypes: true }); } catch (_) { return []; }
   const files = [];
   for (const entry of projects.sort((a, b) => a.name.localeCompare(b.name))) {
-    if (!entry.isDirectory() || entry.isSymbolicLink() || !VALID_SESSION_ID.test(entry.name)) continue;
+    if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
     const workspace = path.join(dataRoot, 'projects', entry.name);
     const jsonl = path.join(workspace, sessionId + '.jsonl');
     let stat;
@@ -68,7 +68,10 @@ function findTranscriptFiles(dataRoot, sessionId, includeSubagents) {
     if (includeSubagents) {
       const dir = path.join(workspace, sessionId, 'subagents');
       let names;
-      try { names = fs.readdirSync(dir).sort(); } catch (_) { names = []; }
+      try {
+        if (!fs.lstatSync(path.dirname(dir)).isDirectory() || !fs.lstatSync(dir).isDirectory()) continue;
+        names = fs.readdirSync(dir).sort();
+      } catch (_) { names = []; }
       for (const name of names) {
         if (!name.endsWith('.jsonl') || name.startsWith('.')) continue;
         const child = path.join(dir, name);
@@ -185,11 +188,11 @@ function createTranscriptScanner(options = {}) {
             if (item.resetAt && item.resetAt <= now) continue;
             // 只有带 originSessionId 且匹配的主转录才能归属给非当前账号。
             if (uid !== currentUid && !item.verified) continue;
-            const signature = [uid, item.modelId, item.resetAt || '', item.reasonCode].join('|');
+            const signature = [uid, item.modelId, item.resetAt || item.observedAt, item.reasonCode].join('|');
             if (savedSignatures.has(signature)) continue;
-            if (item.resetAt && !item.verified && typeof hasModelRateLimitElsewhere === 'function' &&
-                await hasModelRateLimitElsewhere({ uid, modelId: item.modelId, resetAt: item.resetAt, reasonCode: item.reasonCode, now })) continue;
             try {
+              if (item.resetAt && !item.verified && typeof hasModelRateLimitElsewhere === 'function' &&
+                  await hasModelRateLimitElsewhere({ uid, modelId: item.modelId, resetAt: item.resetAt, reasonCode: item.reasonCode, now })) continue;
               await saveModelRateLimit({
                 uid, modelId: item.modelId, modelName: item.modelName,
                 resetAt: item.resetAt, observedAt: item.observedAt,
@@ -201,7 +204,10 @@ function createTranscriptScanner(options = {}) {
               }
               saved.push(Object.assign({ uid }, item));
               if (typeof log === 'function') log('[model-rate-limit] 已从会话记录识别到模型限制: ' + item.modelId + ' code=' + item.reasonCode);
-            } catch (_) {}
+            } catch (_) {
+              // Do not suppress a retry just because the transcript did not grow.
+              fileCache.delete(entry.file);
+            }
           }
         }
       }

@@ -47,7 +47,7 @@ if (process.platform === 'win32') {
     process.exit(5);
   }
 }
-const { captureMessage, captureException, redactText } = require('./sentry-report.js');
+const { captureMessage, captureException, redactText, startupFailureKind } = require('./sentry-report.js');
 const { getProfile, profileDataDir } = require('./profiles.js');
 const { isTargetForProfile } = require('./cdp-targets.js');
 const { replaceFileWithRetry } = require('./atomic-file-write.js');
@@ -68,6 +68,18 @@ const DATA_DIR =
   profileDataDir(PROFILE);
 const API_TOKEN_FILE = path.join(DATA_DIR, '.api-token');
 const DESKTOP_RELAUNCH_ARG = '--desktop-shell-relaunch';
+// 原生启动由 Go 按原因码展示唯一的错误窗；旧脚本入口没有 Go 父进程。
+function startupRecoveryTip(error) {
+  const kind = startupFailureKind(error, 'windows-launcher-uncaught');
+  const tips = {
+    'client-path': '请重新运行安装程序，选择正确的客户端路径。',
+    'install-conflict': '请先退出另一目录中运行的实例，再从原安装目录启动。',
+    'process-identity': '请手动退出旧实例，确认安装目录后重试。',
+    'privilege-stop': '请从托盘退出旧实例，并检查是否启用了“以管理员身份运行”。',
+    'install-files': '请等待更新完成；若文件仍不完整，请重新安装。',
+  };
+  return tips[kind] ? '\n\n' + tips[kind] : '';
+}
 const DEFAULT_UI_PORT = { 'workbuddy-cn': 47832, 'workbuddy-ai': 47833, 'codebuddy-cn': 47834, 'codebuddy-intl': 47835 }[PROFILE.id] || 47832;
 const REQUESTED_UI_PORT = parseInt(process.env.WBSWITCH_PORT || String(DEFAULT_UI_PORT), 10);
 let UI_PORT = REQUESTED_UI_PORT;
@@ -198,7 +210,7 @@ async function configureUiPort() {
       return useUiPort(port);
     }
   }
-  throw new Error('当前 profile 的 daemon UI 端口均不可绑定。请关闭占用端口的软件或 WSL2/Hyper-V 后重试');
+  throw Object.assign(new Error('当前 profile 的 daemon UI 端口均不可绑定。请关闭占用端口的软件或 WSL2/Hyper-V 后重试'), { startupKind: 'port-unavailable' });
 }
 
 function relaunchWithDesktopShell(nodeBin) {
@@ -269,7 +281,7 @@ function powershellQuote(value) {
 }
 
 async function reportAndExit(code, message, stage = 'windows-launcher') {
-  try { await captureMessage(message, { stage, extra: { exitCode: code } }); } catch (_) {}
+  try { await captureMessage(message, { stage, startup: true, extra: { exitCode: code } }); } catch (_) {}
   process.exit(code);
 }
 
@@ -427,7 +439,7 @@ async function configureCdpPort() {
     log('固定 CDP 端口均不可用，选择系统动态端口: ' + ephemeralPort);
     return ephemeralPort;
   }
-  throw new Error('当前 profile 的固定 CDP 端口均不可用，且无法分配备用端口，无法启动 WorkBuddy');
+  throw Object.assign(new Error('当前 profile 的固定 CDP 端口均不可用，且无法分配备用端口，无法启动 WorkBuddy'), { startupKind: 'port-unavailable' });
 }
 
 function strictPowerShellLines(cmd) {
@@ -1234,7 +1246,23 @@ async function quitWorkBuddy(binary) {
   throw new Error(`${PROFILE.name} 无法在当前权限模式下安全退出（剩余镜像=${names}; PID=${pidsLeft}）。请手动关闭该程序，并用相同权限重新启动 WorkDaddy`);
 }
 
+function clientPathError() {
+  return Object.assign(new Error('未找到安装时选择的 WorkBuddy 客户端；请重新运行 WorkDaddy 安装程序修改路径'), {
+    startupKind: 'client-path', sentryStage: 'windows-native-launcher-workbuddy-path',
+    sentryExtra: { discovery: nativeWorkBuddyDiscoverySummary(), processes: nativeWorkBuddyProcessSummary() },
+  });
+}
+
+// 仅复用经当前 profile 探测过的路径。更新期间路径消失时重新探测，不能先停再找。
+function requireNativeClient(previous) {
+  if (previous && fs.statSync(previous, { throwIfNoEntry: false })?.isFile()) return previous;
+  const found = findWorkBuddyNative();
+  if (!found || !fs.statSync(found, { throwIfNoEntry: false })?.isFile()) throw clientPathError();
+  return found;
+}
+
 function launchWorkBuddy(wb) {
+  if (typeof wb !== 'string' || !wb.trim()) throw clientPathError();
   // 启动前同步 dev 登录位：5.14.1+ 以 NODE_ENV=development 放行 CDP 时客户端读 -dev.info，
   // 旧用户升级上来时该变体可能尚不存在，先同步再拉起，避免首次启动未登录/切号不生效。
   try { prepareAuthBeforeClientLaunch(DATA_DIR, log); }
@@ -1455,7 +1483,7 @@ function stopNativeWorkBuddy() {
   const result = runNativeHelper(['--terminate-workbuddy', '--profile', PROFILE.id], { timeout: 60000 });
   if (result.status !== 0) {
     const detail = String(result.stderr || '').trim();
-    throw new Error('无法精确重启当前 WorkBuddy（错误码 ' + result.status + '）' + (detail ? ': ' + detail : ''));
+    throw nativeHelperFailure('无法精确重启当前 WorkBuddy（错误码 ' + result.status + '）' + (detail ? ': ' + detail : ''), result.status);
   }
 }
 
@@ -1470,6 +1498,28 @@ const EXIT_UNCAUGHT = 4;
 const EXIT_WORKBUDDY_RUNNING = 10;
 // native/main.go 里的 exitAccessDenied
 const NATIVE_EXIT_ACCESS_DENIED = 11;
+// 与 windows-native/main.go 对齐；未知异常一律返回 4，旧版 Go 也能展示通用失败提示。
+const NATIVE_FAILURE_CODES = new Map([
+  ['client-path', 2], ['privilege-stop', NATIVE_EXIT_ACCESS_DENIED], ['process-identity', 12],
+  ['preserve-lifecycle', 13], ['install-conflict', 21], ['client-exit', 22],
+  ['daemon-timeout', 23], ['install-files', 24], ['port-unavailable', 25],
+]);
+
+function nativeHelperFailure(message, status) {
+  const startupKind = { 11: 'privilege-stop', 12: 'process-identity', 13: 'preserve-lifecycle' }[status];
+  return Object.assign(new Error(message), { startupKind, helperStatus: status });
+}
+
+async function reportNativeFailure(error) {
+  const stage = error?.sentryStage || 'windows-native-launcher-uncaught';
+  const code = NATIVE_FAILURE_CODES.get(startupFailureKind(error, stage)) || EXIT_UNCAUGHT;
+  log('原生启动路径异常: ' + (error?.stack || error));
+  console.error(error?.message || error);
+  try {
+    await captureException(error, { stage, startup: true, extra: { ...error?.sentryExtra, exitCode: code } });
+  } catch (_) {}
+  return code;
+}
 
 /**
  * 这个错误是否属于「目标进程以**更高完整性级别**运行，普通权限停不掉」。
@@ -1739,7 +1789,7 @@ function stopNativeLifecycle() {
   ], { timeout: 30000 });
   if (result.status !== 0) {
     const detail = String(result.stderr || '').trim();
-    throw new Error('无法停止旧版 WorkDaddy 后台进程（错误码 ' + result.status + '）' + (detail ? ': ' + detail : ''));
+    throw nativeHelperFailure('无法停止旧版 WorkDaddy 后台进程（错误码 ' + result.status + '）' + (detail ? ': ' + detail : ''), result.status);
   }
 }
 
@@ -1751,7 +1801,7 @@ async function ensureDaemonNative(nodeBin) {
     return true;
   }
   if (status && status.appDir && !sameWindowsPath(status.appDir, WORKDADDY_APP_DIR)) {
-    throw new Error('当前客户端 profile 已由另一目录的 WorkDaddy 运行；请先从原目录停止后台服务');
+    throw Object.assign(new Error('当前客户端 profile 已由另一目录的 WorkDaddy 运行；请先从原目录停止后台服务'), { startupKind: 'install-conflict' });
   }
   if (status) {
     log('daemon 身份或版本不匹配，先检查旧托管 Node 生命周期');
@@ -1827,6 +1877,7 @@ async function waitForWorkBuddyCdpNative(binary) {
         log('WorkBuddy 启动进程异常退出但同 profile 进程仍在运行，精确停止后重试一次');
         // 停不掉（多半是权限不对等）⇒ 不必再 start() 一次，直接退出循环让上层
         // 按「WorkBuddy 仍在运行」处理（返回 10 ⇒ 外层弹「请完全退出后重试」）。
+        binary = requireNativeClient(binary);
         if (!tryStopNativeWorkBuddy('launch-failed-reclaim')) break;
         await sleep(1000);
         start();
@@ -1866,6 +1917,7 @@ async function waitForWorkBuddyCdpNative(binary) {
       restartedAfterHandoff = true;
       log('WorkBuddy 启动请求已被无 CDP 的单实例接管，精确停止后重试一次');
       // 同上：停不掉就不再重试启动（重试只会再撞一次权限墙）。
+      binary = requireNativeClient(binary);
       if (!tryStopNativeWorkBuddy('single-instance-handoff')) break;
       await sleep(1000);
       start();
@@ -1885,23 +1937,11 @@ async function nativeStartupMain() {
   try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (_) {}
   log('原生启动入口: scripts=' + SCRIPTS_DIR + ' data=' + DATA_DIR + ' pid=' + process.pid);
   const nodeBin = path.join(SCRIPTS_DIR, 'runtime', 'node', 'node.exe');
-  if (!fs.existsSync(nodeBin)) throw new Error('安装文件不完整：缺少内置 Node.js');
+  if (!fs.existsSync(nodeBin)) throw Object.assign(new Error('安装文件不完整：缺少内置 Node.js'), { startupKind: 'install-files' });
 
   await configureCdpPort();
   await configureUiPort();
-  let wb = null;
-  if (!(await isWorkBuddyCdp())) {
-    wb = findWorkBuddyNative();
-    if (!wb) {
-      const error = new Error('未找到安装时选择的 WorkBuddy 客户端；请重新运行 WorkDaddy 安装程序修改路径');
-      error.sentryStage = 'windows-native-launcher-workbuddy-path';
-      error.sentryExtra = {
-        discovery: nativeWorkBuddyDiscoverySummary(),
-        processes: nativeWorkBuddyProcessSummary(),
-      };
-      throw error;
-    }
-  }
+  let wb = (await isWorkBuddyCdp()) ? null : requireNativeClient();
   await ensureDaemonNative(nodeBin);
 
   if (await isWorkBuddyCdp()) {
@@ -1910,6 +1950,7 @@ async function nativeStartupMain() {
     return 0;
   }
 
+  wb = requireNativeClient(wb);
   if (nativeWorkBuddyRunning()) {
     log('WorkBuddy 已运行但没有 CDP，按当前 profile 的唯一真实路径精确重启');
     // 2026-12-27：WM_CLOSE 优雅关闭是异步生效的，Go helper 返回 11 只说明
@@ -1939,7 +1980,7 @@ async function nativeStartupMain() {
       return EXIT_WORKBUDDY_RUNNING;
     }
     await captureMessage('等待 WorkBuddy CDP 端口超时', {
-      stage: 'windows-native-launcher-cdp-timeout',
+      stage: 'windows-native-launcher-cdp-timeout', startup: true,
       extra: {
         cdpPort: CDP_PORT,
         timeoutMs: CDP_STARTUP_TIMEOUT_MS,
@@ -1960,15 +2001,9 @@ async function nativeStartupMain() {
 
 // ---------- main ----------
 if (require.main === module && process.env.WBSWITCH_NATIVE_LAUNCHER === '1') {
-  nativeStartupMain().then((code) => process.exit(code)).catch((error) => {
-    log('原生启动路径异常: ' + (error && error.stack || error));
-    console.error(error && error.message || error);
-    captureException(error, {
-      stage: error && error.sentryStage || 'windows-native-launcher-uncaught',
-      extra: error && error.sentryExtra || {},
-    })
-      .catch(() => {}).finally(() => process.exit(4));
-  });
+  nativeStartupMain().catch(reportNativeFailure).then(
+    code => process.exit(code), () => process.exit(EXIT_UNCAUGHT)
+  );
 } else if (require.main === module) (async () => {
   // 入口级 breadcrumb 必须先于 Node/PowerShell/进程探测写出，避免管理员启动时
   // 探测耗时让 Windows Terminal 看起来像“空白无响应”；同一行也会落到 launcher.log。
@@ -2043,8 +2078,8 @@ if (require.main === module && process.env.WBSWITCH_NATIVE_LAUNCHER === '1') {
   process.exit(ok ? 0 : 3);
 })().catch((e) => {
   log('launcher 异常: ' + (e && e.stack || e));
-  console.error(WBS_BRAND + ' 启动异常: ' + (e && e.message || e));
-  showWindowsMessageBox(WBS_BRAND, '启动失败：' + (e && e.message || e) + '\n\n详细信息已写入 launcher.log。');
+  console.error(WBS_BRAND + ' 启动异常: ' + (e && e.message || e) + startupRecoveryTip(e));
+  showWindowsMessageBox(WBS_BRAND, '启动失败：' + (e && e.message || e) + startupRecoveryTip(e) + '\n\n详细信息已写入 launcher.log。');
   captureException(e, { stage: 'windows-launcher-uncaught' }).catch(() => {}).finally(() => process.exit(4));
 });
 

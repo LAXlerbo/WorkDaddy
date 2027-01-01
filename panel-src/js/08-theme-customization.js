@@ -1197,12 +1197,15 @@
       if (!snapshot || !(snapshot.rateLimited || snapshot.modelLimit)) return;
       var modelId = String(snapshot.errorRequestModelId || 'unknown-model').slice(0, 160);
       var code = Number(snapshot.errorCode);
-      var signature = [snapshot.conversationId, snapshot.assistantId, modelId, code, snapshot.errorResetAt || ''].join('|');
-      if (acRateLimitRecorded[signature]) return;
-      acRateLimitRecorded[signature] = true;
       if (!acCurrentUidPromise) acCurrentUidPromise = api('/api/current').then(function (current) { return String(current && current.uid || '').trim(); }).catch(function () { return ''; });
-      acCurrentUidPromise.then(function (uid) {
-        if (!uid) return;
+      var owner = acCurrentUidPromise;
+      return owner.then(function (uid) {
+        if (owner !== acCurrentUidPromise) return;
+        if (!uid) { acCurrentUidPromise = null; return; }
+        var signature = [uid, snapshot.conversationId, snapshot.assistantId, modelId, code, snapshot.errorResetAt || ''].join('|');
+        var records = acRateLimitRecorded;
+        if (records[signature] > Date.now()) return;
+        records[signature] = Infinity; // Coalesce only while the request is in flight.
         return api('/api/model-rate-limit', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -1214,9 +1217,13 @@
             reasonCode: AUTO_CONTINUE_QUOTA_CODES[code] === true ? code : (snapshot.rateLimited ? 6004 : null),
             source: 'renderer-error',
           }),
-        }).then(function () {
+        }).then(function (result) {
+          if (!result || !result.ok || result.skipped) throw new Error('not recorded');
+          if (owner !== acCurrentUidPromise) return;
           try { window.dispatchEvent(new Event('workdaddy:accounts-updated')); } catch (_) {}
-        }).catch(function () {});
+        }).catch(function () {
+          records[signature] = Date.now() + 3000;
+        });
       });
     }
 
@@ -1298,6 +1305,7 @@
         acLogR('controller-hydrating', 'controller-hydrating', { id: snap.conversationId, assistantId: snap.assistantId }, 3000);
         return;
       }
+      acRecordModelRateLimit(snap);
       if (snap.version !== c.controllerLastVersion) {
         c.controllerLastVersion = snap.version;
         c.lastMutationAt = Date.now();
@@ -1316,7 +1324,6 @@
         acLogR('controller-blocked', 'controller-blocked', { id: snap.assistantId, state: snap.state }, 3000);
         return;
       }
-      acRecordModelRateLimit(snap);
       acNotifyLimit(snap);
       if (c.awaitingNewReply) {
         if (!snap.assistantId || snap.assistantId === c.baselineAssistantKey) return;

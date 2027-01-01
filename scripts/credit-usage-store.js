@@ -443,7 +443,8 @@ function createCreditUsageStore(options = {}) {
          reset_at = excluded.reset_at,
          observed_at = excluded.observed_at,
          source = excluded.source,
-         reason_code = excluded.reason_code`,
+         reason_code = excluded.reason_code
+       WHERE excluded.observed_at >= model_rate_limit_records.observed_at`,
       [profileId, accountUid, id, name, reset, observed, String(source || '').slice(0, 80), reason]
     );
     try { fs.chmodSync(dbPath, 0o600); } catch (_) {}

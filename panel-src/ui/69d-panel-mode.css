@@ -4,3 +4,6 @@
 .wbs-root.wbs-panel-mode-dark .wbs-panel.wbs-primary-nav{--wbx-danger:#ff8a80;--wbx-surface:var(--wd-dusk-base);--wbx-surface-subtle:#2c3237;--wbx-surface-sunken:#383f44;--wbx-hairline:#383f44;--wbx-text:#f2f5f6;--wbx-text-secondary:#aebbc3;--wbx-text-muted:#aebbc3;--wbx-accent-strong:var(--wd-dusk-ink);--wbx-accent-strong-hover:#a6f1d1;--wbx-accent-soft:var(--wd-dusk-tint);--wbx-on-accent:#102b22;--wd-solid:#87e4bd;--wd-art:#70c0a4;--wd-light:#f2f4c5;--wd-mount:#459a7e;--wd-sky:#1d3c33;--wd-night:#24292d;color:var(--wbx-text)}
 .wbs-root.wbs-panel-mode-light .wbs-panel.wbs-primary-nav :is(.wbs-bg-upload,.wd-look-scene,.wd-look-tile [data-wp]){color:var(--wbx-text-secondary)}
 .wbs-root.wbs-panel-mode-dark .wbs-panel.wbs-primary-nav :is(.wbs-bg-upload,.wd-look-scene,.wd-look-tile [data-wp]){color:var(--wbx-text-secondary)}
+/* 独立浮层不继承壁纸主题的半透明背景。 */
+:is(#wbs-credit-summary-popover,#wbs-status-popover)[data-wbs-popover-tone]{background:#fff;color:#192324;--wb-color-text-primary:#192324;--wb-color-text-secondary:#59656c;--wbx-text:#192324;--wbx-text-secondary:#59656c;backdrop-filter:none;-webkit-backdrop-filter:none}
+:is(#wbs-credit-summary-popover,#wbs-status-popover)[data-wbs-popover-tone="dark"]{background:#202629;color:#edf3f1;--wb-color-text-primary:#edf3f1;--wb-color-text-secondary:#b6c4c0;--wbx-text:#edf3f1;--wbx-text-secondary:#b6c4c0}

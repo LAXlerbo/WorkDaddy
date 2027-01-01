@@ -2062,7 +2062,13 @@
       listen(document, 'compositionend', onInputSync);
       listen(document, 'keyup', onInputSync);
     }
-    listen(window, 'scroll', onInputSync, true);
+    // Scroll changes geometry only. Do not query composer or queue state.
+    listen(window, 'scroll', function (event) {
+      if (!alive || document.hidden || state.open) return;
+      var target = event.target;
+      if (target && target.closest && target.closest('.wbs-root,[data-wbs-panel-overlay]')) return;
+      scheduleFabPos();
+    }, { capture: true, passive: true });
     listen(window, 'resize', onInputSync);
     // 暂存项禁拖：捕获阶段拦截 dragstart（只 preventDefault/stopPropagation，不改 React 管理的 draggable 属性，
     // 不触发 mutation；普通项拖拽不受影响，官方 onDragStart 照常执行）

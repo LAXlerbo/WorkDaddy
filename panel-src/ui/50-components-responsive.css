@@ -1,10 +1,10 @@
 /* Shared component hierarchy and responsive rules */
 /* ===== 性能：动效降级（html[data-wbs-motion] 由 applyPerfMode 设置）===== */
 /* lite：只停纯装饰动画 —— 自家机器人表情动效+ 官方 shimmer/扫光（background-position，不可合成）。 */
-html[data-wbs-motion="lite"] .wbs-fab .wd-bot-face path,html[data-wbs-motion="lite"] .wbs-fab .button{animation:none!important;-webkit-animation:none!important}
-html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important;-webkit-animation:none!important}
-/* turbo：页面内所有 animation 静止（含加载转圈），仅保留 transition 以免交互失去反馈。 */
-html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation:none!important;-webkit-animation:none!important}
+html[data-wbs-motion="lite"] .wbs-fab .wd-bot-face path,html[data-wbs-motion="lite"] .wbs-fab .button{animation:none!important}
+html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important}
+/* 保留官方菜单的动画名和 animationend，避免等待挂载的弹层一直不可见。 */
+html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation-duration:0.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important}
 /* ===== 按钮层级统一（2026-12-06）=====
  * 旧状：mini-btn / sess-bbtn / model-action / modal-btn 全是「边框+白底+灰字」，
  * 主次难分；wbs-logout-btn 还被定义两次（红危险 → 白边框覆盖）。

@@ -9,6 +9,10 @@ param(
   [string]$AttemptId = 'unknown',
   [string]$Profile = 'workbuddy-cn'
 )
+# Windows PowerShell 5.1 默认按系统 ANSI 代码页输出重定向流；
+# 统一切到无 BOM UTF-8，避免中文错误信息被 Node 按 UTF-8 解码成乱码。
+$OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+
 
 try {
   $identity = [Security.Principal.WindowsIdentity]::GetCurrent()

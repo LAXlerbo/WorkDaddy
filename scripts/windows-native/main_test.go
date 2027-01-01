@@ -9,14 +9,15 @@ import (
 	"testing"
 )
 
-// 借鉴 Ghost64847/WorkDaddy 的 Go 单测口径：退出码文案必须保留失败类别、
-// 给出日志位置，且不要求用户提权；并为本分支新增的 WM_CLOSE 兜底补 fail-closed 守卫。
+// 启动失败提示需保留错误类别和日志位置，不引导用户提权。
 func TestStartupFailureMessagesPreserveFailureCategory(t *testing.T) {
 	for _, item := range []struct {
 		code int
 		text string
 	}{
-		{3, "调试端口"}, {exitFailure, "异常"}, {exitElevated, "兼容模式"},
+		{2, "客户端路径"}, {21, "另一安装目录"}, {22, "异常退出"},
+		{23, "后台服务启动超时"}, {24, "安装文件"}, {25, "本地端口"},
+		{14, "启动失败"}, {3, "调试端口"}, {exitFailure, "异常"}, {exitElevated, "兼容模式"},
 		{exitAccessDenied, "权限"}, {exitIdentityMismatch, "身份"},
 		{exitPreserveLifecycle, "保留"}, {99, "启动失败"},
 	} {
@@ -24,7 +25,7 @@ func TestStartupFailureMessagesPreserveFailureCategory(t *testing.T) {
 		if !strings.Contains(message, item.text) || !strings.Contains(message, "native-launcher.log") {
 			t.Fatalf("code %d lost category or log location: %s", item.code, message)
 		}
-		if strings.Contains(message, "管理员身份重试") {
+		if strings.Contains(message, "管理员身份重试") || strings.Contains(message, "只保留一个") {
 			t.Fatal("startup guidance must not request privilege escalation")
 		}
 	}

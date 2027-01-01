@@ -1067,6 +1067,15 @@
     // CodeBuddy 会重写 body ⇒ 面板和浮层都得能被"抢回来"。
     // 非 codebuddy 客户端 nativePanelMount 恒为 null，这里退化成普通 appendChild。
     var nativePanelMount = null;
+    function revealPanelPopover(node) {
+      // A host rerender can move the root past an already mounted popover.
+      if (node.parentNode !== document.body || (node.compareDocumentPosition(root) & 4)) {
+        document.body.appendChild(node);
+      }
+      node.setAttribute('data-wbs-popover-tone', root.classList.contains('wbs-panel-mode-dark') ||
+        (!root.classList.contains('wbs-panel-mode-light') && wbsIsDarkTheme()) ? 'dark' : 'light');
+      node.hidden = false;
+    }
     function mountPersistentOverlay(node) {
       node.setAttribute('data-wbs-panel-overlay', '');
       if (CAPS.panelAppearance === 'light') node.setAttribute('data-wbs-appearance', 'light');
@@ -1726,6 +1735,7 @@
     }
     function setLanguage(value) {
       WBS_LANGUAGE = wbsNormalizeLanguage(value);
+      syncI18nObserver();
       try { localStorage.setItem(WBS_LANGUAGE_KEY, WBS_LANGUAGE); } catch (_) {}
       try {
         document.documentElement.setAttribute('data-wbs-language', WBS_LANGUAGE);
@@ -1879,19 +1889,30 @@
       document.documentElement.setAttribute('lang', WBS_LANGUAGE === 'zh' ? 'zh-CN' : 'en');
     } catch (_) {}
     var i18nObserver = null;
-    if (typeof MutationObserver !== 'undefined') {
+    function syncI18nObserver() {
+      if (i18nObserver) i18nObserver.disconnect();
+      i18nObserver = null;
+      if (WBS_LANGUAGE !== 'en' || typeof MutationObserver === 'undefined') return;
       i18nObserver = new MutationObserver(function (records) {
-        if (i18nApplying) return;
-        for (var ri = 0; ri < records.length; ri++) {
-          var target = records[ri].target;
-          var host = target && target.nodeType === 1 ? target : (target && target.parentNode);
-          if (host && host.closest && host.closest('.wbs-root') === root) applyI18n(host);
-        }
+        if (i18nApplying || WBS_LANGUAGE !== 'en') return;
+        var dirty = new Set();
+        records.forEach(function (record) {
+          var target = record.target;
+          var host = target.nodeType === 1 ? target : target.parentNode;
+          if (host && root.contains(host)) dirty.add(host);
+        });
+        // Observe batches, not individual mutations. Only walk outermost roots.
+        dirty.forEach(function (host) {
+          for (var p = host.parentNode; p; p = p.parentNode) if (dirty.has(p)) return;
+          applyI18n(host);
+        });
+        if (i18nObserver) i18nObserver.takeRecords();
       });
       i18nObserver.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder', 'alt', 'data-tip'] });
-      registerDisposer(function () { if (i18nObserver) i18nObserver.disconnect(); i18nObserver = null; });
     }
-    applyI18n(root);
+    registerDisposer(function () { if (i18nObserver) i18nObserver.disconnect(); i18nObserver = null; });
+    if (WBS_LANGUAGE === 'en') applyI18n(root);
+    syncI18nObserver();
 
     // 不同客户端只开放明确支持的能力；保留统一面板结构可避免模式切换时布局抖动。
     // 主题能力由 profile capabilities 统一控制，两个 WorkBuddy 客户端均可使用。

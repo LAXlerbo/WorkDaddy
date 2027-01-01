@@ -115,7 +115,17 @@ function preserveNativePanelMount(doc, root, Observer) {
       body = doc.body;
       if (body) bodyObserver.observe(body, { childList: true });
     }
-    if (body) mounts.forEach(function (node) { if (!node.isConnected) body.appendChild(node); });
+    if (!body) return;
+    // All portals share the maximum z-index. Restore missing siblings in
+    // registration order without moving an already focused overlay.
+    var next = null;
+    for (var i = mounts.length - 1; i >= 0; i--) {
+      var node = mounts[i];
+      if (!node.isConnected || (next && (node.compareDocumentPosition(next) & 2))) {
+        if (next) body.insertBefore(node, next); else body.appendChild(node);
+      }
+      if (node.parentNode === body) next = node;
+    }
   }
   documentObserver.observe(doc.documentElement, { childList: true });
   restore();
@@ -2938,6 +2948,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     // CodeBuddy 会重写 body ⇒ 面板和浮层都得能被"抢回来"。
     // 非 codebuddy 客户端 nativePanelMount 恒为 null，这里退化成普通 appendChild。
     var nativePanelMount = null;
+    function revealPanelPopover(node) {
+      // A host rerender can move the root past an already mounted popover.
+      if (node.parentNode !== document.body || (node.compareDocumentPosition(root) & 4)) {
+        document.body.appendChild(node);
+      }
+      node.setAttribute('data-wbs-popover-tone', root.classList.contains('wbs-panel-mode-dark') ||
+        (!root.classList.contains('wbs-panel-mode-light') && wbsIsDarkTheme()) ? 'dark' : 'light');
+      node.hidden = false;
+    }
     function mountPersistentOverlay(node) {
       node.setAttribute('data-wbs-panel-overlay', '');
       if (CAPS.panelAppearance === 'light') node.setAttribute('data-wbs-appearance', 'light');
@@ -3597,6 +3616,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     }
     function setLanguage(value) {
       WBS_LANGUAGE = wbsNormalizeLanguage(value);
+      syncI18nObserver();
       try { localStorage.setItem(WBS_LANGUAGE_KEY, WBS_LANGUAGE); } catch (_) {}
       try {
         document.documentElement.setAttribute('data-wbs-language', WBS_LANGUAGE);
@@ -3750,19 +3770,30 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       document.documentElement.setAttribute('lang', WBS_LANGUAGE === 'zh' ? 'zh-CN' : 'en');
     } catch (_) {}
     var i18nObserver = null;
-    if (typeof MutationObserver !== 'undefined') {
+    function syncI18nObserver() {
+      if (i18nObserver) i18nObserver.disconnect();
+      i18nObserver = null;
+      if (WBS_LANGUAGE !== 'en' || typeof MutationObserver === 'undefined') return;
       i18nObserver = new MutationObserver(function (records) {
-        if (i18nApplying) return;
-        for (var ri = 0; ri < records.length; ri++) {
-          var target = records[ri].target;
-          var host = target && target.nodeType === 1 ? target : (target && target.parentNode);
-          if (host && host.closest && host.closest('.wbs-root') === root) applyI18n(host);
-        }
+        if (i18nApplying || WBS_LANGUAGE !== 'en') return;
+        var dirty = new Set();
+        records.forEach(function (record) {
+          var target = record.target;
+          var host = target.nodeType === 1 ? target : target.parentNode;
+          if (host && root.contains(host)) dirty.add(host);
+        });
+        // Observe batches, not individual mutations. Only walk outermost roots.
+        dirty.forEach(function (host) {
+          for (var p = host.parentNode; p; p = p.parentNode) if (dirty.has(p)) return;
+          applyI18n(host);
+        });
+        if (i18nObserver) i18nObserver.takeRecords();
       });
       i18nObserver.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['title', 'aria-label', 'placeholder', 'alt', 'data-tip'] });
-      registerDisposer(function () { if (i18nObserver) i18nObserver.disconnect(); i18nObserver = null; });
     }
-    applyI18n(root);
+    registerDisposer(function () { if (i18nObserver) i18nObserver.disconnect(); i18nObserver = null; });
+    if (WBS_LANGUAGE === 'en') applyI18n(root);
+    syncI18nObserver();
 
     // 不同客户端只开放明确支持的能力；保留统一面板结构可避免模式切换时布局抖动。
     // 主题能力由 profile capabilities 统一控制，两个 WorkBuddy 客户端均可使用。
@@ -5853,7 +5884,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       listen(document, 'compositionend', onInputSync);
       listen(document, 'keyup', onInputSync);
     }
-    listen(window, 'scroll', onInputSync, true);
+    // Scroll changes geometry only. Do not query composer or queue state.
+    listen(window, 'scroll', function (event) {
+      if (!alive || document.hidden || state.open) return;
+      var target = event.target;
+      if (target && target.closest && target.closest('.wbs-root,[data-wbs-panel-overlay]')) return;
+      scheduleFabPos();
+    }, { capture: true, passive: true });
     listen(window, 'resize', onInputSync);
     // 暂存项禁拖：捕获阶段拦截 dragstart（只 preventDefault/stopPropagation，不改 React 管理的 draggable 属性，
     // 不触发 mutation；普通项拖拽不受影响，官方 onDragStart 照常执行）
@@ -7468,7 +7505,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (anchor && anchor.setAttribute) anchor.setAttribute('aria-describedby', 'wbs-status-popover');
       popup.className = 'wbs-status-popover wbs-daily-popover is-' + kind + (kind === 'credit' ? ' is-passive' : '');
       popup.innerHTML = html;
-      popup.hidden = false;
+      revealPanelPopover(popup);
       positionStatusPopover(anchor, placement);
       applyI18n(popup);
       return popup;
@@ -8702,7 +8739,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           '<div class="wbs-credit-summary-foot">' + summary.accountCount + ' 个账号' +
           (summary.unavailable ? ' · ' + summary.unavailable + ' 个未获取余额' : '') +
           (summary.unlimited ? ' · ' + summary.unlimited + ' 个不限量' : '') + '</div>';
-        popup.hidden = false; button.setAttribute('aria-expanded', 'true');
+        revealPanelPopover(popup); button.setAttribute('aria-expanded', 'true');
         var rect = button.getBoundingClientRect();
         popup.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - popup.offsetWidth - 8)) + 'px';
         popup.style.top = (rect.bottom + 6) + 'px';
@@ -10670,7 +10707,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (name === 'models' && modelsPane && !modelsPane.dataset.built) buildModelsPane();
       if (name === 'enhance' && enhancePane && !enhancePane.dataset.built) buildEnhancePane();
       if (name === 'token' && tokenPane && !tokenPane.dataset.built) buildTokenPane();
-      if (name === 'automations' && automationPane && !automationPane.dataset.built) buildAutomationPane();
+      if (name === 'automations' && automationPane && !automationPane.dataset.built) buildAutomationPane(api);
       // 轮询已改为「可见才跑」，故进入本页时主动补一次加载（已内置过则走 __wbsReload）
       if (name === 'automations' && automationPane && typeof automationPane.__wbsReload === 'function') { try { automationPane.__wbsReload(); } catch (e) {} }
       if (name === 'pc' && pcPane) {
@@ -10688,10 +10725,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       })(tabBtns[ti]);
     }
 
-    function buildAutomationPane() {
+    function buildAutomationPane(request) {
       if (!automationPane) return;
       automationPane.dataset.built = '1';
-      var automationState = { tasks: [], runs: [], examples: [], selected: {}, batchMode: false, editingId: null, pollTimer: null, reviewPollTimer: null, reviewingId: null, stopping: {}, agentDraft: '', agentCreating: false, selfRepairStarting: false, discovery: null, discoveryLoading: true, discoveryError: '' };
+      var automationState = { tasks: [], runs: [], examples: [], selected: {}, batchMode: false, editingId: null, pollTimer: null, reviewPollTimer: null, reviewingId: null, stopping: {}, agentDraft: '', agentCreating: false, selfRepairStarting: false, discovery: null, discoveryLoading: true, discoveryError: '', configCorrupt: false };
       function defaultTask() {
         return { schemaVersion: 3, id: 'task_' + Date.now().toString(36), name: '新自动化任务', description: '', enabled: true, concurrency: { policy: 'skip' }, trigger: { type: 'manual', oncePerNavigation: true }, variables: {}, steps: [] };
       }
@@ -10777,7 +10814,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (count) count.textContent = '已选 ' + selectedIds().length;
         if (selectAll) selectAll.textContent = allSelected() ? '取消全选' : '全选';
         var exportButton = automationPane.querySelector('#wbs-auto-export');
-        if (exportButton) exportButton.disabled = !selectedIds().length || !!automationState.exporting;
+        if (exportButton) exportButton.disabled = automationState.configCorrupt || !selectedIds().length || !!automationState.exporting;
+        if (automationState.configCorrupt) syncConfigControls();
       }
       function render(force) {
         var list = automationPane.querySelector('#wbs-auto-list');
@@ -10855,8 +10893,95 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         applyI18n(list);
         syncBatchControls();
       }
-      function load() {
-        return api('/api/automations').then(function (result) { automationState.tasks = result.tasks || []; automationState.runs = result.runs || []; render(); }).catch(function (e) { toast(e.message || '加载自动化失败', true, root); });
+      var activeRead = null;
+      var disposed = false;
+      var configControls = '#wbs-auto-new,#wbs-auto-sched,#wbs-auto-import,#wbs-auto-create,#wbs-auto-discover,#wbs-auto-batch,#wbs-auto-batch-apply,#wbs-auto-select-all,[data-auto-select],[data-auto-enabled],[data-auto-edit],[data-auto-copy],[data-auto-delete],[data-auto-run],[data-auto-review]';
+      function syncConfigControls() {
+        automationPane.querySelectorAll(configControls).forEach(function (control) {
+          if (automationState.configCorrupt && !control.disabled) {
+            control.dataset.configLocked = '1';
+            control.disabled = true;
+          } else if (!automationState.configCorrupt && control.dataset.configLocked) {
+            delete control.dataset.configLocked;
+            control.disabled = false;
+          }
+        });
+      }
+      function isConfigError(error) {
+        var code = error && error.payload && error.payload.code;
+        return code ? code === 'AUTOMATION_CONFIG_CORRUPT' : /^自动化任务文件内容已损坏/.test(String(error && error.message || ''));
+      }
+      function lockConfig(error) {
+        if (disposed) return;
+        activeRead = null; // 写请求发现损坏时，之前发出的读取结果也随即失效。
+        automationState.configCorrupt = true;
+        automationState.selected = {};
+        syncBatchControls();
+        showConfigCorruptBanner(error.message);
+      }
+      // 统一覆盖已打开的编辑器、导入对话框及批量确认。停止运行、查日志和自修复不依赖配置。
+      function api(url, opts) {
+        var needsConfig = opts && opts.method === 'POST' && (url === '/api/scheduled-send' ||
+          (/^\/api\/automations(?:\/|$)/.test(url) && url !== '/api/automations/stop' && url !== '/api/automations/logs/clear'));
+        if (!needsConfig) return request(url, opts);
+        if (automationState.configCorrupt) return Promise.reject(new Error('请先修复自动化配置并重新加载。'));
+        return request(url, opts).catch(function (error) {
+          if (isConfigError(error)) lockConfig(error);
+          throw error;
+        });
+      }
+      function load(mode) {
+        if (disposed || (automationState.configCorrupt && mode !== 'retry')) return Promise.resolve();
+        // 普通轮询和切页共享进行中的读取；写成功后必须以新快照替换写前读取。
+        if (activeRead && mode !== 'changed') return activeRead;
+        var current = api('/api/automations').then(function (result) {
+          if (current !== activeRead || disposed) return;
+          var wasLocked = automationState.configCorrupt;
+          automationState.configCorrupt = false;
+          if (wasLocked) {
+            syncConfigControls();
+            var card = automationPane.querySelector('#wbs-auto-config-corrupt');
+            if (card) card.remove();
+          }
+          automationState.tasks = result.tasks || [];
+          automationState.runs = result.runs || [];
+          render(wasLocked);
+        }).catch(function (error) {
+          if (current !== activeRead || disposed) return;
+          if (isConfigError(error)) lockConfig(error);
+          else toast(error.message || '加载自动化失败', true, root);
+        }).finally(function () {
+          if (current === activeRead) activeRead = null;
+        });
+        activeRead = current;
+        return current;
+      }
+      function reloadAfterChange() { return load('changed'); }
+      function showConfigCorruptBanner(msg) {
+        if (!automationPane) return;
+        var old = automationPane.querySelector('#wbs-auto-config-corrupt');
+        if (old) return;
+        var banner = document.createElement('div');
+        banner.id = 'wbs-auto-config-corrupt';
+        banner.className = 'wbs-self-repair-intro wbs-auto-config-corrupt';
+        banner.setAttribute('role', 'alert');
+        banner.innerHTML = '<div class="wbs-self-repair-intro-head"><b>自动化配置需要修复</b></div>' +
+          '<p class="wbs-self-repair-intro-body">' + esc(msg || 'automations.json 无法解析') +
+          ' 已暂停刷新和任务修改。请检查 automations.json 或从备份恢复，然后点击「重新加载」。</p>' +
+          '<div class="wbs-self-repair-intro-actions">' +
+          '<button type="button" class="wbs-modal-btn" data-auto-corrupt-dir>打开数据目录</button>' +
+          '<button type="button" class="wbs-modal-btn wbs-modal-ok" data-auto-corrupt-retry>重新加载</button></div>';
+        banner.querySelector('[data-auto-corrupt-dir]').addEventListener('click', function () {
+          api('/api/open-dir').catch(function (err) { toast(err.message || '打开数据目录失败', true, root); });
+        });
+        var retry = banner.querySelector('[data-auto-corrupt-retry]');
+        retry.addEventListener('click', function () {
+          retry.disabled = true;
+          load('retry').finally(function () { retry.disabled = false; });
+        });
+        var listEl = automationPane.querySelector('#wbs-auto-list');
+        if (listEl && listEl.parentNode) listEl.parentNode.insertBefore(banner, listEl); else automationPane.appendChild(banner);
+        applyI18n(banner);
       }
       function renderExamples() {
         var list = (panel || root).querySelector('#wbs-auto-examples');
@@ -10977,7 +11102,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           api('/api/automations/discovery/import', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: button.getAttribute('data-auto-discovery-import') }) }).then(function (result) {
             closePanelModal(mask);
             toast(result.imported ? '任务已导入，启用后生效' : '任务已存在，未重复导入', false, root);
-            return load();
+            return reloadAfterChange();
           }).catch(function (error) {
             button.disabled = false; button.textContent = '导入';
             toast(error.message || '导入失败', true, root);
@@ -11205,7 +11330,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         }
         task.schedule = schedule;
         task.id = automationState.editingId || task.id; task.name = wbsAutomationEditedText(existing, 'name', editor.querySelector('[data-auto-field="name"]').value) || '未命名任务'; task.description = wbsAutomationEditedText(existing, 'description', editor.querySelector('[data-auto-field="description"]').value); task.enabled = existing ? existing.enabled !== false : true; task.trigger = Object.assign({}, task.trigger || {}, { type: selectedTriggers[0] || 'manual', types: selectedTriggers, oncePerNavigation: true }); task.steps = steps;
-        api('/api/automations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ task: task }) }).then(function () { hideEditor(); toast('任务已保存', false, root); return load(); }).catch(function (e) { toast(e.message || '保存失败', true, root); });
+        api('/api/automations', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ task: task }) }).then(function () { hideEditor(); toast('任务已保存', false, root); return reloadAfterChange(); }).catch(function (e) { toast(e.message || '保存失败', true, root); });
       }
 
       /* ===== 定时发送：预输入命令 · 到点由插件自动切号 / 进会话 / 设模型 / 发送 =====
@@ -11428,7 +11553,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           var req = currentRequest();
           saveButton.disabled = true;
           api('/api/scheduled-send', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ request: req }) })
-            .then(function () { hideScheduledSend(); toast('已排定定时发送', false, root); return load(); })
+            .then(function () { hideScheduledSend(); toast('已排定定时发送', false, root); return reloadAfterChange(); })
             .catch(function (e) { toast(e.message || '排定失败', true, root); })
             .finally(function () { saveButton.disabled = false; });
         }
@@ -11658,7 +11783,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           api('/api/automations/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({}, payload, { selected: keys })) }).then(function (result) {
             closePanelModal(mask);
             toast(WBS_LANGUAGE === 'en' ? 'Imported ' + result.imported + ' task(s)' + (result.skipped ? '; skipped ' + result.skipped : '') : '已导入 ' + result.imported + ' 个任务' + (result.skipped ? '，跳过 ' + result.skipped + ' 个' : ''), false, root);
-            return load();
+            return reloadAfterChange();
           }).catch(function (err) {
             error.textContent = err.message || '导入失败';
             preview.entries.forEach(function (entry) { list.querySelector('[data-import-key="' + entry.key + '"]').disabled = !entry.compatible || entry.existing; });
@@ -11833,7 +11958,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       automationPane.querySelector('#wbs-auto-batch').addEventListener('click', function () { automationState.batchMode = true; automationPane.querySelector('#wbs-auto-normal-actions').style.display = 'none'; automationPane.querySelector('#wbs-auto-batch-actions').style.display = 'flex'; syncBatchControls(); render(); });
       automationPane.querySelector('#wbs-auto-select-all').addEventListener('click', function () { var shouldSelect = !allSelected(); selectableTasks().forEach(function (task) { automationState.selected[task.id] = shouldSelect; }); render(); syncBatchControls(); });
       automationPane.querySelector('#wbs-auto-batch-cancel').addEventListener('click', function () { automationState.batchMode = false; automationState.selected = {}; automationPane.querySelector('#wbs-auto-normal-actions').style.display = 'flex'; automationPane.querySelector('#wbs-auto-batch-actions').style.display = 'none'; var tools = automationPane.querySelector('.wbs-auto-tools'); if (tools) tools.open = false; render(); });
-      automationPane.querySelector('#wbs-auto-batch-apply').addEventListener('click', function () { var ids = selectedIds(); if (!ids.length) { toast('请至少选择一项', true, root); return; } showAutomationConfirm('删除选中的自动化任务？', '删除后无法恢复。', function () { api('/api/automations/bulk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: ids, action: 'delete' }) }).then(function () { automationState.selected = {}; automationState.batchMode = false; automationPane.querySelector('#wbs-auto-normal-actions').style.display = 'flex'; automationPane.querySelector('#wbs-auto-batch-actions').style.display = 'none'; var tools = automationPane.querySelector('.wbs-auto-tools'); if (tools) tools.open = false; return load(); }).catch(function (e) { toast(e.message || '批量操作失败', true, root); }); }, '删除', ids); });
+      automationPane.querySelector('#wbs-auto-batch-apply').addEventListener('click', function () { var ids = selectedIds(); if (!ids.length) { toast('请至少选择一项', true, root); return; } showAutomationConfirm('删除选中的自动化任务？', '删除后无法恢复。', function () { api('/api/automations/bulk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: ids, action: 'delete' }) }).then(function () { automationState.selected = {}; automationState.batchMode = false; automationPane.querySelector('#wbs-auto-normal-actions').style.display = 'flex'; automationPane.querySelector('#wbs-auto-batch-actions').style.display = 'none'; var tools = automationPane.querySelector('.wbs-auto-tools'); if (tools) tools.open = false; return reloadAfterChange(); }).catch(function (e) { toast(e.message || '批量操作失败', true, root); }); }, '删除', ids); });
       automationPane.querySelector('#wbs-auto-list').addEventListener('change', function (e) {
         var id = e.target.getAttribute('data-auto-select');
         if (id) {
@@ -11847,9 +11972,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         var next = !!e.target.checked;
         e.target.disabled = true;
         api('/api/automations/bulk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [enabledId], action: next ? 'enable' : 'disable' }) })
-          .then(function () { toast(next ? '任务已启用' : '任务已停用', false, root); return load(); })
+          .then(function () { toast(next ? '任务已启用' : '任务已停用', false, root); return reloadAfterChange(); })
           .catch(function (err) { e.target.checked = !next; toast(err.message || '设置失败', true, root); })
-          .finally(function () { e.target.disabled = false; });
+          .finally(function () { e.target.disabled = false; if (automationState.configCorrupt) syncConfigControls(); });
       });
       automationPane.querySelector('#wbs-auto-list').addEventListener('click', function (e) {
         var button = e.target.closest && e.target.closest('button[data-auto-run],button[data-auto-stop],button[data-auto-logs],button[data-auto-edit],button[data-auto-copy],button[data-auto-delete],button[data-auto-review],button[data-auto-self-repair]');
@@ -11868,7 +11993,11 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (stopRunId) automationState.stopping[stopRunId] = true;
           render(); // 立即进入“正在停止”转圈 + 置灰态
           api('/api/automations/stop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ runId: id }) })
-            .then(function () { toast('任务已停止', false, root); return load(); })
+            .then(function (result) {
+              if (result.run) automationState.runs = automationState.runs.map(function (run) { return run.id === id ? result.run : run; });
+              toast('任务已停止', false, root);
+              return reloadAfterChange();
+            })
             .catch(function (err) { toast(err.message || '停止失败', true, root); })
             .finally(function () {
               // 保持转圈至少一小段可感知窗口，再撤掉“停止中”标记，让按钮回到“运行”
@@ -11879,7 +12008,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (button.dataset.autoActionPending) return;
           button.dataset.autoActionPending = '1';
           api('/api/automations/run', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: id }) })
-            .then(function (result) { if (result && result.run) automationState.runs.unshift(result.run); toast('任务已开始运行', false, root); render(); return load(); })
+            .then(function (result) { if (result && result.run) automationState.runs.unshift(result.run); toast('任务已开始运行', false, root); render(); return reloadAfterChange(); })
             .catch(function (err) { toast(err.message || '运行失败', true, root); })
             .finally(function () { delete button.dataset.autoActionPending; });
         }         else if (button.hasAttribute('data-auto-logs')) showAutomationLogs(task);
@@ -11892,15 +12021,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
           if (copy.meta && typeof copy.meta === 'object') { delete copy.meta[SCHED_MARKER]; delete copy.meta.request; }
           showEditor(copy);
         }
-        else if (button.hasAttribute('data-auto-delete')) showAutomationConfirm('删除该自动化任务？', '删除后无法恢复。', function () { api('/api/automations/bulk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [id], action: 'delete' }) }).then(load).catch(function (err) { toast(err.message || '删除失败', true, root); }); }, '删除', [id]);
+        else if (button.hasAttribute('data-auto-delete')) showAutomationConfirm('删除该自动化任务？', '删除后无法恢复。', function () { api('/api/automations/bulk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: [id], action: 'delete' }) }).then(reloadAfterChange).catch(function (err) { toast(err.message || '删除失败', true, root); }); }, '删除', [id]);
       });
       registerDisposer(function () {
+        disposed = true; activeRead = null;
         if (automationState.pollTimer) clearInterval(automationState.pollTimer);
         if (automationState.reviewPollTimer) clearTimeout(automationState.reviewPollTimer);
         hideEditor(); root.querySelectorAll('.wbs-auto-dialog-mask').forEach(closePanelModal);
         closeTaskLayers();
       });
-      load();
+      // 首次进入和再次切回均由 switchTab 触发唯一一次列表加载。
       loadAgentInfo();
       loadAutomationDiscovery();
       // 【性能】面板收起 / 不在自动化页时不要轮询：render() 会重建整个任务列表并读写 scrollTop
@@ -13626,14 +13756,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ ids: ids, targetUid: sel.value }),
-          }).then(function () {
-            toast('已同步 ' + ids.length + ' 个会话', false, root);
+          }).then(function (result) {
+            toast('已同步 ' + result.copied + ' 个会话', false, root);
             if (current()) showSessModal(false);
             loadSessions();
           }).catch(function (e) {
             if (current()) {
               sel.disabled = okBtn.disabled = false;
-              decisionError(body.parentElement, panelText('同步失败，请重试。', 'Sync failed. Try again.'));
+              decisionError(body.parentElement, e.payload && e.payload.code === 'SESSION_COPY_INCOMPLETE'
+                ? panelText(e.message, 'Synced ' + e.payload.copied + '. Incomplete: ' + e.payload.partial + '. Unavailable: ' + e.payload.missing + '. Check file permissions and source sessions, then retry.')
+                : panelText('同步失败，请重试。', 'Sync failed. Try again.'));
             } else toast('同步失败: ' + (e.message || e), true, root);
           });
         };
@@ -18995,12 +19127,15 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (!snapshot || !(snapshot.rateLimited || snapshot.modelLimit)) return;
       var modelId = String(snapshot.errorRequestModelId || 'unknown-model').slice(0, 160);
       var code = Number(snapshot.errorCode);
-      var signature = [snapshot.conversationId, snapshot.assistantId, modelId, code, snapshot.errorResetAt || ''].join('|');
-      if (acRateLimitRecorded[signature]) return;
-      acRateLimitRecorded[signature] = true;
       if (!acCurrentUidPromise) acCurrentUidPromise = api('/api/current').then(function (current) { return String(current && current.uid || '').trim(); }).catch(function () { return ''; });
-      acCurrentUidPromise.then(function (uid) {
-        if (!uid) return;
+      var owner = acCurrentUidPromise;
+      return owner.then(function (uid) {
+        if (owner !== acCurrentUidPromise) return;
+        if (!uid) { acCurrentUidPromise = null; return; }
+        var signature = [uid, snapshot.conversationId, snapshot.assistantId, modelId, code, snapshot.errorResetAt || ''].join('|');
+        var records = acRateLimitRecorded;
+        if (records[signature] > Date.now()) return;
+        records[signature] = Infinity; // Coalesce only while the request is in flight.
         return api('/api/model-rate-limit', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -19012,9 +19147,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             reasonCode: AUTO_CONTINUE_QUOTA_CODES[code] === true ? code : (snapshot.rateLimited ? 6004 : null),
             source: 'renderer-error',
           }),
-        }).then(function () {
+        }).then(function (result) {
+          if (!result || !result.ok || result.skipped) throw new Error('not recorded');
+          if (owner !== acCurrentUidPromise) return;
           try { window.dispatchEvent(new Event('workdaddy:accounts-updated')); } catch (_) {}
-        }).catch(function () {});
+        }).catch(function () {
+          records[signature] = Date.now() + 3000;
+        });
       });
     }
 
@@ -19096,6 +19235,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         acLogR('controller-hydrating', 'controller-hydrating', { id: snap.conversationId, assistantId: snap.assistantId }, 3000);
         return;
       }
+      acRecordModelRateLimit(snap);
       if (snap.version !== c.controllerLastVersion) {
         c.controllerLastVersion = snap.version;
         c.lastMutationAt = Date.now();
@@ -19114,7 +19254,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         acLogR('controller-blocked', 'controller-blocked', { id: snap.assistantId, state: snap.state }, 3000);
         return;
       }
-      acRecordModelRateLimit(snap);
       acNotifyLimit(snap);
       if (c.awaitingNewReply) {
         if (!snap.assistantId || snap.assistantId === c.baselineAssistantKey) return;
@@ -21268,7 +21407,16 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       }
       Object.keys(acMulti.sessions).forEach(function (id) {
         var current = acMulti.sessions[id];
-        if (!current.controller || seen[id]) return;
+        if (!current.controller) return;
+        // Reuse the existing heartbeat for missed store notifications. Read
+        // only controllers with an error; never trigger a continuation here.
+        try {
+          var live = current.controller.sessionStore.getState();
+          if ((live && (live.error || live.warning)) || acErrorSnapshots[id]) {
+            acRecordModelRateLimit(acControllerSnapshot(current.controller));
+          }
+        } catch (_) {}
+        if (seen[id]) return;
         // Controller lifetime follows the active view. Detaching it must not
         // delete a background session still reported active by the global list.
         if (now - current.controllerLastDiscoveredAt > 15000) {
@@ -23080,6 +23228,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         if (typeof closeModelRateLimitPopover === 'function') closeModelRateLimitPopover();
         // acCurrentUidPromise 只缓存一次：不清会在切号后把新账号的限流记到旧 uid。
         acCurrentUidPromise = null;
+        acRateLimitRecorded = Object.create(null);
+        acErrorSnapshots = Object.create(null);
       }
       state.accounts = mergeAccountSnapshot(previous, data.accounts || []);
       // 账号列表到手后再刷一次「账号自动切换」卡片：主账号下拉要拿账号清单来渲染
@@ -24012,7 +24162,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     debugPanel.style.cssText = 'display:none;position:fixed;right:8px;top:8px;z-index:2147483647;background:rgba(0,0,0,.86);color:#fff;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;padding:9px 12px;border-radius:6px;max-width:420px;white-space:pre-wrap;box-shadow:0 6px 18px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1);';
     mountPersistentOverlay(debugPanel);
     function updateDebugPanel() {
-      if (!alive) return;
+      if (!alive || document.hidden) return;
       // 【性能】调试面默认 display:none（Alt+D 才开），却每 500ms 跑一遍 findSendButton /
       // findComposer / shouldShowStash —— 全是强制布局。没人看就一律不测量。
       if (debugPanel.style.display !== "block") return;
@@ -24273,7 +24423,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       if (mdqvAdoptTimer) { try { clearInterval(mdqvAdoptTimer); } catch (_) {} mdqvAdoptTimer = null; }
       return;
     }
-    if (!mdqvReadEnabled() || !mdqvReadAdopt()) return;
+    if (document.hidden || !mdqvReadEnabled() || !mdqvReadAdopt()) return;
     var tab = null;
     try {
       tab = document.querySelector('.artifact-tab--active[title$=".md"], .artifact-tab--active[title$=".markdown"]');
@@ -25878,6 +26028,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-self-repair-intro-body{margin:0 0 9px;font-size:12px;line-height:1.55;color:var(--wb-color-text-secondary,#555)}',
     '.wbs-self-repair-intro-actions{display:flex;justify-content:flex-end;gap:8px}',
     '.wbs-self-repair-intro-actions .wbs-modal-btn{padding:6px 12px}',
+    '.wbs-auto-config-corrupt{border-color:color-mix(in srgb,var(--wbx-danger,#c2413b) 42%,transparent);background:color-mix(in srgb,var(--wbx-danger,#c2413b) 8%,var(--wbx-surface,#fff))}',
     'html.cb-dark .wbs-gw-pool-note,html[data-theme="dark"] .wbs-gw-pool-note{color:#f2c078}',
     'html.cb-dark .wbs-gw-models-diff.warn,html[data-theme="dark"] .wbs-gw-models-diff.warn{color:#f2c078}',
     '.wbs-gw-models-tools{margin-left:auto;display:inline-flex;gap:4px}',
@@ -26662,9 +26813,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '#wbs-inherit-modal .wbs-inherit-inline select{flex:1 1 96px;min-width:0;padding:5px 6px;font-size:11px}',
     '#wbs-inherit-modal .wbs-inherit-inline .wbs-modal-btn{flex:none;padding:5px 9px;font-size:11px}',
     '#wbs-inherit-modal .wbs-inherit-status{min-height:16px;font-size:11px;color:var(--wb-icon-secondary,#667085)}',
-    'html[data-wbs-motion="lite"] .wbs-fab .wd-bot-face path,html[data-wbs-motion="lite"] .wbs-fab .button{animation:none!important;-webkit-animation:none!important}',
-    'html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important;-webkit-animation:none!important}',
-    'html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation:none!important;-webkit-animation:none!important}',
+    'html[data-wbs-motion="lite"] .wbs-fab .wd-bot-face path,html[data-wbs-motion="lite"] .wbs-fab .button{animation:none!important}',
+    'html[data-wbs-motion="lite"] [class*="text-shimmer"],html[data-wbs-motion="lite"] [class*="shining-text-sweep"],html[data-wbs-motion="lite"] [class*="scroll-to-bottom-dot"]{animation:none!important}',
+    'html[data-wbs-motion="turbo"] *,html[data-wbs-motion="turbo"] *::before,html[data-wbs-motion="turbo"] *::after{animation-duration:0.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important}',
     '.wbs-root{--wbs-btn-primary:var(--wb-button-primary-bg,#1f1f1f);--wbs-btn-primary-fg:var(--wb-button-primary-fg,#fff);--wbs-btn-secondary:color-mix(in srgb,var(--wb-bg-secondary,#f2f2f2) 88%,transparent);--wbs-btn-secondary-fg:var(--wb-color-text-primary,#1f1f1f);--wbs-btn-quiet:transparent;--wbs-btn-quiet-fg:var(--wb-color-text-secondary,#666);--wbs-btn-radius:9px;--wbs-btn-h:28px}',
     '.wbs-mini-btn,.wbs-sess-bbtn,.wbs-model-action,.wbs-dshops-btn,.wbs-modal-btn{border:1px solid transparent;background:var(--wbs-btn-secondary);color:var(--wbs-btn-secondary-fg);border-radius:var(--wbs-btn-radius);min-height:var(--wbs-btn-h);box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:5px;font:inherit;font-size:12px;font-weight:500;line-height:1;padding:0 11px;cursor:pointer;transition:background .15s,color .15s,transform .1s}',
     '.wbs-mini-btn:hover,.wbs-sess-bbtn:hover,.wbs-model-action:hover,.wbs-dshops-btn:hover,.wbs-modal-btn:hover{background:color-mix(in srgb,var(--wb-bg-active,#e8e8e8) 92%,transparent)}',
@@ -27524,6 +27675,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     '.wbs-root.wbs-panel-mode-dark .wbs-panel.wbs-primary-nav{--wbx-danger:#ff8a80;--wbx-surface:var(--wd-dusk-base);--wbx-surface-subtle:#2c3237;--wbx-surface-sunken:#383f44;--wbx-hairline:#383f44;--wbx-text:#f2f5f6;--wbx-text-secondary:#aebbc3;--wbx-text-muted:#aebbc3;--wbx-accent-strong:var(--wd-dusk-ink);--wbx-accent-strong-hover:#a6f1d1;--wbx-accent-soft:var(--wd-dusk-tint);--wbx-on-accent:#102b22;--wd-solid:#87e4bd;--wd-art:#70c0a4;--wd-light:#f2f4c5;--wd-mount:#459a7e;--wd-sky:#1d3c33;--wd-night:#24292d;color:var(--wbx-text)}',
     '.wbs-root.wbs-panel-mode-light .wbs-panel.wbs-primary-nav :is(.wbs-bg-upload,.wd-look-scene,.wd-look-tile [data-wp]){color:var(--wbx-text-secondary)}',
     '.wbs-root.wbs-panel-mode-dark .wbs-panel.wbs-primary-nav :is(.wbs-bg-upload,.wd-look-scene,.wd-look-tile [data-wp]){color:var(--wbx-text-secondary)}',
+    ':is(#wbs-credit-summary-popover,#wbs-status-popover)[data-wbs-popover-tone]{background:#fff;color:#192324;--wb-color-text-primary:#192324;--wb-color-text-secondary:#59656c;--wbx-text:#192324;--wbx-text-secondary:#59656c;backdrop-filter:none;-webkit-backdrop-filter:none}',
+    ':is(#wbs-credit-summary-popover,#wbs-status-popover)[data-wbs-popover-tone="dark"]{background:#202629;color:#edf3f1;--wb-color-text-primary:#edf3f1;--wb-color-text-secondary:#b6c4c0;--wbx-text:#edf3f1;--wbx-text-secondary:#b6c4c0}',
     '.wbs-panel.wbs-primary-nav>.wbs-body:has(>:is([data-pane="pc"],[data-pane="about"]).active){padding:0;overflow:hidden}',
     '.wbs-panel.wbs-primary-nav .wbs-pane:is([data-pane="pc"],[data-pane="about"]){min-width:0;gap:0;padding:0;background:var(--wbx-surface);container:system / inline-size}',
     '.wbs-panel .wd-system{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;padding:var(--wd-pad);font:400 var(--wd-meta)/1.5 var(--wbx-font-body);color:var(--wbx-text)}',

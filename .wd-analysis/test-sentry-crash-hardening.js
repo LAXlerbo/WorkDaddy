@@ -129,6 +129,7 @@ function sliceFn(src, signature, nextMarker) {
       cdpPortCandidates: () => [9233],
       isWorkBuddyCdpAt: async () => cdpReady(launchIndex, now),
       nativeWorkBuddyRunning: () => running(),
+      requireNativeClient: binary => binary,
       tryStopNativeWorkBuddy: () => true,
       nativeWorkBuddyProcessSummary: () => ({ count: 0 }),
       nativeWorkBuddyDiscoverySummary: () => ({ completed: true }),

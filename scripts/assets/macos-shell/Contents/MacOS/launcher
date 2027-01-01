@@ -24,6 +24,7 @@ discover_workdaddy_workbuddy_app() {
     [ -x "$candidate/Contents/MacOS/Electron" ] || continue
     [ "$candidate" = "$preferred" ] && continue
     name="$(basename "$candidate" .app)"
+    case "$name" in WorkBuddy\ Code*|WorkBuddyCode*) continue ;; esac
     case "$PROFILE:$name" in
       workbuddy-ai:WorkBuddy|workbuddy-ai:WorkBuddy\ CN|workbuddy-ai:CodeBuddy*) continue ;;
       workbuddy-ai:*) printf '%s' "$name" | grep -qi 'ai' || continue ;;

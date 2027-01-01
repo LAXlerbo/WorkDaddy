@@ -645,7 +645,16 @@
       }
       Object.keys(acMulti.sessions).forEach(function (id) {
         var current = acMulti.sessions[id];
-        if (!current.controller || seen[id]) return;
+        if (!current.controller) return;
+        // Reuse the existing heartbeat for missed store notifications. Read
+        // only controllers with an error; never trigger a continuation here.
+        try {
+          var live = current.controller.sessionStore.getState();
+          if ((live && (live.error || live.warning)) || acErrorSnapshots[id]) {
+            acRecordModelRateLimit(acControllerSnapshot(current.controller));
+          }
+        } catch (_) {}
+        if (seen[id]) return;
         // Controller lifetime follows the active view. Detaching it must not
         // delete a background session still reported active by the global list.
         if (now - current.controllerLastDiscoveredAt > 15000) {
@@ -2457,6 +2466,8 @@
         if (typeof closeModelRateLimitPopover === 'function') closeModelRateLimitPopover();
         // acCurrentUidPromise 只缓存一次：不清会在切号后把新账号的限流记到旧 uid。
         acCurrentUidPromise = null;
+        acRateLimitRecorded = Object.create(null);
+        acErrorSnapshots = Object.create(null);
       }
       state.accounts = mergeAccountSnapshot(previous, data.accounts || []);
       // 账号列表到手后再刷一次「账号自动切换」卡片：主账号下拉要拿账号清单来渲染

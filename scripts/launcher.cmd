@@ -1,16 +1,15 @@
 @echo off
-rem WorkDaddy Windows 启动器（双击入口）
-rem 需要：launcher.cmd 与 win-launcher.js / watchdog.js / daemon.js 在同一目录
+rem Start the local WorkDaddy launcher.
 setlocal EnableExtensions
 rem Hidden shortcut launches have no console; chcp can block while cmd creates
 rem a hidden console host, so keep the inherited code page in that mode.
 if /i not "%WBSWITCH_NO_PAUSE%"=="1" chcp 65001 >nul 2>&1
 cd /d "%~dp0" >nul 2>&1
 
-rem 先输出一行 ASCII 状态，便于区分“正在启动”和“入口没有执行”。
+rem Print an ASCII startup marker.
 echo WorkDaddy launcher starting...
 
-rem 定位 node：优先安装包内置运行时，其次 WorkBuddy 托管运行时，最后 PATH。
+rem Prefer bundled Node, then managed Node, then PATH.
 set "NODE="
 if exist "%~dp0runtime\node\node.exe" set "NODE=%~dp0runtime\node\node.exe"
 for /d %%d in ("%USERPROFILE%\.workbuddy\binaries\node\versions\*") do (

@@ -69,7 +69,7 @@ echo "==> 应用图标已同步（背景 #e1e1e1）"
 # 复用旧壳时也要更新启动器及其运行时选择逻辑，避免再次选到不支持 SQLite 的 Node。
 install -m 755 scripts/assets/macos-shell/Contents/MacOS/launcher "$APP/Contents/MacOS/launcher"
 install -m 644 scripts/mac-node-runtime.sh "$APP/Contents/Resources/scripts/mac-node-runtime.sh"
-for f in daemon.js toast-runtime.js toast-options.js primary-account.js completion-report.js automation-runtime.js automation-model.js automation-packages.js automation-compatibility.js automation-transfer.js automation-discovery.js automation-zip.js automation.js automation-picker.js token-refresh.js token-relay.js session-db.js account-pref-sync.js self-repair-guide.js session-fork.js session-copy-error.js workspace-link-dedupe.js session-sync.js session-dirty.js auto-copy-judge.js auto-copy-leader.js third-party-models.js secure-transfer.js session-transfer.js windows-process-boundary.js windows-installer-launch.js workbuddy-compat.js inject.js theme-patches.js theme-text-shadow.js theme-vars.js wallpaper-video.js credit-segments.js credit-resource-queries.js credit-request-usage.js credit-history-sync.js credit-usage-store.js credit-rotation.js token-stats.js stats-discipline.js thinking-stats.js context-audit.js work-handoff.js context-fix.js memory-paths.js memory-governance.js memory-inheritance.js growth-active.js growth-daily.js growth-tasks.js atomic-file-write.js dsh-ops-bridge.mjs workbuddy-launch-env.js model-switch-guard.js client-tmp-cleanup.js ui-port.js checkin-result.js side-gateway.js side-gateway-ui.js ck-memory.js ck-memory-ui.js ck-mcp.js ck-hook-prompt.js tunnel-ingress.js lib.js platform.js profiles.js workbuddy-target.js cdp-targets.js sentry-report.js usage-report.js usage-unified.js usage-board-html.js session-titles.js session-cost.js limit-failover.js model-limit-transcript.js account-health.js structured-error.js api-gateway.js markdown-preview.js codebuddy-native.js codebuddy-session-store.js codebuddy-files.js renderer-api-bridge.js account-switch-log.js update-error.js release-notes.js schedule-ledger.js idle-switchback.js space-scan.js scheduled-send.js copy-manifest.js cloud-cleanup.js install.sh relaunch-with-cdp.sh uninstall.sh apply-update.sh; do
+for f in daemon.js toast-runtime.js toast-options.js primary-account.js completion-report.js automation-runtime.js automation-model.js automation-packages.js automation-compatibility.js automation-transfer.js automation-discovery.js automation-zip.js automation.js automation-picker.js token-refresh.js token-relay.js session-db.js session-space-copy.js account-pref-sync.js self-repair-guide.js session-fork.js session-copy-error.js workspace-link-dedupe.js session-sync.js session-dirty.js auto-copy-judge.js auto-copy-leader.js third-party-models.js secure-transfer.js session-transfer.js windows-process-boundary.js windows-installer-launch.js workbuddy-compat.js inject.js theme-patches.js theme-text-shadow.js theme-vars.js wallpaper-video.js credit-segments.js credit-resource-queries.js credit-request-usage.js credit-history-sync.js credit-usage-store.js credit-rotation.js token-stats.js stats-discipline.js thinking-stats.js context-audit.js work-handoff.js context-fix.js memory-paths.js memory-governance.js memory-inheritance.js growth-active.js growth-daily.js growth-tasks.js atomic-file-write.js dsh-ops-bridge.mjs workbuddy-launch-env.js model-switch-guard.js client-tmp-cleanup.js ui-port.js checkin-result.js side-gateway.js side-gateway-ui.js ck-memory.js ck-memory-ui.js ck-mcp.js ck-hook-prompt.js tunnel-ingress.js lib.js platform.js profiles.js workbuddy-target.js cdp-targets.js sentry-report.js usage-report.js usage-unified.js usage-board-html.js session-titles.js session-cost.js limit-failover.js model-limit-transcript.js account-health.js structured-error.js api-gateway.js markdown-preview.js codebuddy-native.js codebuddy-session-store.js codebuddy-files.js renderer-api-bridge.js account-switch-log.js update-error.js release-notes.js schedule-ledger.js idle-switchback.js space-scan.js scheduled-send.js copy-manifest.js cloud-cleanup.js install.sh relaunch-with-cdp.sh uninstall.sh apply-update.sh; do
   [ -f "scripts/$f" ] && cp "scripts/$f" "$APP/Contents/Resources/scripts/$f"
 done
 # Injection reads the wordmark at runtime; keep brand assets in both profiles.
@@ -107,6 +107,7 @@ chmod 755 "$APP/Contents/Resources/scripts/daemon.js" \
   "$APP/Contents/Resources/scripts/uninstall.sh" \
   "$APP/Contents/Resources/scripts/apply-update.sh"
 chmod 644 "$APP/Contents/Resources/scripts/session-db.js" \
+  "$APP/Contents/Resources/scripts/session-space-copy.js" \
   "$APP/Contents/Resources/scripts/automation.js" \
   "$APP/Contents/Resources/scripts/automation-picker.js" \
   "$APP/Contents/Resources/scripts/token-refresh.js" \
@@ -215,9 +216,7 @@ BUILT_ARCH_PRIORITY="$(/usr/libexec/PlistBuddy -c 'Print :LSArchitecturePriority
 if [ "$BUILT_ARCH_PRIORITY" != "$LS_ARCH_PRIORITY" ]; then exit 3; fi
 sed -i.bak "s|^PROFILE=.*|PROFILE=\"${PROFILE}\"|" "$PACKAGE_APP/Contents/MacOS/launcher"
 rm -f "$PACKAGE_APP/Contents/MacOS/launcher.bak"
-# 企业版可能在 /Applications 下使用不同的 .app 名称。把官方路径优先、
-# profile 过滤的自动发现逻辑同步进产物 launcher；这样壳内 launcher 与
-# scripts/relaunch-with-cdp.sh 的行为一致。
+# Profile discovery lives in the shell template installed above.
 python3 - "$PACKAGE_APP/Contents/MacOS/launcher" <<'PY'
 import re
 import sys
@@ -226,49 +225,8 @@ path = sys.argv[1]
 with open(path, encoding='utf-8') as f:
     source = f.read()
 marker = 'discover_workdaddy_workbuddy_app() {'
-if marker not in source:
-    function = r'''discover_workdaddy_workbuddy_app() {
-  local preferred="" candidate name
-  local -a matches=()
-  case "$PROFILE" in
-    workbuddy-ai) preferred="/Applications/WorkBuddy AI.app" ;;
-    workbuddy-cn) preferred="/Applications/WorkBuddy.app" ;;
-    *) return 0 ;;
-  esac
-  if [ -x "$preferred/Contents/MacOS/Electron" ]; then matches+=("$preferred"); fi
-  for candidate in /Applications/WorkBuddy*.app; do
-    [ -x "$candidate/Contents/MacOS/Electron" ] || continue
-    [ "$candidate" = "$preferred" ] && continue
-    name="$(basename "$candidate" .app)"
-    case "$PROFILE:$name" in
-      workbuddy-ai:WorkBuddy|workbuddy-ai:WorkBuddy\ CN|workbuddy-ai:CodeBuddy*|workbuddy-ai:WorkBuddy\ Code*) continue ;;
-      workbuddy-ai:*) printf '%s' "$name" | grep -qi 'ai' || continue ;;
-      workbuddy-cn:WorkBuddy\ AI*|workbuddy-cn:WorkBuddyAI*|workbuddy-cn:CodeBuddy*|workbuddy-cn:WorkBuddy\ Code*) continue ;;
-    esac
-    matches+=("$candidate")
-  done
-  if [ "${#matches[@]}" -eq 1 ]; then
-    APP_BIN="${matches[0]}/Contents/MacOS/Electron"
-    APP_NAME="$(basename "${matches[0]}" .app)"
-    return 0
-  fi
-  APP_BIN=""
-  APP_NAME=""
-  if [ "${#matches[@]}" -gt 1 ]; then
-    APP_DISCOVERY_ERROR="检测到多个 ${PROFILE} 客户端，将通过系统选择窗口确认：$(printf '%s, ' "${matches[@]}" | sed 's/, $//')"
-  else
-    APP_DISCOVERY_ERROR="未找到 ${PROFILE} 客户端（搜索 /Applications/WorkBuddy*.app）"
-  fi
-  return 1
-}
-APP_DISCOVERY_ERROR=""
-discover_workdaddy_workbuddy_app || true
-'''
-    case_index = source.find('esac')
-    if case_index < 0:
-        raise SystemExit('macOS launcher 缺少 profile case')
-    insert_at = case_index + len('esac')
-    source = source[:insert_at] + '\n' + function + source[insert_at:]
+if source.count(marker) != 1 or 'discover_workdaddy_workbuddy_app || true' not in source:
+    raise SystemExit('macOS launcher 缺少唯一的客户端发现入口')
 source = source.replace('workbuddy-target.js" --profile="$PROFILE"', 'workbuddy-target.js" --resolve --profile="$PROFILE"')
 # 官方安装不应把自身路径作为 custom target 传给 daemon。仅在用户配置了
 # workbuddy-target.json 时设置 override，并让 launchd plist 保持相同边界。

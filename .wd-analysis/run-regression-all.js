@@ -75,6 +75,11 @@ const SUITES = [
   ['test-sentry-frames.js', 12],
   ['test-sentry-crash-hardening.js', 14],
   ['test-win-launcher-encoding.js', 9],
+  ['test-sentry-new-bug-fixes.js', 42],  // 原生退出协议、路径复核、UTF-8、诊断分级、损坏保护与恢复
+  ['test-stability-platform.js', process.platform === 'win32' ? 6 : 12],
+  ['test-stability-data.js', process.env.WD_TEST_SQLITE_CLI ? 45 : 27],
+  ['test-stability-panel.js', 10],
+  ['test-codebuddy-projects.js', 6],  // 原生转录、工具附件、快照、归档与部分失败
   ['test-model-limit-dedupe.js', 6],
   ['test-workspace-link-dedupe.js', 13],
   ['test-workspace-link-dedupe-api.js', 8],
@@ -100,7 +105,7 @@ const SUITES = [
   ['test-relaunch-auth-guard.js', 15],
   ['test-release-script-consistency.js', 11],
   ['test-model-limit-reporting.js', 30],  // 2026-12-29 模型限流徽标上报：码表单一真源 + 6000/140xx 上报 + 弹窗/横幅轮询 + 消息流严格模板
-  ['test-model-limit-transcript.js', 14],  // 2026-12-29 原生转录回填：结构化 6004/6000/140xx + 六码并集 + 宁缺勿猜（拒绝 lastModel 跨链猜测）+ originSessionId 跨账号隔离
+  ['test-model-limit-transcript.js', 17],  // 2026-12-29 原生转录回填：结构化 6004/6000/140xx + 六码并集 + 宁缺勿猜（拒绝 lastModel 跨链猜测）+ originSessionId 跨账号隔离
   ['test-account-activate.js', 20],  // 2026-12-15 连续登录自动补活跃：account.activate op 真跑 + 路由/端口共用实现 + 内置任务安装与 i18n
   ['test-skill-refs.js', 11],
   ['test-audit-fixes.js', 21],

@@ -66,13 +66,12 @@ Source: "{#StageRoot}\scripts\runtime\node\*"; DestDir: "{app}\scripts\runtime\n
 [InstallDelete]
 Type: files; Name: "{app}\scripts\WorkDaddy.ico"
 Type: files; Name: "{app}\scripts\WorkDaddy-*.ico"
-; 显示名从 WorkDaddy 改为 WorkBuddy 助手后的过渡清理：旧卸载程序/旧快捷方式/旧开始菜单目录
-Type: files; Name: "{app}\卸载 WorkDaddy.exe"
-Type: files; Name: "{app}\卸载 WorkDaddy.dat"
+; 显示名从 WorkDaddy 改为 WorkBuddy 助手后的过渡清理：旧快捷方式/旧开始菜单目录
 Type: files; Name: "{userdesktop}\WorkDaddy.lnk"
 Type: filesandordirs; Name: "{userprograms}\WorkDaddy"
 
 [Icons]
+Name: "{group}\卸载 {#ProductName}"; Filename: "{uninstallexe}"; WorkingDir: "{app}"; IconFilename: "{app}\scripts\{#PackageName}-{#AppVersion}.ico"
 Name: "{group}\{#ProductName}"; Filename: "{app}\WorkDaddyLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\scripts\{#PackageName}-{#AppVersion}.ico"
 Name: "{userdesktop}\{#ProductName}"; Filename: "{app}\WorkDaddyLauncher.exe"; WorkingDir: "{app}"; IconFilename: "{app}\scripts\{#PackageName}-{#AppVersion}.ico"
 
@@ -700,7 +699,7 @@ function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
   if CurPageID = ClientPage.ID then
-    Result := ValidateClientSelection(True);
+    Result := ValidateClientSelection(not WizardSilent);
 end;
 
 function SaveSelectedClient(): Boolean;
@@ -737,63 +736,20 @@ begin
   Result := ResultCode = 0;
 end;
 
-function UninstallerDisplayName(): String;
-begin
-  // 用户可见的卸载入口名：直观且不带 Inno 的 unins000 序号。
-  Result := '卸载 ' + '{#ProductName}';
-end;
-
-function RenamedUninstallerPath(): String;
-begin
-  Result := ExpandConstant('{app}\') + UninstallerDisplayName() + '.exe';
-end;
-
-procedure CreateUninstallShortcut(const TargetPath: String);
+// Keep Inno's executable, log and registry entry together. Retire only old
+// branded pairs after a successful install with a complete replacement.
+procedure RetireLegacyUninstaller(const Product: String);
 var
-  Shell: Variant;
-  Shortcut: Variant;
-  IconFile: String;
-  GroupDir: String;
+  Legacy, Native: String;
 begin
-  // 只在开始菜单创建“卸载 …”入口（卸载入口不进桌面，避免打扰用户）。
-  Shell := CreateOleObject('WScript.Shell');
-  IconFile := ExpandConstant('{app}\scripts\{#PackageName}-{#AppVersion}.ico');
-  GroupDir := ExpandConstant('{group}');
-  if GroupDir <> '' then
-  begin
-    Shortcut := Shell.CreateShortCut(GroupDir + '\' + UninstallerDisplayName() + '.lnk');
-    Shortcut.TargetPath := TargetPath;
-    Shortcut.Description := UninstallerDisplayName() + ' - ' + '{#AppVersion}';
-    if FileExists(IconFile) then
-      Shortcut.IconLocation := IconFile + ',0';
-    Shortcut.Save();
-  end;
-end;
-
-procedure RenameUninstallerAndFixEntries();
-var
-  OldPath, NewPath, OldDat, NewDat, UninstallKey: String;
-begin
-  OldPath := ExpandConstant('{app}\unins000.exe');
-  NewPath := RenamedUninstallerPath();
-  if FileExists(NewPath) then
-    DeleteFile(NewPath);
-  if not FileExists(OldPath) then
+  Native := ExpandConstant('{uninstallexe}');
+  Legacy := ExpandConstant('{app}\卸载 ') + Product + '.exe';
+  if (CompareText(Native, Legacy) = 0) or not FileExists(Native) or
+     not FileExists(ChangeFileExt(Native, '.dat')) then
     exit;
-  if RenameFile(OldPath, NewPath) then
-  begin
-    // Inno 卸载器按自身 exe 文件名推导同名的 .dat（卸载配置/日志）；
-    // 只改 exe 不改 dat 会报“xxxx.dat 不存在，无法卸载”，必须一起改名。
-    OldDat := ExpandConstant('{app}\unins000.dat');
-    NewDat := ChangeFileExt(NewPath, '.dat');
-    if FileExists(OldDat) and not FileExists(NewDat) then
-      RenameFile(OldDat, NewDat);
-    UninstallKey := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppGuid}_is1';
-    // 同步“应用和功能”的卸载入口，避免指向已改名的旧路径。
-    RegWriteStringValue(HKCU, UninstallKey, 'UninstallString', '"' + NewPath + '"');
-    RegWriteStringValue(HKCU, UninstallKey, 'QuietUninstallString', '"' + NewPath + '" /SILENT');
-    CreateUninstallShortcut(NewPath);
-  end;
+  if FileExists(Legacy) and FileExists(ChangeFileExt(Legacy, '.dat')) then
+    if DeleteFile(Legacy) then
+      DeleteFile(ChangeFileExt(Legacy, '.dat'));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -802,21 +758,12 @@ begin
   begin
     if not SaveSelectedClient() then
       RaiseException('无法保存 WorkBuddy 客户端选择，安装已停止。');
-    RenameUninstallerAndFixEntries();
   end;
-end;
-
-procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
-var
-  GroupShortcut: String;
-begin
-  // 安装时用 COM 创建的“卸载 …”快捷方式不在 Inno [Icons] 内，
-  // 卸载器不会自动清理，必须在卸载流程里显式删除。
-  if CurUninstallStep = usUninstall then
+  if CurStep = ssDone then
   begin
-    GroupShortcut := ExpandConstant('{group}\') + UninstallerDisplayName() + '.lnk';
-    if FileExists(GroupShortcut) then
-      DeleteFile(GroupShortcut);
+    RetireLegacyUninstaller('{#ProductName}');
+    if '{#ProfileId}' = 'workbuddy-cn' then
+      RetireLegacyUninstaller('WorkDaddy');
   end;
 end;
 
@@ -902,12 +849,20 @@ begin
   begin
     if not RunNativeHelper('--check-workbuddy --binary "' + SelectedWorkBuddyPath + '"', ResultCode) then
     begin
-      MsgBox('无法启动 WorkBuddy 进程检测。请检查安全软件是否拦截安装程序。', mbError, MB_OK);
+      Log('WorkBuddy process check could not start');
+      if not WizardSilent then
+        MsgBox('无法启动 WorkBuddy 进程检测。请检查安全软件是否拦截安装程序。', mbError, MB_OK);
       exit;
     end;
     if ResultCode = 0 then
     begin
       Result := True;
+      exit;
+    end;
+    // Never open a confirmation dialog or terminate a client unattended.
+    if WizardSilent then
+    begin
+      Log('Silent setup stopped: WorkBuddy check returned ' + IntToStr(ResultCode));
       exit;
     end;
     if ResultCode <> 10 then

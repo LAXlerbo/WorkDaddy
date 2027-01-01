@@ -286,7 +286,7 @@ function parseStackFrames(stack) {
   return frames.slice(0, 50).reverse();
 }
 
-function makeEvent({ stage, message, level = 'error', tags = {}, extra = {}, exception = null }) {
+function makeEvent({ stage, message, level = 'error', tags = {}, extra = {}, exception = null, fingerprint = null }) {
   const version = readVersion();
   const event = {
     event_id: crypto.randomUUID().replaceAll('-', ''),
@@ -320,6 +320,7 @@ function makeEvent({ stage, message, level = 'error', tags = {}, extra = {}, exc
     event.exception = { values: [{ type: error.name || 'Error', value: redactText(error.message), stacktrace: { frames: parseStackFrames(error.stack) } }] };
     if (error.stack) event.extra.stack = redactText(error.stack);
   }
+  if (Array.isArray(fingerprint) && fingerprint.length) event.fingerprint = fingerprint.map((part) => redactText(String(part)).slice(0, 120));
   return event;
 }
 
@@ -340,25 +341,69 @@ async function sendEventWithRetry(event, attempts = 1) {
   throw lastError || new Error('Sentry 上报失败');
 }
 
-async function captureEvent(event, { force = false, attempts = 1 } = {}) {
+async function captureEvent(event, { force = false, attempts = 1, startup = false } = {}) {
   if (!force && !telemetryEnabled()) return { disabled: true };
-  if (!force) await flushOutbox();
+  // 启动器即将退出，优先发送本次故障；超时交给既有离线队列，不让积压拖住错误窗。
+  if (!force && !startup) await flushOutbox();
+  let timer;
   try {
-    await sendEventWithRetry(event, force ? attempts : 1);
+    const delivery = sendEventWithRetry(event, force ? attempts : 1);
+    if (startup) {
+      await Promise.race([delivery, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Startup telemetry timeout')), 2500);
+      })]);
+    } else await delivery;
     return { sent: true, eventId: event.event_id };
   } catch (error) {
     queueEvent(event);
     return { queued: true, sent: false, eventId: event.event_id, error: redactText(error && error.message) };
-  }
+  } finally { clearTimeout(timer); }
+}
+
+// 原因码既供原生启动器选择提示，也供两个上报入口使用。未知错误不降级、不强制聚合。
+const DEFENSIVE_KINDS = new Set(['client-path', 'install-conflict', 'process-identity', 'privilege-stop', 'preserve-lifecycle']);
+const STAGE_KINDS = new Map([
+  ['windows-launcher-workbuddy-path', 'client-path'],
+  ['windows-native-launcher-workbuddy-path', 'client-path'],
+  ['windows-native-launcher-daemon-timeout', 'daemon-timeout'],
+  ['windows-native-launcher-workbuddy-exit', 'client-exit'],
+  ['windows-native-launcher-cdp-timeout', 'cdp-timeout'],
+  ['daemon-lock-fallback', 'lock-fallback'],
+]);
+
+function startupFailureKind(error, stage) {
+  if (error?.startupKind) return error.startupKind;
+  if (STAGE_KINDS.has(stage)) return STAGE_KINDS.get(stage);
+  // 旧版 helper 没有原因码，仅对启动入口及明确的已知措辞做兼容。超时、CIM 查询失败不是安全中止。
+  if (!/^windows-(?:native-)?launcher(?:-|$)/.test(stage || '') || (error?.name && error.name !== 'Error')) return '';
+  if (error?.helperStatus != null) return '';
+  const text = String(error?.message || error || '');
+  if (/^(?:未找到安装时选择的 WorkBuddy 客户端|未找到 WorkBuddy\.exe)/.test(text)) return 'client-path';
+  if (/^(?:当前客户端 profile 已由另一目录的 WorkDaddy 运行|存在当前 profile 进程，但没有进程属于已验证安装目录|检测到当前 profile 正从另一安装目录运行)/.test(text)) return 'install-conflict';
+  if (/^(?:Cannot verify node process identity for PID |CIM 进程身份字段不完整)|的 Node 入口脚本不匹配/.test(text)) return 'process-identity';
+  if (/^(?:无法结束已验证进程|已验证进程 PID=\d+ 未退出)| taskkill 失败 \(code=/.test(text)) return 'privilege-stop';
+  if (/^(?:安装文件仍在变化或尚不完整|安装文件不完整|缺少原生启动器)/.test(text)) return 'install-files';
+  return '';
+}
+
+function reportDiagnostic(message, exception, options) {
+  const kind = startupFailureKind(exception || message, options.stage);
+  const defensive = DEFENSIVE_KINDS.has(kind);
+  const event = makeEvent({
+    ...options, message, exception,
+    level: exception?.sentryLevel || options.level || (defensive ? 'warning' : 'error'),
+    tags: { ...options.tags, ...(kind ? { failure_kind: kind } : {}), ...(defensive ? { defensive: 'true' } : {}) },
+    fingerprint: options.fingerprint || (defensive ? ['workdaddy-defensive-stop', kind] : null),
+  });
+  return captureEvent(event, { startup: options.startup === true });
 }
 
 function captureMessage(message, options = {}) {
-  return captureEvent(makeEvent({ ...options, message }));
+  return reportDiagnostic(message, null, options);
 }
 
 function captureException(error, options = {}) {
-  const message = error && error.message ? error.message : String(error || 'Unknown error');
-  return captureEvent(makeEvent({ ...options, message, exception: error }));
+  return reportDiagnostic(error?.message || String(error || 'Unknown error'), error, options);
 }
 
 function parseArgs(argv) {
@@ -400,6 +445,7 @@ async function cli() {
 
 module.exports = {
   persistentInstallationId,
+  startupFailureKind,
   parseStackFrames,
   redactText,
   captureMessage,

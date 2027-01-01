@@ -156,7 +156,7 @@
       if (anchor && anchor.setAttribute) anchor.setAttribute('aria-describedby', 'wbs-status-popover');
       popup.className = 'wbs-status-popover wbs-daily-popover is-' + kind + (kind === 'credit' ? ' is-passive' : '');
       popup.innerHTML = html;
-      popup.hidden = false;
+      revealPanelPopover(popup);
       positionStatusPopover(anchor, placement);
       applyI18n(popup);
       return popup;
@@ -1390,7 +1390,7 @@
           '<div class="wbs-credit-summary-foot">' + summary.accountCount + ' 个账号' +
           (summary.unavailable ? ' · ' + summary.unavailable + ' 个未获取余额' : '') +
           (summary.unlimited ? ' · ' + summary.unlimited + ' 个不限量' : '') + '</div>';
-        popup.hidden = false; button.setAttribute('aria-expanded', 'true');
+        revealPanelPopover(popup); button.setAttribute('aria-expanded', 'true');
         var rect = button.getBoundingClientRect();
         popup.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - popup.offsetWidth - 8)) + 'px';
         popup.style.top = (rect.bottom + 6) + 'px';

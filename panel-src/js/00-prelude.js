@@ -114,7 +114,17 @@ function preserveNativePanelMount(doc, root, Observer) {
       body = doc.body;
       if (body) bodyObserver.observe(body, { childList: true });
     }
-    if (body) mounts.forEach(function (node) { if (!node.isConnected) body.appendChild(node); });
+    if (!body) return;
+    // All portals share the maximum z-index. Restore missing siblings in
+    // registration order without moving an already focused overlay.
+    var next = null;
+    for (var i = mounts.length - 1; i >= 0; i--) {
+      var node = mounts[i];
+      if (!node.isConnected || (next && (node.compareDocumentPosition(next) & 2))) {
+        if (next) body.insertBefore(node, next); else body.appendChild(node);
+      }
+      if (node.parentNode === body) next = node;
+    }
   }
   documentObserver.observe(doc.documentElement, { childList: true });
   restore();

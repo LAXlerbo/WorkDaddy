@@ -8445,6 +8445,10 @@ async function writeDiagnosticsSnapshot(reason) {
 // ===== SESSIONS_API_MARK：会话管理（读 WorkBuddy workbuddy.db）=====
 const SESSIONS_DB = PROFILE.sessionDb;
 const SESSION_DB = createSessionDb({ dbPath: SESSIONS_DB });
+const { createSpaceCopyBatch } = require('./session-space-copy.js');
+function copySpaceWriter(rows, targetUid) {
+  return CODEBUDDY_SESSIONS ? null : createSpaceCopyBatch(SESSION_DB, rows, targetUid);
+}
 // CodeBuddy 没有 workbuddy.db：官方把会话记录放在 vscdb 的 ItemTable（key-value）里。
 // 这里把它虚拟成内存 SQLite 的同名 sessions 表 —— 读走任意 SELECT，写回官方主进程服务，
 // 这样上面几十处既有 SQL 调用点一句都不用改。手工正则嗅探 SQL 的老做法已删除：
@@ -8803,16 +8807,19 @@ async function copySessionFiles(wbHome, oldId, newId, lineageIds = [], options =
   // 1) projects/<项目hash>/<id>.jsonl 与 <id>/ 目录（消息正文核心）
   const projDir = path.join(wbHome, 'projects');
   try {
-    if (fsMod.existsSync(projDir)) {
-      const projs = fsMod.readdirSync(projDir);
-      for (const pj of projs) {
-        const pjPath = path.join(projDir, pj);
-        if (!fsMod.statSync(pjPath).isDirectory()) continue;
-        await copyOne(path.join(pjPath, oldId + '.jsonl'), path.join(pjPath, newId + '.jsonl'));
-        await copyOne(path.join(pjPath, oldId), path.join(pjPath, newId));
-      }
+    // 与快照、体积和归档使用同一目录口径，失效的项目链接不能中断后续复制。
+    for (const entry of fsMod.readdirSync(projDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+      const pjPath = path.join(projDir, entry.name);
+      await copyOne(path.join(pjPath, oldId + '.jsonl'), path.join(pjPath, newId + '.jsonl'));
+      await copyOne(path.join(pjPath, oldId), path.join(pjPath, newId));
     }
-  } catch (_) {}
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      result.failed++;
+      log('[sessions-copy] 无法枚举会话项目目录: ' + error.message);
+    }
+  }
   // 2) workspace/sessions/<id>/ —— 体积可达数百 MB（本机最大单条约 709MB）。
   //    自动复制时留给第二阶段由 copySessionWorkspacePayload 单独推进，
   //    让会话正文先落盘、进度条能快速推进到 N/N；手动复制仍一次搬完。
@@ -10456,7 +10463,7 @@ function sqlPlaceholders(values) {
   return values.map(() => '?').join(',');
 }
 
-async function insertCopiedSession(src, targetUid, newId) {
+async function insertCopiedSession(src, targetUid, newId, spaceWriter) {
   const vals = [
     newId,
     src.cwd || '',
@@ -10480,6 +10487,7 @@ async function insertCopiedSession(src, targetUid, newId) {
     src.use_sandbox_cli === null || src.use_sandbox_cli === undefined || src.use_sandbox_cli === '' ? null : Number(src.use_sandbox_cli),
     src.project_id || null,
   ];
+  if (spaceWriter && await spaceWriter(src, SESSION_COPY_COLUMNS, vals)) return;
   await sqliteRun(
     'INSERT INTO sessions (' + SESSION_COPY_COLUMNS.join(',') + ') VALUES (' + sqlPlaceholders(vals) + ');',
     vals
@@ -10789,7 +10797,7 @@ const files = await copySessionFiles(wbHome, src.id, canonicalId, ownerIds, { sk
   }
 
   const newId = crypto.randomUUID();
-  await insertCopiedSession(src, targetUid, newId);
+  await insertCopiedSession(src, targetUid, newId, options.spaceWriter || copySpaceWriter([src], targetUid));
 const files = await copySessionFiles(wbHome, src.id, newId, ownerIds, { skipWorkspaceSessions: auto });
   if (lineageId) {
     addAutoCopySessionMember(DATA_DIR, lineageId, targetUid, newId);
@@ -12060,6 +12068,7 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels, opts) {
         + (merged.written ? '' : '（未落盘：' + merged.reason + '）'));
     }
     const payloadQueue = [];
+    const spaceWriter = copySpaceWriter(job.plan, targetUid);
     // 判据模式在一个任务期内不会变，这里读一次就够 —— 每个会话都重读一遍 meta.json 是纯浪费
     // （readMeta 没有缓存，而 meta.json 里装着全部血缘与账号索引）。
     const autoCopyJudgeMode = typeof getAutoCopyJudge === 'function' ? getAutoCopyJudge(DATA_DIR) : 'mtime';
@@ -12124,7 +12133,7 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels, opts) {
             };
           } else {
             result = await copySessionRecord(src, targetUid, {
-              sourceUid,
+              sourceUid, spaceWriter,
               lineageId: src.lineageId,
               auto: true,
             });
@@ -12141,7 +12150,7 @@ function startAutoCopyJob(sourceUid, targetUid, plan, labels, opts) {
             if (synced.failedFiles) result.status = 'partial';
           }
         } else {
-          result = await copySessionRecord(src, targetUid, { sourceUid, auto: true });
+          result = await copySessionRecord(src, targetUid, { sourceUid, auto: true, spaceWriter });
         }
         detail.status = result.status === 'partial' ? 'partial'
           : result.status === 'conflict' ? 'conflict'
@@ -17450,14 +17459,14 @@ function handleApiRoute(req, res) {
       const runtime = { version: DAEMON_VERSION, profileId: PROFILE.id, platform: process.platform };
       return importTasks(DATA_DIR, { content, selected: ['0'] }, runtime);
     }).then(result => json(res, 200, { ok: true, ...result }))
-      .catch(error => json(res, 400, { ok: false, error: error.message }));
+      .catch(error => automationFailure(res, error));
   }
 
   if (req.method === 'POST' && p === '/api/automations/export') {
     return readTransferBody(req).then(body => {
       return exportTasks(readAutomations(DATA_DIR), body && body.ids);
     }).then(result => json(res, 200, { ok: true, ...result }))
-      .catch(error => json(res, 400, { ok: false, error: error.message }));
+      .catch(error => automationFailure(res, error));
   }
 
   // 本地任务文件导入（JSON / ZIP）：上游 1.2.3 未含此路由，合并时被其 export 块挤掉，此处恢复。
@@ -17467,7 +17476,7 @@ function handleApiRoute(req, res) {
       if (p === '/api/automations/import/preview') return previewImport(body, readAutomations(DATA_DIR), runtime);
       return importTasks(DATA_DIR, body, runtime);
     }).then(result => json(res, 200, { ok: true, ...result }))
-      .catch(error => json(res, 400, { ok: false, error: error.message }));
+      .catch(error => automationFailure(res, error));
   }
 
   if (req.method === 'POST' && p === '/api/automations/packages/preview') {
@@ -17537,6 +17546,7 @@ function handleApiRoute(req, res) {
   if (req.method === 'POST' && p === '/api/automations/agent-generate') {
     return readBody(req).then(async (body) => {
       try {
+        readAutomations(DATA_DIR);
         const request = createAgentRequest(DATA_DIR, {
           exampleId: body && body.exampleId,
           prompt: body && body.prompt,
@@ -17553,7 +17563,7 @@ function handleApiRoute(req, res) {
           resultFile: request.resultFile,
         });
       } catch (error) {
-        return json(res, 409, { ok: false, error: error.message });
+        return automationFailure(res, error, 409);
       }
     });
   }
@@ -17567,8 +17577,7 @@ function handleApiRoute(req, res) {
   }
 
   if (req.method === 'GET' && p === '/api/automations') {
-    const imported = importAgentInbox(DATA_DIR, { profileId: PROFILE.id });
-    imported.forEach((item) => log(`[automation-agent] request=${item.requestId} ${item.ok ? 'imported=' + item.taskId : 'rejected=' + item.error}`));
+    // 列表查询只读，收件箱由后台任务导入。
     const tasks = readAutomations(DATA_DIR);
     let builtinMarkers = {};
     try { builtinMarkers = JSON.parse(fs.readFileSync(path.join(DATA_DIR, 'automation-builtins.json'), 'utf8')) || {}; } catch (_) {}
@@ -17632,7 +17641,7 @@ function handleApiRoute(req, res) {
         if (index >= 0) tasks[index] = task; else tasks.unshift(task);
         writeAutomations(DATA_DIR, tasks);
         return json(res, 200, { ok: true, task });
-      } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+      } catch (error) { return automationFailure(res, error); }
     });
   }
 
@@ -17647,7 +17656,7 @@ function handleApiRoute(req, res) {
         if (running) return json(res, 409, { ok: false, error: '任务正在运行', run: automationPublicRun(running) });
         const run = startAutomationRun(task);
         return json(res, 202, { ok: true, run: automationPublicRun(run) });
-      } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+      } catch (error) { return automationFailure(res, error); }
     });
   }
 
@@ -17663,7 +17672,7 @@ function handleApiRoute(req, res) {
         const run = startAutomationRun(review);
         run.safetyReviewTaskId = id;
         return json(res, 202, { ok: true, runId: run.id });
-      } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+      } catch (error) { return automationFailure(res, error); }
     });
   }
 
@@ -18110,7 +18119,7 @@ function handleApiRoute(req, res) {
           selected.forEach((task) => { if (!Array.from(automationRuns.values()).some((run) => run.taskId === task.id && run.status === 'running')) startAutomationRun(task); });
         } else return json(res, 400, { ok: false, error: '不支持的批量操作' });
         return json(res, 200, { ok: true, action, count: selected.length, tasks: readAutomations(DATA_DIR) });
-      } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+      } catch (error) { return automationFailure(res, error); }
     });
   }
 
@@ -18136,7 +18145,7 @@ function handleApiRoute(req, res) {
           + ' schedule=' + incoming.schedule.type
           + ' model=' + (incoming.modelId || '(keep)'));
         return json(res, 200, { ok: true, task, request: incoming });
-      } catch (error) { return json(res, 400, { ok: false, error: error.message }); }
+      } catch (error) { return automationFailure(res, error); }
     });
   }
 
@@ -19237,8 +19246,10 @@ runtimeScriptCompat();
         if (resetAt !== null && (!Number.isSafeInteger(resetAt) || resetAt < Date.now() - 86400000 || resetAt > Date.now() + 90 * 86400000)) {
           return json(res, 400, { ok: false, error: '解封时间无效' });
         }
-        if (resetAt !== null && await CREDIT_USAGE_STORE.hasModelRateLimitElsewhere({ uid, modelId, resetAt, reasonCode, now: Date.now() })) {
-          return json(res, 200, { ok: true, skipped: 'duplicate-across-accounts' });
+        // An identical reset window is normal for independent accounts. Reject
+        // stale renderer events instead of comparing another account's quota.
+        if (accountSwitchInProgress || String(currentAccount()?.uid || '') !== uid) {
+          return json(res, 409, { ok: false, error: '当前账号已变化，暂不记录限流' });
         }
         await CREDIT_USAGE_STORE.saveModelRateLimit({
           uid, modelId,
@@ -21154,10 +21165,17 @@ runtimeScriptCompat();
           ids
         );
         if (!srcRows.length) return json(res, 404, { ok: false, error: '源会话不存在' });
-        let copied = 0;
+        let copied = 0, partial = 0;
+        const spaceWriter = copySpaceWriter(srcRows, targetUid);
         for (const src of srcRows) {
-          await copySessionRecord(src, targetUid);
-          copied++;
+          const result = await copySessionRecord(src, targetUid, { spaceWriter });
+          if (result.status === 'partial') partial++;
+          else copied++;
+        }
+        const missing = ids.length - srcRows.length;
+        if (partial || missing) {
+          return json(res, 409, { ok: false, code: 'SESSION_COPY_INCOMPLETE', copied, partial, missing, targetUid,
+            error: `已同步 ${copied} 个会话，${partial} 个会话的文件未同步完整，${missing} 个源会话不可用。请检查文件权限和源会话后重试。` });
         }
         return json(res, 200, { ok: true, copied, targetUid });
       } catch (e) {
@@ -22243,18 +22261,17 @@ runtimeScriptCompat();
   return json(res, 404, { ok: false, error: 'not found' });
 }
 
-/**
- * 路由级兜底（2026-09-19 审查报告 P1-8 的收口）。
- *
- * `http.createServer` 的回调里**同步抛出的异常没有任何 try 包裹**，会直接走
- * `process.on('uncaughtException')`，而那个 handler 会在 5.5 秒后 `process.exit(1)`
- * —— 也就是说「一次瞬时文件读失败」会变成「一次 daemon 重启」；
- * 若失败是持续性的（例如 `automations.json` 内容损坏），用户每刷一次面板就重启一次 daemon。
- *
- * 这里统一折成 500 + 可读原因（响应已发出的情况由 `json()` 自己判 `writableEnded` 兜住）。
- */
+function automationFailure(res, error, fallback = 400) {
+  if (error?.code === 'AUTOMATION_CONFIG_CORRUPT') {
+    return json(res, 409, { ok: false, code: error.code, error: error.message });
+  }
+  return json(res, fallback, { ok: false, error: error.message });
+}
+
+// 同步异常和异步拒绝统一返回 HTTP 错误；仅服务端故障进入异常上报。
 function handleApi(req, res) {
   const failure = (error) => {
+    if (error?.code === 'AUTOMATION_CONFIG_CORRUPT') return automationFailure(res, error);
     const message = String((error && error.message) || error || '未知错误');
     // 路由（或 readBody）可以自带 `statusCode` 表达「这是客户端的错」：400 非法请求体 / 413 过大。
     // 没标注的按 500 记（那才是真正的服务端异常，才值得上报）。

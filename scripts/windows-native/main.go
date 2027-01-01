@@ -32,6 +32,13 @@ const (
 	exitAccessDenied      = 11
 	exitIdentityMismatch  = 12
 	exitPreserveLifecycle = 13
+	// 与 win-launcher.js 的 NATIVE_FAILURE_CODES 对齐。只传原因码，绝不展示原始 stderr。
+	exitClientPath        = 2
+	exitInstallConflict   = 21
+	exitClientExited      = 22
+	exitDaemonTimeout     = 23
+	exitInstallFiles      = 24
+	exitPortUnavailable   = 25
 	exitUsage             = 20
 
 	processTerminate               = 0x0001
@@ -1680,6 +1687,18 @@ func appendLog(dir string, args ...any) *os.File {
 func startupFailureMessage(code int, logPath string) string {
 	var detail string
 	switch code {
+	case exitClientPath:
+		detail = "未找到所选客户端。请确认客户端已安装，再运行 WorkDaddy 安装程序重新选择客户端路径。"
+	case exitInstallConflict:
+		detail = "另一安装目录的实例正在运行。请先从原目录退出旧实例，再从需要使用的目录启动，无需删除文件。"
+	case exitClientExited:
+		detail = "客户端在启动过程中异常退出。请先单独打开官方客户端，确认能正常运行并完成更新后重试。"
+	case exitDaemonTimeout:
+		detail = "WorkDaddy 后台服务启动超时。请退出 WorkDaddy 后重试；若仍失败，请查看下方日志。"
+	case exitInstallFiles:
+		detail = "安装文件不完整或正在更新。请等更新结束后重试；若仍失败，请重新安装 WorkDaddy。"
+	case exitPortUnavailable:
+		detail = "无法分配本地端口。请检查是否有其他实例占用端口，退出冲突实例后重试。"
 	case 3:
 		detail = "等待 WorkBuddy 调试端口超时。请确认官方更新已完成，完全退出旧实例后从 WorkDaddy 重试。"
 	case exitFailure:

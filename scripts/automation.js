@@ -109,55 +109,51 @@ function safeId(value) {
 // 写入守卫阈值：磁盘上条目数 ≥ 此值、而本次要写入 0 条时，视为「疑似读取失败」并拒绝。
 const WIPE_GUARD_MIN = 3;
 
-/**
- * 读取自动化任务集合。
- *
- * ⚠️ **只有「文件确实不存在」才等价于空集合**。其余读取失败（Windows 上杀软实时扫描、
- * 备份软件/编辑器占用文件抛的 `EBUSY` / `EPERM` / `EACCES`，都是瞬时且可恢复的）
- * **必须上抛**：本模块与 `daemon.js` 里绝大多数调用点都是「读 → 改 → 写」，
- * 一旦把读失败折成 `[]`，紧接着的写回就会把用户全部自动化任务静默清空
- * （无 `.bak`、无轮转、无回滚 API —— 2026-09-19 代码审查唯一 P0）。
- *
- * 纯读取路径（拿到结果只用于展示/判断，不回写）请改用 `daemon.js` 的 `readAutomationsTolerant()`。
- */
-function readAutomations(dataDir) {
+// 只有文件不存在时才视为空列表。读写失败必须向调用方传播，避免以空集合覆盖已有任务。
+function readAutomationList(dataDir) {
   const file = storePath(dataDir);
   let text;
   try {
     text = fs.readFileSync(file, 'utf8');
   } catch (error) {
     if (error && error.code === 'ENOENT') return [];
-    throw new Error('读取自动化任务失败（' + ((error && error.code) || (error && error.message) || 'unknown') +
-      '）。为避免覆盖现有任务，本次操作已中止，请稍后重试。');
+    throw Object.assign(new Error('读取自动化任务失败（' + ((error && error.code) || (error && error.message) || 'unknown') +
+      '）。为避免覆盖现有任务，本次操作已中止，请稍后重试。'), { code: 'AUTOMATION_STORE_UNAVAILABLE' });
   }
   let raw;
-  try {
-    raw = JSON.parse(text);
-  } catch (_) {
-    throw new Error('自动化任务文件内容已损坏，无法解析。为避免覆盖现有任务，本次操作已中止；' +
-      '请从备份恢复 automations.json 后重试。');
+  try { raw = JSON.parse(text); } catch (_) { raw = null; }
+  const list = Array.isArray(raw) ? raw : raw?.items;
+  if (!Array.isArray(list) || list.some(invalidStoredTask)) {
+    throw Object.assign(new Error('自动化任务文件内容已损坏，无法读取任务列表。为避免覆盖现有任务，本次操作已中止。'), {
+      code: 'AUTOMATION_CONFIG_CORRUPT', statusCode: 409,
+    });
   }
-  const list = Array.isArray(raw) ? raw : raw && Array.isArray(raw.items) ? raw.items : [];
-  return list.filter(Boolean).map((item) => isSupportedTaskSchema(item) ? normalizeTask(item) : clone(item));
+  return list;
 }
 
-/** 只读探测磁盘上的条目数；读不到时返回 `null`（表示「未知」，**不是** 0）。 */
-function countAutomationsOnDisk(dataDir) {
-  try { return readAutomations(dataDir).length; } catch (_) { return null; }
+// Only enforce storage structure. Unknown schemas and operations must round-trip unchanged.
+function invalidStoredTask(item) {
+  const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  if (!isRecord(item)) return true;
+  if (!isSupportedTaskSchema(item)) return false;
+  return ['steps', 'onSuccess', 'onFailure'].some(key => {
+    const steps = item[key];
+    return steps != null && (!Array.isArray(steps) || steps.some(step => !isRecord(step)));
+  });
+}
+
+function readAutomations(dataDir) {
+  return readAutomationList(dataDir).map((item) => isSupportedTaskSchema(item) ? normalizeTask(item) : clone(item));
 }
 
 function writeAutomations(dataDir, items, options = {}) {
-  const list = Array.isArray(items) ? items : [];
+  if (!Array.isArray(items) || items.some(invalidStoredTask)) throw new TypeError('自动化任务列表或步骤格式无效');
+  const list = items;
   const file = storePath(dataDir);
-  // 独立守卫：兜住「内容可解析但条目骤减」这一类残余风险（例如某个调用点把读失败当成了空集合）。
-  // 只有调用方**显式**声明这是删除操作（`options.allowEmpty`）时才放行。
-  if (!options.allowEmpty && list.length === 0 && fs.existsSync(file)) {
-    const previous = countAutomationsOnDisk(dataDir);
-    // previous === null 表示「文件在、但读不出来」—— 同样绝不能被当成「0 条」。
-    if (previous === null || previous >= WIPE_GUARD_MIN) {
-      throw new Error('拒绝写入：自动化任务将从 ' + (previous === null ? '未知条数' : previous + ' 条') +
-        '变为 0 条，疑似读取失败导致，已保护现有任务。如确认要删除全部任务，请使用「删除」入口。');
-    }
+  // 在最终写入口复核磁盘。即使是非空写入或显式删除，也不能覆盖损坏或不可读的配置。
+  const previous = readAutomationList(dataDir).length;
+  if (!options.allowEmpty && list.length === 0 && previous >= WIPE_GUARD_MIN) {
+    throw new Error('拒绝写入：自动化任务将从 ' + previous + ' 条变为 0 条，疑似读取失败导致，已保护现有任务。如确认要删除全部任务，请使用「删除」入口。');
   }
   fs.mkdirSync(dataDir, { recursive: true });
   const tmp = file + '.tmp-' + process.pid;
@@ -864,6 +860,8 @@ function importAgentInbox(dataDir, options = {}) {
       fs.unlinkSync(inboxFile);
       outcomes.push(result);
     } catch (error) {
+      // 存储层不可用不是请求内容有错，保留收件箱，修复后由下一轮继续导入。
+      if (error.code === 'AUTOMATION_CONFIG_CORRUPT' || error.code === 'AUTOMATION_STORE_UNAVAILABLE') break;
       const result = { ok: false, requestId, error: String(error && error.message || error).slice(0, 500), rejectedAt: Date.now() };
       try { atomicWriteText(resultFile, JSON.stringify(result, null, 2) + '\n'); } catch (_) {}
       try { fs.unlinkSync(inboxFile); } catch (_) {}

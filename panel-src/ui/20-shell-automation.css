@@ -164,3 +164,5 @@ html.cb-dark .wbs-gw-usage,html[data-theme="dark"] .wbs-gw-usage,html.cb-dark .w
 .wbs-self-repair-intro-body{margin:0 0 9px;font-size:12px;line-height:1.55;color:var(--wb-color-text-secondary,#555)}
 .wbs-self-repair-intro-actions{display:flex;justify-content:flex-end;gap:8px}
 .wbs-self-repair-intro-actions .wbs-modal-btn{padding:6px 12px}
+
+.wbs-auto-config-corrupt{border-color:color-mix(in srgb,var(--wbx-danger,#c2413b) 42%,transparent);background:color-mix(in srgb,var(--wbx-danger,#c2413b) 8%,var(--wbx-surface,#fff))}

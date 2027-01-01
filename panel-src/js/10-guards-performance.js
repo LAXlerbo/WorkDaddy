@@ -19,7 +19,7 @@
     debugPanel.style.cssText = 'display:none;position:fixed;right:8px;top:8px;z-index:2147483647;background:rgba(0,0,0,.86);color:#fff;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;padding:9px 12px;border-radius:6px;max-width:420px;white-space:pre-wrap;box-shadow:0 6px 18px rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.1);';
     mountPersistentOverlay(debugPanel);
     function updateDebugPanel() {
-      if (!alive) return;
+      if (!alive || document.hidden) return;
       // 【性能】调试面默认 display:none（Alt+D 才开），却每 500ms 跑一遍 findSendButton /
       // findComposer / shouldShowStash —— 全是强制布局。没人看就一律不测量。
       if (debugPanel.style.display !== "block") return;
@@ -280,7 +280,7 @@
       if (mdqvAdoptTimer) { try { clearInterval(mdqvAdoptTimer); } catch (_) {} mdqvAdoptTimer = null; }
       return;
     }
-    if (!mdqvReadEnabled() || !mdqvReadAdopt()) return;
+    if (document.hidden || !mdqvReadEnabled() || !mdqvReadAdopt()) return;
     var tab = null;
     try {
       tab = document.querySelector('.artifact-tab--active[title$=".md"], .artifact-tab--active[title$=".markdown"]');

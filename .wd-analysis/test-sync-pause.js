@@ -171,6 +171,7 @@ function buildSandbox(overrides) {
     sliceBlock(daemonSrc, 'function isAutoCopyPausedError(error)'),
     sliceBlock(daemonSrc, 'function pruneAutoCopyJobs()'),
     sliceBlock(daemonSrc, 'function runAutoCopyQueue()'),
+    sliceBlock(daemonSrc, 'function copySpaceWriter('),
     sliceBlock(daemonSrc, 'function startAutoCopyJob'),
     sliceBlock(daemonSrc, 'function publicAutoCopyJob(job)'),
   ];
@@ -184,6 +185,10 @@ function buildSandbox(overrides) {
   const scope = {
     crypto,
     PROFILE: { dataRoot: os.tmpdir() },
+    CODEBUDDY_SESSIONS: null,
+    SESSION_DB: null, // copySessionRecord 在下方被替身接管，创建批次不应触发数据库访问。
+    createSpaceCopyBatch: require('../scripts/session-space-copy.js').createSpaceCopyBatch,
+    sanitizeSessionCopyError: require('../scripts/session-copy-error.js').sanitizeSessionCopyError,
     autoCopyJobs: new Map(),
     autoCopyQueue: [],
     autoCopyWorkerRunning: false,

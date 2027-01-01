@@ -9,6 +9,9 @@ on:
       - 'scripts/windows-native/**'
       - 'scripts/build-win-*'
       - 'scripts/win-launcher.js'
+      - 'scripts/sentry-report.js'
+      - 'scripts/windows-*.ps1'
+      - '.wd-analysis/test-sentry-new-bug-fixes.js'
       - 'scripts/workbuddy-launch-env.js'
       - 'scripts/workbuddy-target.js'
       - 'scripts/daemon.js'
@@ -51,6 +54,13 @@ jobs:
               file = pathlib.Path(name)
               raw = file.read_bytes().replace(b'\r\n', b'\n').replace(b'\r', b'\n')
               file.write_bytes(raw.replace(b'\n', b'\r\n'))
+      - name: Test native messages and PowerShell 5.1 UTF-8 output
+        shell: powershell
+        run: |
+          go test ./scripts/windows-native/main.go ./scripts/windows-native/main_test.go
+          if ($LASTEXITCODE -ne 0) { throw 'Native launcher tests failed' }
+          node .wd-analysis/test-sentry-new-bug-fixes.js
+          if ($LASTEXITCODE -ne 0) { throw 'Startup and recovery tests failed' }
       - name: Resolve version and stage installers
         shell: bash
         run: |

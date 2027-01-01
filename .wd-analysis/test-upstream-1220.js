@@ -98,8 +98,8 @@ ok(/reasonCode === null \|\| reasonCode === undefined \? 6004 : Number\(reasonCo
 
 ok(/const RATE_LIMIT_CODES = CREDIT_USAGE_STORE\.MODEL_LIMIT_CODES;/.test(daemon),
   'B8 daemon 路由引用同一常量（不再是硬编码副本）');
-ok(/reasonCode, now: Date\.now\(\) \}/.test(daemon),
-  'B9 daemon 已把 reasonCode 透传给 hasModelRateLimitElsewhere');
+ok(!daemon.includes('duplicate-across-accounts') && daemon.includes('CREDIT_USAGE_STORE.hasModelRateLimitElsewhere(args)'),
+  'B9 仅为来源未核实的转录保留跨账号去重，不压掉实时事件');
 ok(/AUTO_CONTINUE_QUOTA_CODES = \{ 14012: true, 14014: true, 14018: true, 14019: true, 6000: true, 6004: true \};/.test(inject),
   'B10 inject 渲染层码表同步加 6000（与 daemon 侧口径一致）');
 

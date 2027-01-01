@@ -1692,14 +1692,16 @@
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ ids: ids, targetUid: sel.value }),
-          }).then(function () {
-            toast('已同步 ' + ids.length + ' 个会话', false, root);
+          }).then(function (result) {
+            toast('已同步 ' + result.copied + ' 个会话', false, root);
             if (current()) showSessModal(false);
             loadSessions();
           }).catch(function (e) {
             if (current()) {
               sel.disabled = okBtn.disabled = false;
-              decisionError(body.parentElement, panelText('同步失败，请重试。', 'Sync failed. Try again.'));
+              decisionError(body.parentElement, e.payload && e.payload.code === 'SESSION_COPY_INCOMPLETE'
+                ? panelText(e.message, 'Synced ' + e.payload.copied + '. Incomplete: ' + e.payload.partial + '. Unavailable: ' + e.payload.missing + '. Check file permissions and source sessions, then retry.')
+                : panelText('同步失败，请重试。', 'Sync failed. Try again.'));
             } else toast('同步失败: ' + (e.message || e), true, root);
           });
         };

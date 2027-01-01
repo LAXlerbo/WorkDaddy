@@ -533,9 +533,12 @@ async function waitFor(check) {
   w.fetch = fetchDemo;
 
   // Automation page: tools disclosure, flat rows, stable polling, batch mode.
+  const listCallCount = () => calls.filter(url => url === '/api/automations').length;
+  const beforeFirstOpen = listCallCount();
   $('.wbs-tab[data-tab="automations"]').click();
   await waitFor(() => $$('.wbs-auto-row').length === 3);
   assert.ok(!$('.wbs-auto-row[data-task-id="mu0mg334-rate-limit-auto-switch"]'), 'hidden builtin task stays out of list');
+  assert.equal(listCallCount() - beforeFirstOpen, 1, 'one list request on first open');
   const autoQuery = $('#wd-task-query');
   const status = key => $('[data-wd-status="'+key+'"]');
   assert.equal(status('all').querySelector('b').textContent, '3');
@@ -604,6 +607,45 @@ async function waitFor(check) {
   assert.equal($('#wbs-auto-batch-actions').style.display, 'none');
   assert.equal(autoTools.open, false);
   assert.equal($$('.wbs-auto-row .wbs-auto-check').length, 0);
+  // Simulate an interrupted write while a previous list request is still in flight.
+  const pane = $$('#wbs-auto-list, [data-built]').find(el => typeof el.__wbsReload === 'function');
+  assert.ok(pane);
+  let finishOld, countReads = 0;
+  const rejectedStore = {ok:false, json:async()=>({ok:false, code:'AUTOMATION_CONFIG_CORRUPT',error:'fixture'})};
+  w.fetch = async (url, opts) => {
+    const route = new URL(url, w.location.href).pathname;
+    if (route === '/api/automations/bulk') return rejectedStore;
+    if (route !== '/api/automations') return fetchDemo(url, opts);
+    countReads++;
+    if (countReads === 1) return new Promise(resolve => {finishOld = () => resolve(fetchDemo(url, opts));});
+    if (countReads === 2) throw new Error('fixture offline');
+    if (countReads === 3) return rejectedStore;
+    return fetchDemo(url, opts);
+  };
+  const oldRead = pane.__wbsReload();
+  assert.equal(pane.__wbsReload(), oldRead);
+  $('[data-auto-enabled="daily-checkin"]').click();
+  await waitFor(() => $('#wbs-auto-config-corrupt'));
+  finishOld(); await oldRead;
+  await pane.__wbsReload();
+  assert.equal(countReads, 1, 'stale read must not resume polling');
+  assert.ok($('#wbs-auto-new').disabled && $('[data-auto-edit]').disabled && $('[data-auto-enabled]').disabled);
+  assert.ok(!$('[data-auto-stop]').disabled && !$('#wbs-auto-self-repair').disabled);
+  search(autoQuery, '每周');
+  assert.ok($('[data-auto-run]').disabled, 'filter rerender must preserve read-only mode');
+  search(autoQuery, '');
+  const retry = $('[data-auto-corrupt-retry]');
+  for (const n of [2,3]) {
+    retry.click(); retry.click();
+    await waitFor(() => !retry.disabled);
+    assert.equal(countReads, n);
+    assert.ok($('#wbs-auto-config-corrupt') && $('#wbs-auto-import').disabled);
+  }
+  retry.click();
+  await waitFor(() => !$('#wbs-auto-config-corrupt'));
+  assert.ok(!$('#wbs-auto-import').disabled && !$('[data-auto-edit]').disabled);
+  assert.equal(countReads, 4);
+  w.fetch = fetchDemo;
   // Models: search, ability filter, actions and confirmation use mock records only.
   $('[data-tab="models"]').click();
   const modelRows = () => $$('#wbs-model-list .wbs-model-row');

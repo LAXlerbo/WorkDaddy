@@ -138,6 +138,23 @@ ok('文件追加后缓存失效并解析新增错误',
     daemon.includes('async function scanWorkBuddyTranscriptLimits(') &&
     daemon.includes('scanWorkBuddyTranscriptLimits({ force: true })') &&
     daemon.includes("transcriptLimit: self.includes('function scanWorkBuddyTranscriptLimits(')"));
+  const project = path.join(tmp, 'projects', '工作区 A.1 (local)');
+  fs.mkdirSync(project, { recursive: true });
+  const transcript = path.join(project, sid + '.jsonl');
+  fs.writeFileSync(transcript, [modelLine(cid, 'demo'), errLine(6004, resetText.split(' (')[0], cid, rid)].join('\n'));
+  const real = mt.createTranscriptScanner();
+  ok('真实目录允许中文、空格和点号，会话 ID 仍严格校验',
+    real.findFiles(tmp, sid, true)[0]?.file === transcript && !real.findFiles(tmp, '../' + sid, true).length);
+  let checks = 0, writes = 0;
+  const retryCtx = { ...ctx, listAccounts: () => [],
+    hasModelRateLimitElsewhere: async () => { if (!checks++) throw new Error('lookup unavailable'); return false; },
+    saveModelRateLimit: async () => { if (!writes++) throw new Error('write unavailable'); } };
+  ok('查重失败不消耗转录缓存', (await real.scan(retryCtx)).length === 0 && checks === 1);
+  ok('写入失败后原文件可重试且成功后不重复写入', (await real.scan(retryCtx)).length === 0 &&
+    (await real.scan(retryCtx)).length === 1 && (await real.scan(retryCtx)).length === 0 && writes === 2);
+  fs.unlinkSync(transcript);
+  fs.rmdirSync(project);
+  fs.rmdirSync(path.dirname(project));
   try { fs.unlinkSync(file); } catch (_) {}
   try { fs.unlinkSync(otherFile); } catch (_) {}
   try { fs.rmdirSync(tmp); } catch (_) {}
